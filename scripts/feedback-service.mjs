@@ -273,10 +273,20 @@ export function createFeedbackService({ jsonResponse }) {
 
   return async function handleFeedbackRequest(request, response, url) {
     if (request.method === "POST" && url.pathname === "/feedback/upload") {
+      // Unused since 7.13.12 (manual Box upload). Off unless explicitly enabled.
+      if (process.env.ENABLE_BOX_DIRECT_UPLOAD !== "true") {
+        jsonResponse(response, 404, { error: "Not found" });
+        return true;
+      }
       await handleFeedbackUpload(request, response);
       return true;
     }
     if (request.method === "POST" && url.pathname === "/notion/pilot-session") {
+      // Legacy pilot tracking. Off unless explicitly enabled.
+      if (process.env.ENABLE_NOTION_PILOT !== "true") {
+        jsonResponse(response, 404, { error: "Not found" });
+        return true;
+      }
       await handleNotionPilotSession(request, response);
       return true;
     }

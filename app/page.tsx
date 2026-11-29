@@ -94,9 +94,10 @@ export default function Home() {
   const [findingTab, setFindingTab] = useState("all");
   const [findingSize, setFindingSize] = useState("all");
   const [activeTab, setActiveTabState] = useState("overview");
+  const previewPlaybackActiveRef = useRef(Boolean(summary) && activeTab === "preview");
   const setActiveTab = (section: string) => {
     // Resume inside the navigation gesture so audible playback is permitted.
-    setPreviewPlaybackActive(iframeRef.current, section === "preview");
+    setPreviewPlaybackActive(iframeRef.current, section === "preview", BRIDGE_TOKEN);
     setActiveTabState(section);
     if (section === "teasers") void teaserWorkflow.loadTeaserAssets();
   };
@@ -105,7 +106,9 @@ export default function Home() {
   const srcDoc = useMemo(() => buildPreviewDocument(previewSource, BRIDGE_TOKEN), []);
   useEffect(() => { summaryRef.current = summary; }, [summary]);
   useEffect(() => {
-    setPreviewPlaybackActive(iframeRef.current, Boolean(summary) && activeTab === "preview");
+    const active = Boolean(summary) && activeTab === "preview";
+    previewPlaybackActiveRef.current = active;
+    setPreviewPlaybackActive(iframeRef.current, active, BRIDGE_TOKEN);
   }, [activeTab, summary]);
 
   useEffect(() => {
@@ -146,6 +149,7 @@ export default function Home() {
   usePreviewMessages({
     bridgeToken: BRIDGE_TOKEN,
     iframeRef,
+    previewPlaybackActiveRef,
     mapPreviewConfigRef,
     captureBusyRef,
     themeRef,
@@ -163,7 +167,7 @@ export default function Home() {
 
   const openPackage = async (file?: File) => {
     if (!file) return;
-    if (captureBusyRef.current || iframeRef.current?.contentDocument?.documentElement.dataset.captureBusy === "true") {
+    if (captureBusyRef.current) {
       setError("Finish or cancel screenshot capture before replacing the package.");
       return;
     }
@@ -379,8 +383,8 @@ export default function Home() {
 
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} summary={summary} sourcePackage={sourcePackage} packageData={feedbackPackageData} activeTab={activeTab} theme={theme} build={PREVIEW_VERSION} capturePreview={() => captureFeedbackPreview(iframeRef.current, BRIDGE_TOKEN)} />
 
-      <iframe ref={iframeRef} title="Turbo package preview" allow="autoplay" srcDoc={srcDoc} onLoad={() => {
-        setPreviewPlaybackActive(iframeRef.current, Boolean(summary) && activeTab === "preview");
+      <iframe ref={iframeRef} title="Turbo package preview" allow="autoplay" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" srcDoc={srcDoc} onLoad={() => {
+        setPreviewPlaybackActive(iframeRef.current, Boolean(summary) && activeTab === "preview", BRIDGE_TOKEN);
       }} className={summary && activeTab === "preview" ? "preview-frame" : "analysis-frame"} />
     </main>
   );

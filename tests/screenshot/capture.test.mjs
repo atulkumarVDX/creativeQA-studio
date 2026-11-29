@@ -175,7 +175,8 @@ test('iframe bridge answers late readiness pings and creates package events in i
   const mapBridgeAst = parse(mapBridgeModule, { sourceType: 'module', plugins: ['typescript'] });
   const declaration = pageAst.program.body.find(node => node.type === 'ExportNamedDeclaration' && node.declaration?.id?.name === 'buildPreviewBridgeScript');
   const mapDeclaration = mapBridgeAst.program.body.find(node => node.type === 'ExportNamedDeclaration' && node.declaration?.id?.name === 'buildMapPreviewBridgeSource');
-  const listeners = new Map(), messages = [], dispatched = [], themeClicks = [];
+  const listeners = new Map(), messages = [], dispatched = [], themeClicks = [], playbackCalls = [];
+  const previewDataset = {};
   const input = { files: null, dispatchEvent(event) { dispatched.push(event.type); } };
   const elements = {
     fileInputZip: input,
@@ -183,8 +184,15 @@ test('iframe bridge answers late readiness pings and creates package events in i
     lightModeBtn: { click() { themeClicks.push('light'); } },
   };
   const frame = vm.createContext({ String, Boolean, BRIDGE_TOKEN: previewToken,
-    window: { addEventListener(type, listener) { listeners.set(type, listener); }, parent: { postMessage(message) { messages.push(message); } } },
-    document: { documentElement: { dataset: {} }, getElementById(id) { return elements[id] || null; } },
+    window: {
+      addEventListener(type, listener) { listeners.set(type, listener); },
+      parent: { postMessage(message) { messages.push(message); } },
+      CSM_PREVIEW: {
+        setPlaybackActive(active) { playbackCalls.push(['workspace', active]); },
+        setBrowserActive(active) { playbackCalls.push(['browser', active]); },
+      },
+    },
+    document: { documentElement: { dataset: previewDataset }, getElementById(id) { return elements[id] || null; } },
     File: class { constructor(parts, name, options) { this.parts = parts; this.name = name; this.type = options.type; } },
     Event: class { constructor(type) { this.type = type; } },
     DataTransfer: class { constructor() { this.files = []; this.items = { add: file => this.files.push(file) }; } },
@@ -205,6 +213,14 @@ test('iframe bridge answers late readiness pings and creates package events in i
   notify({ data: { type: 'tqa:ping', token: previewToken } });
   assert.equal(messages.length, 2);
   assert.equal(messages[1].type, 'tqa:preview-ready');
+  notify({ data: { type: 'tqa:set-playback-active', token: previewToken, active: false } });
+  assert.equal(previewDataset.tqaWorkspaceActive, 'false');
+  assert.deepEqual(playbackCalls, [['workspace', false]]);
+  notify({ data: { type: 'tqa:browser-focus', token: previewToken, focused: false } });
+  assert.equal(previewDataset.tqaBrowserFocused, 'false');
+  assert.deepEqual(playbackCalls, [['workspace', false], ['browser', false]]);
+  notify({ data: { type: 'tqa:browser-focus', token: 'invalid', focused: true } });
+  assert.equal(previewDataset.tqaBrowserFocused, 'false');
   notify({ data: { type: 'tqa:set-theme', token: previewToken, theme: 'light' } });
   notify({ data: { type: 'tqa:set-theme', token: previewToken, theme: 'dark' } });
   notify({ data: { type: 'tqa:set-theme', token: previewToken, theme: 'other' } });

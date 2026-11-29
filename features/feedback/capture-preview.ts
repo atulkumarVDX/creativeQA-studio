@@ -9,6 +9,7 @@ export function captureFeedbackPreview(frame: HTMLIFrameElement | null, bridgeTo
       reject(new Error("The active preview did not finish capturing."));
     }, 15000);
     function receive(event: MessageEvent) {
+      if (event.source !== frame?.contentWindow) return;
       if (event.data?.token !== bridgeToken || event.data?.requestId !== requestId) return;
       if (event.data.type !== "tqa:feedback-capture" && event.data.type !== "tqa:feedback-capture-error") return;
       window.clearTimeout(timer);

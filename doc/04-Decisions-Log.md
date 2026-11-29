@@ -1,10 +1,10 @@
 # 04 — Decisions Log — Turbo Export Preview
 
-> **Current release: 7.16.13** — `preview/turbo-preview-7.16.13.html`. Teaser and CTV/OTT preview lifecycle state are owned by their respective feature hooks.
+> **Current release: 7.16.17** — `preview/turbo-preview-7.16.17.html`. Map assets are extracted from the ZIP bytes already loaded during ingestion.
 
-**Doc version:** 1.9.19
-**Reflects build:** `preview/turbo-preview-7.16.13.html` @ **v7.16.13** (current); historical baselines are described below.
-**Last updated:** 2026-11-27
+**Doc version:** 1.9.20
+**Reflects build:** `preview/turbo-preview-7.16.17.html` @ **v7.16.17** (current); historical baselines are described below.
+**Last updated:** 2026-11-29
 **Status:** ⚠️ Reconstructed from source-code comments and diffing three source files. No prior doc set was found in this workspace or project folder. This is a new baseline, not a recovered history — see the note at the bottom.
 
 **Historical screenshot release:** `preview/archive/turbo-preview-7.9.11.html`. The main sections below preserve the 7.7.0 baseline; historical capture decisions are recorded below and in `08-Screenshot-Capture-Tool.md`.
@@ -1117,3 +1117,41 @@ Validation and remaining limitations are recorded with the 7.15.10 build invento
 **Versioning:** Patch build 7.16.13 based on confirmed 7.16.12. The embedded HTML is carried forward with only `PREVIEW_BUILD` updated; all code changes are in the QA Studio host.
 
 **Validation:** Focused CTV/OTT and current-preview checks pass 22/22; the full suite passes 281/281. TypeScript checking and production build pass. Lint reports 0 errors and 15 existing warnings; neither the CTV/OTT hook nor its workflow test adds a warning. Three sample ZIPs exercise CTV/OTT detection: navigation prototype (no CTV/OTT formats), Natera Signatera (OTT), and Vivarian Map (CTV and OTT). The 7.16.13 artifact is 686,959 bytes and matches 7.16.12 after normalizing only `PREVIEW_BUILD`; pointer and declared version agree. The production build retains the large JavaScript chunk warning. `git diff --check` passes.
+
+## D130 — [Renderer security] Remove wildcard CORS and validate render origins (7.16.14)
+
+**Evidence:** The local renderer returned `Access-Control-Allow-Origin: *` on JSON and MP4 responses and advertised wildcard preflight permissions. The browser already uses same-origin `/api/ctv-ott/...` requests through the Vite proxy, so the wildcard headers were unnecessary. The `/render` route had no server-side origin check.
+
+**Decision:** Remove the renderer's wildcard CORS headers and return a bare `204` for `OPTIONS`. Validate `/render` requests against the exact configured `TURBO_APP_ORIGIN` or the explicit local development origins used by QA Studio. Preserve no-origin command-line access and the existing render contract.
+
+**Versioning:** Patch build 7.16.14 based on confirmed 7.16.13. The embedded HTML is carried forward with only `PREVIEW_BUILD` updated; the current pointer, renderer health version, inventory, and CTV/OTT specification are synchronized.
+
+**Validation:** Focused renderer, current-pointer, feedback, and route tests pass 37/37. TypeScript checking and production build pass; the production build retains the existing large-chunk warning. The full suite passes 281 tests with one unrelated pre-existing cancellation in `capture-preview.test.mjs` caused by the separate iframe-source change already present in the worktree. CTV smoke renders pass for IONIS Tryngolza, label-notVisible and tryptryDTC packages. Direct HTTP checks report renderer build 7.16.14, no `Access-Control-*` headers, HTTP 403 for an untrusted origin, and normal validation for the trusted local origin.
+
+## D131 — [Preview bridge] Relay playback and browser focus without direct document access (7.16.15)
+
+**Decision:** Replace the host's direct preview-document dataset/API access with token-checked `tqa:set-playback-active` messages. Re-send current workspace activity on `tqa:preview-ready`. The host reports browser focus through `tqa:browser-focus`, based on host-window focus/blur and document visibility; the preview lifecycle consumes that state rather than accessing `window.top.document`. Package replacement relies on the existing `tqa:capture-state` reference only. The iframe remains unsandboxed, and visible playback behavior is intended to remain unchanged.
+
+**Versioning:** Patch build 7.16.15 based on confirmed 7.16.14. Embed the updated shared playback lifecycle into the new artifact; retain prior artifacts unchanged.
+
+**Validation:** Focused preview, iframe-message, artifact, screenshot-bridge, and map-preview tests pass 58/58. TypeScript checking and production build pass; the build retains the existing large-chunk warning. Focused ESLint reports 0 errors and one existing `setActiveTab` dependency warning in `app/page.tsx`. The 7.16.15 artifact embeds `lib/preview-media.js` exactly, and the pointer/build badge agree.
+
+## D132 — [Preview playback] Recheck focus after visible-tab restoration (7.16.16)
+
+**Evidence:** The host's immediate `visibilitychange` check could observe `document.hasFocus()` before the browser restored focus to a newly visible tab. That transient false value was relayed to the preview and could leave its playback gate closed when no later focus event corrected it.
+
+**Decision:** Continue reporting focus loss immediately when the host document becomes hidden. When it becomes visible, defer the focus check to the next task so browser focus restoration can settle, then relay the current visible-and-focused state through the existing token-checked message bridge. Existing pause, restore, and resume behavior remains unchanged.
+
+**Versioning:** Patch build 7.16.16 based on confirmed 7.16.15. Retain all earlier preview artifacts unchanged.
+
+**Validation:** Focused current-preview and playback tests pass 32/32; TypeScript checking, production build, and targeted ESLint pass. Browser smoke checks with `Natera_Signatera.psd.zip` and `vivarian_map.zip` confirm that hidden state pauses video and the deferred visible-state check resumes it; Natera continues playing after tab-arrow navigation. The full suite reports 283 passing tests and one pre-existing cancellation in `tests/feedback/capture-preview.test.mjs` caused by an unresolved mocked promise.
+
+## D133 — [Package loading] Reuse ZIP bytes for map-asset extraction (7.16.17)
+
+**Evidence:** Initial package loading reads the uploaded ZIP into an `ArrayBuffer` for preview transfer, then map-preview preparation called the public file extraction helper, which read the complete ZIP again. This created a second full-size buffer during ingestion even though the required map assets could be selected from the existing bytes.
+
+**Decision:** Reuse the initial ZIP byte view to selectively extract map assets. Keep the public file-based extraction path for on-demand feature workflows, including lazy Teaser and feedback extraction, unchanged in behavior.
+
+**Versioning:** Patch build 7.16.17 based on confirmed 7.16.16. The embedded renderer is carried forward with only `PREVIEW_BUILD` updated; retain all earlier artifacts unchanged.
+
+**Validation:** Package-reader/map-preview tests pass 13/13; the full suite passes 285/285. TypeScript checking, focused ESLint, production build, artifact parity/pointer checks, and `git diff --check` pass. The production build retains its existing large-chunk warning. Real ZIP smoke tests through `readPackage` pass for `vivarian_map.zip` (one `arrayBuffer()` read, 138 assets, five map components) and `navigation_prototype_demo.zip` (one read, 31 assets, no map components). Additional Node smoke attempts on Natera and Cosentyx ZIPs hit `ReferenceError: u8 is not defined` in the fflate callback extraction path; system `unzip -t` validates both archives, but those packages were not counted as passing smoke tests.

@@ -17,7 +17,8 @@ function responseRecorder() {
   };
 }
 
-test("feedback service routes only the existing POST endpoints", async () => {
+test("feedback upload is gated while preserving its existing origin rejection", async () => {
+  const originalFlag = process.env.ENABLE_BOX_DIRECT_UPLOAD;
   const handleFeedbackRequest = createFeedbackService({
     jsonResponse(response, status, body) {
       response.writeHead(status, { "Content-Type": "application/json" });
@@ -29,25 +30,41 @@ test("feedback service routes only the existing POST endpoints", async () => {
   assert.equal(await handleFeedbackRequest(
     { method: "GET", headers: {} }, response, new URL("http://localhost/feedback/upload")
   ), false);
-  assert.equal(await handleFeedbackRequest(
-    { method: "POST", headers: { origin: "https://untrusted.example" } },
-    response,
-    new URL("http://localhost/feedback/upload")
-  ), true);
-  assert.equal(response.status, 403);
-  assert.deepEqual(JSON.parse(response.body), {
-    error: "Feedback submissions are accepted only from the local QA Studio app.",
-  });
+  try {
+    delete process.env.ENABLE_BOX_DIRECT_UPLOAD;
+    assert.equal(await handleFeedbackRequest(
+      { method: "POST", headers: { origin: "https://untrusted.example" } },
+      response,
+      new URL("http://localhost/feedback/upload")
+    ), true);
+    assert.equal(response.status, 404);
+    assert.deepEqual(JSON.parse(response.body), { error: "Not found" });
+
+    process.env.ENABLE_BOX_DIRECT_UPLOAD = "true";
+    assert.equal(await handleFeedbackRequest(
+      { method: "POST", headers: { origin: "https://untrusted.example" } },
+      response,
+      new URL("http://localhost/feedback/upload")
+    ), true);
+    assert.equal(response.status, 403);
+    assert.deepEqual(JSON.parse(response.body), {
+      error: "Feedback submissions are accepted only from the local QA Studio app.",
+    });
+  } finally {
+    if (originalFlag === undefined) delete process.env.ENABLE_BOX_DIRECT_UPLOAD;
+    else process.env.ENABLE_BOX_DIRECT_UPLOAD = originalFlag;
+  }
 });
 
 test("Notion feedback routes keep their origin rejection contract", async () => {
   const originalEnvironment = Object.fromEntries(
-    ["TURBO_APP_ORIGIN", "NOTION_API_TOKEN", "NOTION_PILOT_DATABASE_ID", "NOTION_FEEDBACK_DATABASE_ID"]
+    ["TURBO_APP_ORIGIN", "NOTION_API_TOKEN", "NOTION_PILOT_DATABASE_ID", "NOTION_FEEDBACK_DATABASE_ID", "ENABLE_NOTION_PILOT"]
       .map(name => [name, process.env[name]])
   );
   process.env.NOTION_API_TOKEN = "test-token";
   process.env.NOTION_PILOT_DATABASE_ID = "pilot-db";
   process.env.NOTION_FEEDBACK_DATABASE_ID = "feedback-db";
+  process.env.ENABLE_NOTION_PILOT = "true";
   delete process.env.TURBO_APP_ORIGIN;
   try {
     const handleFeedbackRequest = createFeedbackService({
@@ -75,9 +92,10 @@ test("Notion feedback routes keep their origin rejection contract", async () => 
 });
 
 test("Box upload keeps its local-origin and missing-configuration response", async () => {
-  const names = ["BOX_CLIENT_ID", "BOX_CLIENT_SECRET", "BOX_ENTERPRISE_ID", "BOX_FEEDBACK_FOLDER_ID"];
+  const names = ["BOX_CLIENT_ID", "BOX_CLIENT_SECRET", "BOX_ENTERPRISE_ID", "BOX_FEEDBACK_FOLDER_ID", "ENABLE_BOX_DIRECT_UPLOAD"];
   const originalEnvironment = Object.fromEntries(names.map(name => [name, process.env[name]]));
   for (const name of names) delete process.env[name];
+  process.env.ENABLE_BOX_DIRECT_UPLOAD = "true";
   try {
     const handleFeedbackRequest = createFeedbackService({
       jsonResponse(response, status, body) {
