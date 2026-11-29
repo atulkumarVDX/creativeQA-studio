@@ -13,6 +13,18 @@ export function buildPreviewBridgeScript(bridgeToken: string): string {
       handleMapConfig(event.data.config);
       return;
     }
+    if (event.data.type === "tqa:set-playback-active") {
+      const active = Boolean(event.data.active);
+      document.documentElement.dataset.tqaWorkspaceActive = String(active);
+      window.CSM_PREVIEW?.setPlaybackActive(active);
+      return;
+    }
+    if (event.data.type === "tqa:browser-focus") {
+      const focused = Boolean(event.data.focused);
+      document.documentElement.dataset.tqaBrowserFocused = String(focused);
+      window.CSM_PREVIEW?.setBrowserActive(focused);
+      return;
+    }
     if (event.data.type === "tqa:ping") {
       window.parent.postMessage({ type: "tqa:preview-ready", token: "__TQA_BRIDGE_TOKEN__" }, "*");
       return;

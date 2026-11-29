@@ -1,13 +1,13 @@
 # Preview Build Inventory
 
 **Runtime pointer:** `preview/current-preview.ts`
-**Inventory date:** 2026-11-27
+**Inventory date:** 2026-11-29
 
 The current CTV/OTT design and technical contract is [CTV/OTT Consolidated Spec](CTV-OTT-Consolidated-Spec.md). Version numbers below identify both the embedded HTML and companion renderer; an HTML-only comparison cannot establish motion parity.
 
 ## Runtime and archive policy
 
-QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.16.13`) plus the two immediately preceding releases (`7.16.12` and `7.16.11`) for quick comparison. All older HTML builds are stored under `preview/archive/`. Regression tests may read historical files directly from that archive; app code must not import the archive.
+QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.16.17`) plus the two immediately preceding releases (`7.16.16` and `7.16.15`) for quick comparison. `7.16.14` remains in the active folder pending cleanup review; `7.16.13` and `7.16.12` remain as additional retained artifacts. All older HTML builds are stored under `preview/archive/`. Regression tests may read historical files directly from that archive; app code must not import the archive.
 
 “Unique” below means the complete HTML has a content hash not shared by another inventoried build after normalizing only the `const PREVIEW_BUILD = "…"` declaration. It is a byte-level implementation distinction, not a claim that every difference is behaviorally meaningful.
 
@@ -15,9 +15,13 @@ QA Studio imports only the source named by `preview/current-preview.ts`. The act
 
 | Filename | Bytes | Declared build | Location | Role |
 |---|---:|---:|---|---|
-| `turbo-preview-7.16.13.html` | 686,959 | 7.16.13 | `preview/` | Current patch. Carries 7.16.12 forward with only the build identity updated; host CTV/OTT workflow state is isolated in `features/ctv-ott/use-ctv-ott-workflow.ts` (D129). |
-| `turbo-preview-7.16.12.html` | 686,959 | 7.16.12 | `preview/` | Retained patch. Carries 7.16.11 forward with only the build identity updated; host teaser lifecycle is isolated in `features/teasers/use-teaser-workflow.ts` (D128). |
-| `turbo-preview-7.16.11.html` | 686,959 | 7.16.11 | `preview/` | Retained patch. Carries 7.16.10 forward with only the build identity updated; host Overview, Findings, and Assets presentation is extracted into typed feature components (D127). |
+| `turbo-preview-7.16.17.html` | 685,968 | 7.16.17 | `preview/` | Current patch. Reuses initial ZIP bytes for map-asset extraction, avoiding a second full read during package loading (D133). |
+| `turbo-preview-7.16.16.html` | 685,968 | 7.16.16 | `preview/` | Retained patch. Defers visible-tab focus checks until browser focus restoration settles, preventing playback from remaining gated off (D132). |
+| `turbo-preview-7.16.15.html` | 685,968 | 7.16.15 | `preview/` | Retained patch. Replaces direct host playback access and top-document focus inspection with token-checked playback/focus messages; carries the renderer forward with the shared lifecycle change (D131). |
+| `turbo-preview-7.16.14.html` | 686,959 | 7.16.14 | `preview/` | Retained patch. Removes wildcard renderer CORS headers and validates render request origins; carries 7.16.13 forward with only the build identity updated (D130). |
+| `turbo-preview-7.16.13.html` | 686,959 | 7.16.13 | `preview/archive/` | Archived patch. Carries 7.16.12 forward; host CTV/OTT workflow state is isolated in `features/ctv-ott/use-ctv-ott-workflow.ts` (D129). |
+| `turbo-preview-7.16.12.html` | 686,959 | 7.16.12 | `preview/archive/` | Archived patch. Carries 7.16.11 forward; host teaser lifecycle is isolated in `features/teasers/use-teaser-workflow.ts` (D128). |
+| `turbo-preview-7.16.11.html` | 686,959 | 7.16.11 | `preview/archive/` | Historical patch. Carries 7.16.10 forward with only the build identity updated; host Overview, Findings, and Assets presentation is extracted into typed feature components (D127). |
 | `turbo-preview-7.16.10.html` | 686,959 | 7.16.10 | `preview/archive/` | Historical patch. Carries 7.16.9 forward with only the build identity updated; renderer startup now loads project `.env.local` settings even when launched directly. |
 | `turbo-preview-7.16.9.html` | 686,958 | 7.16.9 | `preview/archive/` | Historical patch. Carries 7.16.8 forward with only the build identity updated; feedback endpoints are separated into `scripts/feedback-service.mjs`, with behavior unchanged. |
 | `turbo-preview-7.16.8.html` | 686,958 | 7.16.8 | `preview/archive/` | Historical patch. Carries 7.16.7 forward with only the build identity updated; the companion renderer now bounds captured subprocess stderr. |
@@ -113,8 +117,9 @@ The groups above were compared across the full file after normalizing only the b
 
 ## Cleanup disposition
 
-- **Current/runtime-retained:** `preview/turbo-preview-7.16.13.html`, `preview/turbo-preview-7.16.12.html`, `preview/turbo-preview-7.16.11.html`, and `preview/current-preview.ts`. The pointer selects 7.16.13.
-- **Older patch files:** all builds through 7.16.10 are stored under `preview/archive/` and are not runtime imports.
+- **Current/runtime-retained:** `preview/turbo-preview-7.16.17.html`, `preview/turbo-preview-7.16.16.html`, `preview/turbo-preview-7.16.15.html`, `preview/turbo-preview-7.16.14.html`, and `preview/current-preview.ts`. The pointer selects 7.16.17; 7.16.14 remains pending cleanup approval.
+- **Cleanup review (2026-11-29):** `preview/archive/turbo-preview-7.16.13.html` and `preview/archive/turbo-preview-7.16.12.html` are outside the current two-predecessor window and have no direct code or test imports. Builds 7.16.12, 7.16.13, and 7.16.14 have identical HTML after normalizing `PREVIEW_BUILD`; 7.16.14 remains active and 7.16.12/13 were archived with approval, not deleted. Their version history remains documented.
+- **Older patch files:** 7.16.13 and all earlier builds are stored under `preview/archive/` and are not runtime imports.
 - **Archived:** historical releases, including the preserved 7.11.1 baseline.
 - **Removed:** none.
 - **Retained duplicate baselines:** 7.8.1/7.8.2, 7.8.15/7.8.16, and 7.9.7/7.9.8 remain because documentation or regression tests distinguish their release identities.
@@ -218,6 +223,22 @@ Patch based on confirmed 7.16.10. Overview, Findings, and Assets presentation is
 ## 7.16.13
 
 Patch based on confirmed 7.16.12. The CTV/OTT feature hook owns preview render state, retry behavior, stale-request rejection, and generated video URL cleanup. The page retains UI composition and package workflow handoffs. The embedded renderer differs from 7.16.12 only by its build identity. See D129.
+
+## 7.16.14
+
+Patch based on confirmed 7.16.13. The renderer removes wildcard CORS response headers and validates `/render` request origins against the configured app origin or explicit local development origins. The embedded HTML is carried forward with only `PREVIEW_BUILD` updated.
+
+## 7.16.16
+
+Patch based on confirmed 7.16.15. Visible-tab focus checks are deferred until browser focus restoration settles; focus loss when the document becomes hidden is still reported immediately. The existing playback lifecycle and pause/restore behavior are unchanged. See D132.
+
+## 7.16.17
+
+Patch based on confirmed 7.16.16. Initial map-asset extraction reuses the ZIP byte view already loaded during package ingestion, avoiding another full-file read. Teaser and feedback extractions remain on-demand. The embedded renderer differs from 7.16.16 only by its `PREVIEW_BUILD` identity. See D133.
+
+## 7.16.15
+
+Patch based on confirmed 7.16.14. The host and embedded preview relay workspace playback and browser-focus state through token-checked messages, removing direct host document/API access and top-document focus inspection. No iframe sandbox is added.
 
 ## 7.16.12
 

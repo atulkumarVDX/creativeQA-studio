@@ -51,11 +51,11 @@ class Video extends Node {
   load() { this.doc.jobs.push(() => { this.readyState = 4; this.emit('loadedmetadata'); this.emit('loadeddata'); }); }
   removeAttribute(name) { if (name === 'src') this.source = ''; }
 }
-function fixture() {
+function fixture(dataset = {}) {
   const doc = new Events();
-  doc.documentElement = { dataset: {} }; doc.hidden = false; doc.jobs = []; doc.blockAudio = false;
-  const view = new Events(); view.document = doc; view.top = view; view.setTimeout = fn => doc.jobs.push(fn);
-  doc.defaultView = view; doc.hasFocus = () => doc.focused !== false;
+  doc.documentElement = { dataset }; doc.hidden = false; doc.jobs = []; doc.blockAudio = false;
+  const view = new Events(); view.document = doc; view.setTimeout = fn => doc.jobs.push(fn);
+  doc.defaultView = view;
   doc.createElement = () => new Node(doc);
   const root = new Node(doc); root.isRoot = true;
   const lifecycle = createPreviewMediaLifecycle(doc);
@@ -114,30 +114,40 @@ test('workspace changes preserve video identity, time and sound; already-paused 
 test('true browser visibility loss pauses and returning recreates the native picture surface at the same time', async () => {
   const f = fixture(); let current = f.video;
   f.lifecycle.activate(current, next => { current = next; }); await f.flush();
-  f.doc.hidden = true; f.doc.emit('visibilitychange');
+  f.doc.hidden = true; f.lifecycle.setBrowserActive(false);
   assert.equal(current.paused, true);
-  f.doc.hidden = false; f.doc.emit('visibilitychange'); await f.flush();
+  f.doc.hidden = false; f.lifecycle.setBrowserActive(true); await f.flush();
   assert.notEqual(current, f.video);
   assert.equal(f.video.paused, true); assert.equal(f.video.isConnected, false);
   assert.equal(current.currentTime, 12.5); assert.equal(current.source, 'clip.mp4');
   assert.equal(current.paused, false); assert.equal(current.muted, false); assert.equal(current.volume, .8);
 });
 
-test('browser click-out/focus loss is independent of workspace; returning elsewhere cannot resume hidden media', async () => {
+test('host-reported browser focus loss is independent of workspace; returning elsewhere cannot resume hidden media', async () => {
   const f = fixture(); let current = f.video;
   f.lifecycle.activate(current, next => { current = next; }); await f.flush();
-  f.doc.focused = false; f.view.emit('blur'); await f.flush();
+  f.lifecycle.setBrowserActive(false); await f.flush();
   assert.equal(current.paused, true);
   f.lifecycle.setWorkspaceActive(false);
-  f.doc.focused = true; f.view.emit('focus'); await f.flush();
+  f.lifecycle.setBrowserActive(true); await f.flush();
   assert.equal(current.paused, true);
   f.lifecycle.setWorkspaceActive(true); await f.flush();
   assert.notEqual(current, f.video); assert.equal(current.paused, false);
 });
 
-test('focus moving to an iframe or app control does not pause the browser document', async () => {
+test('browser-focus state received before lifecycle initialization gates playback', async () => {
+  const f = fixture({ tqaBrowserFocused: 'false' });
+  f.lifecycle.activate(f.video);
+  await f.flush();
+  assert.equal(f.video.paused, true);
+  f.lifecycle.setBrowserActive(true);
+  await f.flush();
+  assert.equal(f.video.paused, false);
+});
+
+test('iframe lifecycle does not infer browser focus from its own window focus events', async () => {
   const f = fixture(); f.lifecycle.activate(f.video); await f.flush();
-  f.doc.focused = true; f.view.emit('blur'); await f.flush();
+  f.view.emit('blur'); f.view.emit('focus'); await f.flush();
   assert.equal(f.video.paused, false);
 });
 
@@ -174,14 +184,18 @@ test('a video cached on an inactive creative tab also gets a fresh surface after
   assert.notEqual(current, f.video); assert.equal(current.currentTime, 12.5); assert.equal(current.paused, false);
 });
 
-test('host delegates workspace state to the renderer without a second competing pause listener', () => {
+test('host relays workspace state through postMessage without direct iframe access', () => {
   const source = readFileSync('lib/preview-playback.ts', 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   const api = {}; new Function('exports', compiled)(api);
-  const calls = []; const doc = { documentElement: { dataset: {} } };
-  const frame = { contentDocument: doc, contentWindow: { CSM_PREVIEW: { setPlaybackActive: active => calls.push(active) } } };
-  api.setPreviewPlaybackActive(frame, false); api.setPreviewPlaybackActive(frame, true);
-  assert.deepEqual(calls, [false, true]); assert.equal(doc.documentElement.dataset.tqaWorkspaceActive, 'true');
+  const calls = [];
+  const frame = { contentWindow: { postMessage: (...args) => calls.push(args) } };
+  api.setPreviewPlaybackActive(frame, false, 'bridge-token'); api.setPreviewPlaybackActive(frame, true, 'bridge-token');
+  assert.deepEqual(calls, [
+    [{ type: 'tqa:set-playback-active', token: 'bridge-token', active: false }, '*'],
+    [{ type: 'tqa:set-playback-active', token: 'bridge-token', active: true }, '*'],
+  ]);
+  assert.doesNotMatch(source, /contentDocument|CSM_PREVIEW/);
   assert.doesNotMatch(source, /addEventListener/);
 });
 
@@ -189,6 +203,8 @@ test('current preview artifact embeds the tested lifecycle and caches video by s
   const html = currentPreviewHtml;
   const source = readFileSync('lib/preview-media.js', 'utf8').replace('export function', 'function');
   assert.ok(html.includes(source));
+  assert.doesNotMatch(source, /\.top\.document\.hasFocus|window\.top/);
+  assert.doesNotMatch(html, /\.top\.document\.hasFocus|window\.top/);
   assert.match(html, /let previewVideoAudioEnabled = true/);
   assert.match(html, /cached\.get\(videoKey\)/);
   assert.match(html, /if \(firstUse\) video\.src = resolveAssetUrl/);

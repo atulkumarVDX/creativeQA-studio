@@ -54,6 +54,15 @@ async function extractExportJson(bytes: Uint8Array): Promise<PackageFile> {
   return entry;
 }
 
+async function extractPackageFilesFromBytes(bytes: Uint8Array, names: readonly string[]): Promise<PackageFile[]> {
+  if (!names.length) return [];
+  const wanted = new Set(names.map(name => name.replaceAll("\\", "/").toLowerCase()));
+  const entries = await new Promise<Record<string, Uint8Array>>((resolve, reject) => {
+    unzip(bytes, { filter: entry => wanted.has(entry.name.replaceAll("\\", "/").toLowerCase()) }, (cause, result) => cause ? reject(cause) : resolve(result));
+  });
+  return Object.entries(entries) as PackageFile[];
+}
+
 export async function readPackage(file: File, mapboxAccessToken: string): Promise<PackageContents> {
   if (file.size > MAX_PACKAGE_SIZE_BYTES) throw new Error("ZIP/package exceeds the maximum 600 MB size.");
   const previewBuffer = await file.arrayBuffer();
@@ -62,7 +71,7 @@ export async function readPackage(file: File, mapboxAccessToken: string): Promis
   const exportEntry = await extractExportJson(bytes);
   const exportData = JSON.parse(strFromU8(exportEntry[1])) as PackageExportData;
   const mapAssetNames = getMapPreviewAssetNames(exportData.rawLayers, assets.map(asset => asset.name));
-  const mapFiles = await extractPackageFiles(file, mapAssetNames);
+  const mapFiles = await extractPackageFilesFromBytes(bytes, mapAssetNames);
   const packageFiles: PackageFile[] = [exportEntry, ...mapFiles];
   const mapPreviewConfig = buildMapPreviewConfig(exportData.rawLayers, packageFiles, mapboxAccessToken, exportData.customAssets);
   return { exportData, assets, teaserBytes: EMPTY_TEASER_BYTES, packageFiles, mapPreviewConfig, previewBuffer };
@@ -70,10 +79,6 @@ export async function readPackage(file: File, mapboxAccessToken: string): Promis
 
 export async function extractPackageFiles(file: File, names: readonly string[]): Promise<PackageFile[]> {
   if (!names.length) return [];
-  const wanted = new Set(names.map(name => name.replaceAll("\\", "/").toLowerCase()));
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const entries = await new Promise<Record<string, Uint8Array>>((resolve, reject) => {
-    unzip(bytes, { filter: entry => wanted.has(entry.name.replaceAll("\\", "/").toLowerCase()) }, (cause, result) => cause ? reject(cause) : resolve(result));
-  });
-  return Object.entries(entries) as PackageFile[];
+  return extractPackageFilesFromBytes(bytes, names);
 }

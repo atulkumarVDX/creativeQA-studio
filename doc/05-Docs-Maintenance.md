@@ -1,14 +1,14 @@
 # 05 — Docs Maintenance — Turbo Export Preview
 
-> **Current release: 7.16.13** — `preview/turbo-preview-7.16.13.html`. Teaser and CTV/OTT lifecycle state and temporary media cleanup live in feature hooks; renderer behavior is unchanged.
+> **Current release: 7.16.17** — `preview/turbo-preview-7.16.17.html`. Initial map-asset extraction reuses the ZIP bytes already loaded during package ingestion.
 
-> **Current release note:** QA Studio points to patch 7.16.13. The embedded preview is carried forward with only its build identity changed; teaser and CTV/OTT workflow state and cleanup are separated from page-level state.
+> **Current release note:** QA Studio points to patch 7.16.17, based on 7.16.16. Initial map extraction avoids another full ZIP read; Teaser extraction remains lazy.
 
 > **7.11.0-feedback note:** the user explicitly selected this named feature-build label and confirmed 7.10.3 as its source. QA Studio's host-level feedback bundle contract is documented in `19-Feedback-Debug-Bundle.md`; the embedded renderer is otherwise unchanged from that confirmed source.
 
-**Doc version:** 1.9.19
-**Reflects build:** `preview/turbo-preview-7.16.13.html` @ **v7.16.13** (current); historical baselines are described below.
-**Last updated:** 2026-11-27
+**Doc version:** 1.9.20
+**Reflects build:** `preview/turbo-preview-7.16.17.html` @ **v7.16.17** (current); historical baselines are described below.
+**Last updated:** 2026-11-29
 **Status:** ⚠️ Reconstructed baseline — see `04-Decisions-Log.md` § D000. This doc defines the maintenance process going forward; it did not exist previously in a recoverable form.
 
 **Historical screenshot release:** `preview/archive/turbo-preview-7.9.11.html`. The main sections below preserve the 7.7.0 baseline; the screenshot addenda and dedicated capture documents describe that historical release.
@@ -48,9 +48,13 @@ When one release bundles more than one change type, use the highest required inc
 
 | File | Line | Version | Notes |
 |---|---|---|---|
-| `preview/turbo-preview-7.16.13.html` | Turbo Preview Artifact | **7.16.13** | Current patch: CTV/OTT render state, retry, stale-request handling, and object-URL cleanup are in `features/ctv-ott/use-ctv-ott-workflow.ts`; embedded renderer is unchanged. |
-| `preview/turbo-preview-7.16.12.html` | Turbo Preview Artifact | **7.16.12** | Retained patch: teaser loading, generated-frame coordination, and object-URL cleanup are in `features/teasers/use-teaser-workflow.ts`; embedded renderer is unchanged. |
-| `preview/turbo-preview-7.16.11.html` | Turbo Preview Artifact | **7.16.11** | Retained patch: Overview, Findings, and Assets presentation is extracted into typed feature components; embedded renderer is unchanged. |
+| `preview/turbo-preview-7.16.17.html` | Turbo Preview Artifact | **7.16.17** | Current patch: map assets are selectively extracted from the ZIP buffer already loaded during ingestion (D133). |
+| `preview/turbo-preview-7.16.16.html` | Turbo Preview Artifact | **7.16.16** | Retained patch: visible-tab focus restoration is rechecked before resuming the existing playback lifecycle (D132). |
+| `preview/turbo-preview-7.16.15.html` | Turbo Preview Artifact | **7.16.15** | Retained patch: playback and browser-focus state are relayed through the token-checked preview bridge (D131). |
+| `preview/turbo-preview-7.16.14.html` | Turbo Preview Artifact | **7.16.14** | Retained patch: renderer origin validation (D130). |
+| `preview/archive/turbo-preview-7.16.13.html` | Turbo Preview Artifact | **7.16.13** | Archived patch: CTV/OTT render state, retry, stale-request handling, and object-URL cleanup are in `features/ctv-ott/use-ctv-ott-workflow.ts`; embedded renderer is unchanged. |
+| `preview/archive/turbo-preview-7.16.12.html` | Turbo Preview Artifact | **7.16.12** | Archived patch: teaser loading, generated-frame coordination, and object-URL cleanup are in `features/teasers/use-teaser-workflow.ts`; embedded renderer is unchanged. |
+| `preview/archive/turbo-preview-7.16.11.html` | Turbo Preview Artifact | **7.16.11** | Historical patch: Overview, Findings, and Assets presentation is extracted into typed feature components; embedded renderer is unchanged. |
 | `preview/archive/turbo-preview-7.16.10.html` | Turbo Preview Artifact | **7.16.10** | Historical patch: renderer startup loads the project's `.env.local` even when launched without the app stack wrapper. |
 | `preview/archive/turbo-preview-7.16.9.html` | Turbo Preview Artifact | **7.16.9** | Historical patch: feedback route parsing and Notion/Box integrations are isolated in `scripts/feedback-service.mjs`; endpoint behavior is preserved. |
 | `preview/archive/turbo-preview-7.16.8.html` | Turbo Preview Artifact | **7.16.8** | Historical patch: local CTV/OTT renderer bounds captured stderr so verbose FFmpeg output cannot exhaust the process string limit. |

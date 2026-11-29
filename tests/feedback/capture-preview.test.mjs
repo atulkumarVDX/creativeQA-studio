@@ -37,9 +37,10 @@ test("preview capture accepts only the matching token and request and removes it
     const resultPromise = captureFeedbackPreview(frame, "bridge-token");
     assert.equal(posted.target, "*");
     assert.equal(posted.message.type, "tqa:capture-feedback");
-    listener({ data: { token: "wrong-token", requestId: posted.message.requestId, type: "tqa:feedback-capture", dataUrl: "wrong" } });
-    listener({ data: { token: "bridge-token", requestId: "wrong-request", type: "tqa:feedback-capture", dataUrl: "wrong" } });
-    listener({ data: { token: "bridge-token", requestId: posted.message.requestId, type: "tqa:feedback-capture", dataUrl: "data:image/png;base64,AA==", state: { artboard: "300x250" } } });
+    listener({ source: {}, data: { token: "bridge-token", requestId: posted.message.requestId, type: "tqa:feedback-capture", dataUrl: "wrong-source" } });
+    listener({ source: frame.contentWindow, data: { token: "wrong-token", requestId: posted.message.requestId, type: "tqa:feedback-capture", dataUrl: "wrong" } });
+    listener({ source: frame.contentWindow, data: { token: "bridge-token", requestId: "wrong-request", type: "tqa:feedback-capture", dataUrl: "wrong" } });
+    listener({ source: frame.contentWindow, data: { token: "bridge-token", requestId: posted.message.requestId, type: "tqa:feedback-capture", dataUrl: "data:image/png;base64,AA==", state: { artboard: "300x250" } } });
     assert.deepEqual(await resultPromise, { dataUrl: "data:image/png;base64,AA==", state: { artboard: "300x250" } });
     assert.equal(timerCleared, true);
     assert.equal(removed, true);

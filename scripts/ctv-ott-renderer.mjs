@@ -836,7 +836,6 @@ async function renderPackage(zipPath, format, outputPath) {
 function jsonResponse(response, status, body) {
   response.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
-    "Access-Control-Allow-Origin": "*",
     "Cache-Control": "no-store"
   });
   response.end(JSON.stringify(body));
@@ -855,6 +854,23 @@ async function receivePackage(request, target) {
   await writeFile(target, Buffer.concat(chunks));
 }
 
+function isTrustedOrigin(request) {
+  const origin = request.headers.origin;
+  if (!origin) return true;
+  try {
+    const parsed = new URL(origin);
+    const configured = String(process.env.TURBO_APP_ORIGIN || "").replace(/\/$/, "");
+    const developmentOrigins = new Set([
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+      "http://[::1]:5173",
+    ]);
+    return parsed.origin === configured || developmentOrigins.has(parsed.origin);
+  } catch {
+    return false;
+  }
+}
+
 async function handleRender(request, response, url) {
   const format = String(url.searchParams.get("format") || "ctv").toLowerCase();
   if (!new Set(["ctv", "ott"]).has(format)) return jsonResponse(response, 400, { error: "Format must be ctv or ott." });
@@ -869,7 +885,6 @@ async function handleRender(request, response, url) {
       "Content-Type": "video/mp4",
       "Content-Length": info.size,
       "Content-Disposition": `attachment; filename=\"turbo_${format}_preview.mp4\"`,
-      "Access-Control-Allow-Origin": "*",
       "Cache-Control": "no-store"
     });
     const stream = createReadStream(outputPath);
@@ -887,15 +902,14 @@ async function startServer() {
   const server = createServer(async (request, response) => {
     const url = new URL(request.url || "/", `http://${HOST}:${PORT}`);
     if (request.method === "OPTIONS") {
-      response.writeHead(204, {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type,X-Package-Name,X-Feedback-Filename"
-      });
+      response.writeHead(204);
       return response.end();
     }
     if (request.method === "GET" && url.pathname === "/health") return jsonResponse(response, 200, { ok: true, build: previewVersion, renderer: "ffmpeg", boxFeedbackConfigured: Boolean(process.env.BOX_CLIENT_ID && process.env.BOX_CLIENT_SECRET && process.env.BOX_ENTERPRISE_ID && process.env.BOX_FEEDBACK_FOLDER_ID) });
-    if (request.method === "POST" && url.pathname === "/render") return handleRender(request, response, url);
+    if (request.method === "POST" && url.pathname === "/render") {
+      if (!isTrustedOrigin(request)) return jsonResponse(response, 403, { error: "Renders are accepted only from the QA Studio app." });
+      return handleRender(request, response, url);
+    }
     if (await handleFeedbackRequest(request, response, url)) return;
     if (request.method === "GET" && (url.pathname === "/" || url.pathname === `/${previewHtml}`)) {
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });

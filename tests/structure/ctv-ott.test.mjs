@@ -55,6 +55,16 @@ test("the browser reaches the renderer through the same-origin app proxy", () =>
   assert.match(viteConfig, /process\.env\.TURBO_PREVIEW_PORT \|\| 4177/);
 });
 
+test("the renderer rejects untrusted render origins and does not advertise CORS access", () => {
+  assert.match(renderer, /function isTrustedOrigin\(request\)/);
+  assert.match(renderer, /process\.env\.TURBO_APP_ORIGIN/);
+  assert.match(renderer, /http:\/\/localhost:5173/);
+  assert.match(renderer, /http:\/\/127\.0\.0\.1:5173/);
+  assert.match(renderer, /Renders are accepted only from the QA Studio app/);
+  assert.match(renderer, /if \(request\.method === "OPTIONS"\) \{\s*response\.writeHead\(204\);/);
+  assert.doesNotMatch(renderer, /Access-Control-/);
+});
+
 test("FFmpeg renderer stays on the approved production preview profile", () => {
   assert.match(renderer, /const HTML_FILE = join\(BUILD_DIR, "\.\.\/preview", previewHtml\)/);
   assert.match(renderer, /const previewVersion = previewPointer\.match/);

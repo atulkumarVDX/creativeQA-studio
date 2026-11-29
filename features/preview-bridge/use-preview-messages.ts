@@ -1,6 +1,7 @@
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { TeaserMedia } from "@/features/teasers/types";
 import type { PackageContents } from "@/features/package-loading/read-package";
+import { setPreviewPlaybackActive } from "@/lib/preview-playback";
 
 type GeneratedFrame = {
   requestId: string;
@@ -11,6 +12,7 @@ type GeneratedFrame = {
 type PreviewMessageOptions = {
   bridgeToken: string;
   iframeRef: MutableRefObject<HTMLIFrameElement | null>;
+  previewPlaybackActiveRef: MutableRefObject<boolean>;
   mapPreviewConfigRef: MutableRefObject<PackageContents["mapPreviewConfig"]>;
   captureBusyRef: MutableRefObject<boolean>;
   themeRef: MutableRefObject<"dark" | "light">;
@@ -29,6 +31,7 @@ type PreviewMessageOptions = {
 export function usePreviewMessages({
   bridgeToken,
   iframeRef,
+  previewPlaybackActiveRef,
   mapPreviewConfigRef,
   captureBusyRef,
   themeRef,
@@ -44,7 +47,17 @@ export function usePreviewMessages({
   setPreviewTheme,
 }: PreviewMessageOptions) {
   useEffect(() => {
+    const sendBrowserFocus = () => {
+      const focused = !document.hidden && document.hasFocus();
+      iframeRef.current?.contentWindow?.postMessage({ type: "tqa:browser-focus", token: bridgeToken, focused }, "*");
+    };
+    const deferBrowserFocus = () => window.setTimeout(sendBrowserFocus, 0);
+    const handleVisibilityChange = () => {
+      if (document.hidden) sendBrowserFocus();
+      else deferBrowserFocus();
+    };
     const listener = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) return;
       if (event.data?.token !== bridgeToken) return;
       if (event.data.type === "tqa:capture-state") {
         captureBusyRef.current = Boolean(event.data.busy);
@@ -80,6 +93,8 @@ export function usePreviewMessages({
         return;
       }
       if (event.data.type === "tqa:preview-ready") {
+        setPreviewPlaybackActive(iframeRef.current, previewPlaybackActiveRef.current, bridgeToken);
+        sendBrowserFocus();
         setPreviewTheme(iframeRef.current, themeRef.current);
         iframeRef.current?.contentWindow?.postMessage({
           type: "tqa:map-config",
@@ -91,7 +106,16 @@ export function usePreviewMessages({
       }
     };
     window.addEventListener("message", listener);
+    window.addEventListener("focus", sendBrowserFocus);
+    window.addEventListener("blur", deferBrowserFocus);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    sendBrowserFocus();
     iframeRef.current?.contentWindow?.postMessage({ type: "tqa:ping", token: bridgeToken }, "*");
-    return () => window.removeEventListener("message", listener);
-  }, [bridgeToken, captureBusyRef, generationNeededRef, generationRequestRef, iframeRef, mapPreviewConfigRef, pendingGeneratedFrameRef, setCaptureBusy, setError, setPreviewSizeCount, setPreviewTheme, setTeaserGenerationStatus, setTeaserMedia, teaserMediaRef, themeRef]);
+    return () => {
+      window.removeEventListener("message", listener);
+      window.removeEventListener("focus", sendBrowserFocus);
+      window.removeEventListener("blur", deferBrowserFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [bridgeToken, captureBusyRef, generationNeededRef, generationRequestRef, iframeRef, mapPreviewConfigRef, pendingGeneratedFrameRef, previewPlaybackActiveRef, setCaptureBusy, setError, setPreviewSizeCount, setPreviewTheme, setTeaserGenerationStatus, setTeaserMedia, teaserMediaRef, themeRef]);
 }
