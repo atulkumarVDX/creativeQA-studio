@@ -23,7 +23,7 @@ const HTML_FILE = join(BUILD_DIR, "../preview", previewHtml);
 // 0.0.0.0 inside the container and publish the container port on host loopback.
 const HOST = process.env.TURBO_PREVIEW_HOST || "127.0.0.1";
 const PORT = Number(process.env.TURBO_PREVIEW_PORT || 4177);
-// Creative upload and aggregate uncompressed-video limits (binary MB).
+// Creative upload and aggregate uncompressed-video limits use binary units.
 const MAX_PACKAGE_BYTES = 600 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 const FPS = "30000/1001";
@@ -787,7 +787,7 @@ async function renderPackage(zipPath, format, outputPath) {
     const videoFiles = files.filter(file => /\.(?:mp4|webm|mov|m4v)$/i.test(file));
     const videoSizes = await Promise.all(videoFiles.map(file => stat(file)));
     if (videoSizes.reduce((sum, file) => sum + file.size, 0) > MAX_VIDEO_BYTES)
-      throw new Error("All videos combined exceed the maximum 500 MB size.");
+      throw new Error("All videos combined exceed the maximum 500 MiB size.");
     for (const videoFile of videoFiles) {
       const videoDuration = await probeDuration(videoFile);
       if (videoDuration > MAX_DURATION) throw new Error("Video exceeds 4 minutes 30 seconds. Escalate to the AdEx team.");
@@ -848,7 +848,7 @@ async function receivePackage(request, target) {
   const chunks = [];
   for await (const chunk of request) {
     received += chunk.length;
-    if (received > MAX_PACKAGE_BYTES) throw new Error("ZIP/package exceeds the maximum 600 MB size.");
+    if (received > MAX_PACKAGE_BYTES) throw new Error("ZIP/package exceeds the maximum 600 MiB size.");
     chunks.push(chunk);
   }
   await writeFile(target, Buffer.concat(chunks));

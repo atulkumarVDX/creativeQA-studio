@@ -1,14 +1,14 @@
 # 05 — Docs Maintenance — Turbo Export Preview
 
-> **Current release: 7.16.17** — `preview/turbo-preview-7.16.17.html`. Initial map-asset extraction reuses the ZIP bytes already loaded during package ingestion.
+> **Current release: 7.16.21** — `preview/turbo-preview-7.16.21.html`. Oversized teaser logos are warnings when every applicable first-view total is below 500,000 bytes, and errors otherwise.
 
-> **Current release note:** QA Studio points to patch 7.16.17, based on 7.16.16. Initial map extraction avoids another full ZIP read; Teaser extraction remains lazy.
+> **Current release note:** QA Studio points to patch 7.16.21, based on 7.16.20. First-view totals use a strict 500,000-byte threshold and include selected images plus teaser logos; video and poster are excluded, and fonts/CSS/JS are reported separately. An oversized teaser logo is a warning only when every applicable per-size total is below the threshold. Desktop Expandable sizes reuse the resolved `970x546` first-tab image set. Totals remain static estimates, not network measurements.
 
 > **7.11.0-feedback note:** the user explicitly selected this named feature-build label and confirmed 7.10.3 as its source. QA Studio's host-level feedback bundle contract is documented in `19-Feedback-Debug-Bundle.md`; the embedded renderer is otherwise unchanged from that confirmed source.
 
-**Doc version:** 1.9.20
-**Reflects build:** `preview/turbo-preview-7.16.17.html` @ **v7.16.17** (current); historical baselines are described below.
-**Last updated:** 2026-11-29
+**Doc version:** 1.9.23
+**Reflects build:** `preview/turbo-preview-7.16.21.html` @ **v7.16.21** (current); historical baselines are described below.
+**Last updated:** 2026-12-01
 **Status:** ⚠️ Reconstructed baseline — see `04-Decisions-Log.md` § D000. This doc defines the maintenance process going forward; it did not exist previously in a recoverable form.
 
 **Historical screenshot release:** `preview/archive/turbo-preview-7.9.11.html`. The main sections below preserve the 7.7.0 baseline; the screenshot addenda and dedicated capture documents describe that historical release.
@@ -48,7 +48,11 @@ When one release bundles more than one change type, use the highest required inc
 
 | File | Line | Version | Notes |
 |---|---|---|---|
-| `preview/turbo-preview-7.16.17.html` | Turbo Preview Artifact | **7.16.17** | Current patch: map assets are selectively extracted from the ZIP buffer already loaded during ingestion (D133). |
+| `preview/turbo-preview-7.16.21.html` | Turbo Preview Artifact | **7.16.21** | Current patch: oversized teaser-logo findings are warnings only when every applicable first-view total is below 500,000 bytes (D137). |
+| `preview/turbo-preview-7.16.20.html` | Turbo Preview Artifact | **7.16.20** | Retained patch: first-view totals include selected images plus teaser logos; video, poster, fonts, and CSS/JS are excluded (D136). |
+| `preview/turbo-preview-7.16.19.html` | Turbo Preview Artifact | **7.16.19** | Retained patch: per-size first-view summaries and direct inventory filter; original poster-inclusive calculation is superseded by D136. |
+| `preview/turbo-preview-7.16.18.html` | Turbo Preview Artifact | **7.16.18** | Retained patch: package videos receive duration metadata and size findings report exact byte limits (D134). |
+| `preview/turbo-preview-7.16.17.html` | Turbo Preview Artifact | **7.16.17** | Retained patch: map assets are selectively extracted from the ZIP buffer already loaded during ingestion (D133). |
 | `preview/turbo-preview-7.16.16.html` | Turbo Preview Artifact | **7.16.16** | Retained patch: visible-tab focus restoration is rechecked before resuming the existing playback lifecycle (D132). |
 | `preview/turbo-preview-7.16.15.html` | Turbo Preview Artifact | **7.16.15** | Retained patch: playback and browser-focus state are relayed through the token-checked preview bridge (D131). |
 | `preview/turbo-preview-7.16.14.html` | Turbo Preview Artifact | **7.16.14** | Retained patch: renderer origin validation (D130). |
@@ -99,7 +103,7 @@ When one release bundles more than one change type, use the highest required inc
 
 ### 2.4 This doc set's own version
 
-The five docs are versioned together as a bundle, independent of the code's version: currently **1.9.19**. Bump the bundle's `Doc version` header on every doc that changes in a given update, even if only one doc's content actually changed — keeps all five headers auditable against the same timeline.
+The five docs are versioned together as a bundle, independent of the code's version: currently **1.9.22**. Bump the bundle's `Doc version` header on every doc that changes in a given update, even if only one doc's content actually changed — keeps all five headers auditable against the same timeline.
 
 ## 3. Change-type → doc-update table
 

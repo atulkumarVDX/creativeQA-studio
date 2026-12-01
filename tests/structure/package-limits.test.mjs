@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const renderer = readFileSync('scripts/ctv-ott-renderer.mjs', 'utf8');
 const receive = renderer.slice(renderer.indexOf('async function receivePackage('), renderer.indexOf('\n}', renderer.indexOf('async function receivePackage(')) + 2);
 
-test('renderer upload guard permits 600 MB exactly and rejects the next byte', async () => {
+test('renderer upload guard permits 600 MiB exactly and rejects the next byte', async () => {
   let writes = 0;
   const context = vm.createContext({ MAX_PACKAGE_BYTES: 600 * 1024 * 1024,
     Buffer: { concat: chunks => chunks }, writeFile: async () => { writes++; } });
@@ -13,7 +13,7 @@ test('renderer upload guard permits 600 MB exactly and rejects the next byte', a
   const stream = async function* (size) { yield { length: size }; };
   await context.receivePackage(stream(600 * 1024 * 1024), 'unused');
   assert.equal(writes, 1);
-  await assert.rejects(context.receivePackage(stream(600 * 1024 * 1024 + 1), 'unused'), /600 MB/);
+  await assert.rejects(context.receivePackage(stream(600 * 1024 * 1024 + 1), 'unused'), /600 MiB/);
   assert.equal(writes, 1);
 });
 

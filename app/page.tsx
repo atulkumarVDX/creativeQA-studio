@@ -181,7 +181,7 @@ export default function Home() {
     ctvOttWorkflow.beginPackage();
     setSummary(null); setPreviewSizeCount(null); setStatus("loading"); setError(""); setActiveTab("overview");
     if (file.size > MAX_PACKAGE_SIZE_BYTES) {
-      setStatus("error"); setError("ZIP/package exceeds the maximum 600 MB size."); return;
+      setStatus("error"); setError("ZIP/package exceeds the maximum 600 MiB size."); return;
     }
     try {
       const packageData = await readPackage(file, MAPBOX_ACCESS_TOKEN);
@@ -360,6 +360,7 @@ export default function Home() {
           />}
 
           {activeTab === "assets" && <AssetsSection
+            assets={summary.assets}
             filteredAssets={filteredAssets}
             firstViews={summary.firstViews}
             query={assetQuery}
