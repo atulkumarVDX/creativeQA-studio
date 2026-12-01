@@ -1,13 +1,13 @@
 # Preview Build Inventory
 
 **Runtime pointer:** `preview/current-preview.ts`
-**Inventory date:** 2026-11-29
+**Inventory date:** 2026-12-01
 
 The current CTV/OTT design and technical contract is [CTV/OTT Consolidated Spec](CTV-OTT-Consolidated-Spec.md). Version numbers below identify both the embedded HTML and companion renderer; an HTML-only comparison cannot establish motion parity.
 
 ## Runtime and archive policy
 
-QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.16.17`) plus the two immediately preceding releases (`7.16.16` and `7.16.15`) for quick comparison. `7.16.14` remains in the active folder pending cleanup review; `7.16.13` and `7.16.12` remain as additional retained artifacts. All older HTML builds are stored under `preview/archive/`. Regression tests may read historical files directly from that archive; app code must not import the archive.
+QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.16.21`) plus the two immediately preceding releases (`7.16.20` and `7.16.19`) for quick comparison. `7.16.18`, `7.16.17`, `7.16.16`, `7.16.15`, and `7.16.14` remain in the active folder pending cleanup review; `7.16.13` and `7.16.12` remain as additional retained artifacts. All older HTML builds are stored under `preview/archive/`. Regression tests may read historical files directly from that archive; app code must not import the archive.
 
 “Unique” below means the complete HTML has a content hash not shared by another inventoried build after normalizing only the `const PREVIEW_BUILD = "…"` declaration. It is a byte-level implementation distinction, not a claim that every difference is behaviorally meaningful.
 
@@ -15,7 +15,11 @@ QA Studio imports only the source named by `preview/current-preview.ts`. The act
 
 | Filename | Bytes | Declared build | Location | Role |
 |---|---:|---:|---|---|
-| `turbo-preview-7.16.17.html` | 685,968 | 7.16.17 | `preview/` | Current patch. Reuses initial ZIP bytes for map-asset extraction, avoiding a second full read during package loading (D133). |
+| `turbo-preview-7.16.21.html` | 685,968 | 7.16.21 | `preview/` | Current patch. Carries 7.16.20 forward with only `PREVIEW_BUILD` updated; host downgrades oversized teaser-logo findings only when every applicable first-view total is below 500,000 bytes and excludes peel logos from that rule (D137). |
+| `turbo-preview-7.16.20.html` | 685,968 | 7.16.20 | `preview/` | Retained patch. Carries 7.16.19 forward with only `PREVIEW_BUILD` updated; host first-view totals include selected images plus teaser logos and exclude video, poster, fonts, and CSS/JS (D136). |
+| `turbo-preview-7.16.19.html` | 685,968 | 7.16.19 | `preview/` | Retained patch. Adds per-size first-view summaries and direct inventory filter; the original poster-inclusive calculation is superseded by D136. |
+| `turbo-preview-7.16.18.html` | 685,968 | 7.16.18 | `preview/` | Retained patch. Package videos receive duration metadata; displayed sizes use decimal units and findings retain exact threshold bytes (D134). |
+| `turbo-preview-7.16.17.html` | 685,968 | 7.16.17 | `preview/` | Retained patch. Reuses initial ZIP bytes for map-asset extraction, avoiding a second full read during package loading (D133). |
 | `turbo-preview-7.16.16.html` | 685,968 | 7.16.16 | `preview/` | Retained patch. Defers visible-tab focus checks until browser focus restoration settles, preventing playback from remaining gated off (D132). |
 | `turbo-preview-7.16.15.html` | 685,968 | 7.16.15 | `preview/` | Retained patch. Replaces direct host playback access and top-document focus inspection with token-checked playback/focus messages; carries the renderer forward with the shared lifecycle change (D131). |
 | `turbo-preview-7.16.14.html` | 686,959 | 7.16.14 | `preview/` | Retained patch. Removes wildcard renderer CORS headers and validates render request origins; carries 7.16.13 forward with only the build identity updated (D130). |
@@ -117,7 +121,8 @@ The groups above were compared across the full file after normalizing only the b
 
 ## Cleanup disposition
 
-- **Current/runtime-retained:** `preview/turbo-preview-7.16.17.html`, `preview/turbo-preview-7.16.16.html`, `preview/turbo-preview-7.16.15.html`, `preview/turbo-preview-7.16.14.html`, and `preview/current-preview.ts`. The pointer selects 7.16.17; 7.16.14 remains pending cleanup approval.
+- **Current/runtime-retained:** `preview/turbo-preview-7.16.20.html`, `preview/turbo-preview-7.16.19.html`, `preview/turbo-preview-7.16.18.html`, `preview/turbo-preview-7.16.17.html`, `preview/turbo-preview-7.16.16.html`, `preview/turbo-preview-7.16.15.html`, `preview/turbo-preview-7.16.14.html`, and `preview/current-preview.ts`. The pointer selects 7.16.20; 7.16.17, 7.16.16, 7.16.15, and 7.16.14 remain pending cleanup approval.
+- **Cleanup review (2026-11-30):** `preview/turbo-preview-7.16.15.html` is now outside the current two-predecessor window and can move to `preview/archive/` after approval.
 - **Cleanup review (2026-11-29):** `preview/archive/turbo-preview-7.16.13.html` and `preview/archive/turbo-preview-7.16.12.html` are outside the current two-predecessor window and have no direct code or test imports. Builds 7.16.12, 7.16.13, and 7.16.14 have identical HTML after normalizing `PREVIEW_BUILD`; 7.16.14 remains active and 7.16.12/13 were archived with approval, not deleted. Their version history remains documented.
 - **Older patch files:** 7.16.13 and all earlier builds are stored under `preview/archive/` and are not runtime imports.
 - **Archived:** historical releases, including the preserved 7.11.1 baseline.
@@ -231,6 +236,18 @@ Patch based on confirmed 7.16.13. The renderer removes wildcard CORS response he
 ## 7.16.16
 
 Patch based on confirmed 7.16.15. Visible-tab focus checks are deferred until browser focus restoration settles; focus loss when the document becomes hidden is still reported immediately. The existing playback lifecycle and pause/restore behavior are unchanged. See D132.
+
+## 7.16.18
+
+Patch based on confirmed 7.16.17. Package loading extracts videos one at a time to read browser media duration metadata; unsupported or unreadable durations remain surfaced as unavailable. The existing 2.5 MiB uncompressed-size threshold and CTV/OTT exemption are unchanged; displayed file sizes use decimal units to align with Finder, and exact byte counts remain in findings. The embedded renderer differs from 7.16.17 only by its `PREVIEW_BUILD` identity. See D134.
+
+## 7.16.19
+
+Patch based on confirmed 7.16.18. The QA Studio host adds a per-ad-size first-view estimate summary and a direct inventory filter. Poster images and teaser logos count toward the strict 500,000-byte budget; video is separate. Generated posters are checked for JPG/JPEG format and a 30,000-byte maximum. CSS/JS may include framework bytes, so totals remain estimates and potential overages request production loading review. The embedded renderer differs from 7.16.18 only by its `PREVIEW_BUILD` identity. See D135.
+
+## 7.16.20
+
+Patch based on confirmed 7.16.19. The Assets host first-view total is corrected to selected images plus teaser-logo files; video, poster, fonts, CSS/JS, and peel logos are excluded. Font and CSS/JS candidates are reported separately. Desktop Expandable sizes reuse the resolved `970x546` first-tab image set when available; other artboards retain their own selection. The embedded renderer differs from 7.16.19 only by its `PREVIEW_BUILD` identity. See D136.
 
 ## 7.16.17
 

@@ -1,10 +1,10 @@
 # 03 — UI/UX Guidelines — Turbo Export Preview
 
-> **Current release: 7.16.17** — `preview/turbo-preview-7.16.17.html`. Initial map-asset extraction reuses the package bytes already loaded during ingestion; the preview controls are unchanged.
+> **Current release: 7.16.21** — `preview/turbo-preview-7.16.21.html`. An oversized teaser-logo finding is a warning when every applicable first-view total is below 500,000 bytes; otherwise it remains an error.
 
-**Doc version:** 1.9.20
-**Reflects build:** `preview/turbo-preview-7.16.17.html` @ **v7.16.17** (current); historical baselines are described below.
-**Last updated:** 2026-11-29
+**Doc version:** 1.9.23
+**Reflects build:** `preview/turbo-preview-7.16.21.html` @ **v7.16.21** (current); historical baselines are described below.
+**Last updated:** 2026-12-01
 **Status:** ⚠️ Reconstructed baseline — see `04-Decisions-Log.md` § D000.
 
 **Historical screenshot release:** `preview/archive/turbo-preview-7.9.11.html`. The main sections below preserve the 7.7.0 baseline; the screenshot addenda and `08-Screenshot-Capture-Tool.md` describe that historical capture line.
@@ -47,7 +47,7 @@ Dark is the default on load (`setTheme("dark")` runs unconditionally at startup 
 
 The Overview is the action-first landing page after package analysis. Lead with top-row cards for Main Unit, available Teaser preview, available CTV/OTT view, and Review findings; each opens its matching workspace. Below the package details, use **Package review** / **Review summary** for clickable Errors and Warnings counts, **CTAs**, and ZIP package size with file count below. CTAs counts CTA instances in Desktop Expandable (`970x546`) across tabs and slides; the tooltip states this reference and that repeats in other sizes count once. When that size is absent, show an unavailable state instead of a package-wide substitute. Package Size opens Assets.
 
-The package snapshot can include video filenames and sizes, tab labels, recognized component counts, font families, and a small palette of frequent colors. Show a video warning badge only when its asset has a validation finding; selecting it opens matching asset findings. `video_ctvott.mp4` is intentionally excluded from the 2.5 MB size warning. Omit unavailable values, and label extracted counts clearly as package totals. Main Unit starts in **Compare**; **Single view** is the explicit focused alternative.
+The package snapshot can include video filenames and sizes, tab labels, recognized component counts, font families, and a small palette of frequent colors. Show a video warning badge only when its asset has a validation finding; selecting it opens matching asset findings. File sizes use decimal units (KB/MB/GB) to align with file-manager displays. Use plain-language video warning copy; keep exact byte counts in finding details. `video_ctvott.mp4` is intentionally excluded from the video-size warning. Omit unavailable values, and label extracted counts clearly as package totals. Main Unit starts in **Compare**; **Single view** is the explicit focused alternative.
 
 ## 2. Typography
 
@@ -197,3 +197,9 @@ Circular controls now preserve the exported ring thickness and placement rather 
 ### One circular progress glyph — 7.13.7 (D088)
 
 Visible PSD play/mute/unmute templates describe alternative control states. Display only one at a time within each circularBar: play for selected image content, an available audio glyph for video content. Preserve authored visibility, geometry and color, including the ring and frame. Tonmya's single-play template must remain unchanged. VONJO and other packages with multiple exported templates must not show a combined play/speaker symbol. Do not select a control's state from a video in another component.
+
+## QA Studio Assets — first-view summary (7.16.21)
+
+Place a compact per-ad-size first-view summary above the detailed asset inventory. Each size card shows image bytes, teaser-logo bytes, CSS/JS candidate bytes, font bytes, primary-poster information, primary-video size/duration, and the estimated total against the strict `< 500 KB` (500,000-byte) target. State clearly that only selected images and teaser logos are in the total; fonts/CSS/JS are separate, and video/poster are excluded. For Desktop Expandable sizes, use the resolved `970x546` first-tab image set across known desktop artboards; other formats retain their own selection.
+
+Use plain labels and a visible status for potential overages. Do not present an under-limit static estimate as a pass: archive analysis does not prove which assets the browser requests. An oversized teaser logo should be shown as a warning only when at least one applicable per-size first-view total exists and every total, including the logo, is below 500,000 bytes; otherwise preserve its error status. Peel logos are excluded and should not receive the teaser-logo size finding. Explain that the poster may be absent from the ZIP and its size may be unavailable; report a missing teaser logo as absent and add zero bytes rather than inventing a value. Give each size a direct action to filter the detailed inventory to that size. Keep other packaged videos separate from the first-view total.

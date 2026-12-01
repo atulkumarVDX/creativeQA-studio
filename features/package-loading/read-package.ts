@@ -2,6 +2,7 @@ import { strFromU8, unzip } from "fflate";
 import { buildMapPreviewConfig, getMapPreviewAssetNames } from "@/lib/map-preview";
 import { MAX_PACKAGE_SIZE_BYTES } from "@/config/package";
 import type { PackageAsset, PackageExportData, PackageFile, TeaserBytes } from "@/types/package";
+import { readVideoDuration } from "./read-video-duration";
 
 export { MAX_PACKAGE_SIZE_BYTES } from "@/config/package";
 export type PackageContents = {
@@ -63,8 +64,28 @@ async function extractPackageFilesFromBytes(bytes: Uint8Array, names: readonly s
   return Object.entries(entries) as PackageFile[];
 }
 
+async function addVideoDurations(bytes: Uint8Array, assets: PackageAsset[]) {
+  for (const asset of assets) {
+    if (!/\.(?:mp4|webm|mov|m4v)$/i.test(asset.name)) continue;
+    let extracted: PackageFile[];
+    try {
+      extracted = await extractPackageFilesFromBytes(bytes, [asset.name]);
+    } catch (cause) {
+      console.warn(`Could not inspect video duration for ${asset.name}.`, cause);
+      continue;
+    }
+    const normalizedName = asset.name.replaceAll("\\", "/").toLowerCase();
+    const entry = extracted.find(([name]) => name.replaceAll("\\", "/").toLowerCase() === normalizedName);
+    if (!entry) {
+      console.warn(`Could not extract video data for duration inspection: ${asset.name}.`);
+      continue;
+    }
+    asset.durationSeconds = await readVideoDuration(entry[1], asset.name);
+  }
+}
+
 export async function readPackage(file: File, mapboxAccessToken: string): Promise<PackageContents> {
-  if (file.size > MAX_PACKAGE_SIZE_BYTES) throw new Error("ZIP/package exceeds the maximum 600 MB size.");
+  if (file.size > MAX_PACKAGE_SIZE_BYTES) throw new Error("ZIP/package exceeds the maximum 600 MiB size.");
   const previewBuffer = await file.arrayBuffer();
   const bytes = new Uint8Array(previewBuffer);
   const assets = readZipDirectory(bytes);
@@ -72,6 +93,7 @@ export async function readPackage(file: File, mapboxAccessToken: string): Promis
   const exportData = JSON.parse(strFromU8(exportEntry[1])) as PackageExportData;
   const mapAssetNames = getMapPreviewAssetNames(exportData.rawLayers, assets.map(asset => asset.name));
   const mapFiles = await extractPackageFilesFromBytes(bytes, mapAssetNames);
+  await addVideoDurations(bytes, assets);
   const packageFiles: PackageFile[] = [exportEntry, ...mapFiles];
   const mapPreviewConfig = buildMapPreviewConfig(exportData.rawLayers, packageFiles, mapboxAccessToken, exportData.customAssets);
   return { exportData, assets, teaserBytes: EMPTY_TEASER_BYTES, packageFiles, mapPreviewConfig, previewBuffer };

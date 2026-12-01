@@ -176,6 +176,11 @@ Used to rasterize each creative frame (per ad size / tab / slide) to PNG for the
   }
   @keyframes spin { to { transform: rotate(360deg); } }
   #loadingLabel { color: var(--ink-soft); font-size: 12.5px; font-family: var(--font-mono); }
+  #uploadProgress { width:min(360px,78vw); height:6px; margin-top:12px; overflow:hidden; border-radius:999px; background:var(--line); }
+  #uploadProgressBar { width:0; height:100%; border-radius:inherit; background:var(--accent); transition:width .18s ease; }
+  #uploadProgressText { margin-top:7px; color:var(--ink-soft); font-size:12px; font-variant-numeric:tabular-nums; }
+  #uploadCompleteToast { position:fixed; z-index:1000; right:22px; bottom:22px; padding:12px 16px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); box-shadow:0 8px 28px #0002; opacity:0; transform:translateY(8px); pointer-events:none; transition:opacity .2s,transform .2s; }
+  #uploadCompleteToast.active { opacity:1; transform:translateY(0); }
 
   /* ---------- error ---------- */
   #errorBanner {
@@ -450,6 +455,11 @@ Used to rasterize each creative frame (per ad size / tab / slide) to PNG for the
     overflow: hidden;
     box-shadow: 0 16px 44px rgba(0,0,0,.22);
   }
+  .cp-gallery-arrow-control { cursor: pointer; pointer-events: auto; }
+  .cp-gallery-arrow-control:focus-visible {
+    outline: 2px solid #2b83d5;
+    outline-offset: 2px;
+  }
   /* Production presents mobile formats inside live/showcase viewports that
      can be narrower than their authored PSD canvases. Mobile instream is a
      presentation-scale exception. Mobile expandable instead gets a real
@@ -562,6 +572,9 @@ Used to rasterize each creative frame (per ad size / tab / slide) to PNG for the
   }
   .cp-isi.notice > .content { flex: 1 1 auto; min-height: 0; background: #fff; }
   .cp-isi.notice.isi-title-top { flex-direction: column; }
+  /* The shared preview document must reproduce the package's mobile
+     expandable zoom rule on ISI content when that layout is active. */
+  .cp-isi.notice.mobile-expandable .content > * { zoom: 0.6 !important; }
   /* The tool's own `* { margin:0; padding:0; }` reset above strips the
      browser default <p>/<ul>/<li> margins that disclaimer.html's own CSS
      is authored against — several of its rules (e.g. .hfe-s4's
@@ -576,6 +589,14 @@ Used to rasterize each creative frame (per ad size / tab / slide) to PNG for the
     margin: revert;
     padding: revert;
   }
+  /* Restoring the browser's default margins above keeps the disclaimer's
+     paragraph rhythm, but a first heading otherwise retains its large
+     default block-start margin and leaves a visible blank band at the top
+     of the production-style ISI drawer. */
+  .cp-isi.notice .content > :first-child { margin-block-start: 0 !important; }
+  /* The first authored ISI heading is nested inside a .col wrapper, so the
+     wrapper rule above cannot clear the browser's default h4 top margin. */
+  .cp-isi.notice .content h4 { margin-block-start: 0 !important; }
   .cp-isi-unavailable {
     box-sizing: border-box;
     display: flex; align-items: center; justify-content: center;
@@ -920,7 +941,8 @@ Used to rasterize each creative frame (per ad size / tab / slide) to PNG for the
 @media(max-width:600px) { #structureQA { padding:0 16px; } #structureSummary { max-width:65%; font-size:9px; } .structure-finding-head { flex-wrap:wrap; } }
 
 /* ---------- automated layout audit ---------- */
-#layoutAuditBtn { border-color:rgba(79,108,247,.55); color:#c7d0ff; background:rgba(79,108,247,.14); }
+#layoutAuditBtn { position:relative; border-color:rgba(79,108,247,.55); color:#c7d0ff; background:rgba(79,108,247,.14); }
+#layoutAuditBtn::after { content:"BETA"; margin-left:6px; padding:2px 4px; border:1px solid currentColor; border-radius:3px; font:700 8px/1 var(--font-mono); letter-spacing:.04em; opacity:.8; vertical-align:1px; }
 #layoutAuditBtn:hover:not(:disabled), #layoutAuditBtn.active { border-color:var(--accent); color:#fff; background:var(--accent); }
 #layoutAuditBtn:disabled { opacity:.55; cursor:wait; }
 html[data-theme="light"] #layoutAuditBtn { color:#304bc8; background:rgba(79,108,247,.08); }
@@ -928,7 +950,8 @@ html[data-theme="light"] #layoutAuditBtn:hover:not(:disabled), html[data-theme="
 #layoutAuditPrompt { display:none; align-items:center; gap:14px; margin:16px 24px 0; padding:13px 15px; border:1px solid rgba(79,108,247,.32); border-radius:10px; background:linear-gradient(90deg,rgba(79,108,247,.12),rgba(79,108,247,.04)); color:var(--ink); }
 #layoutAuditPrompt.active { display:flex; }
 .layout-audit-prompt-copy { display:grid; gap:3px; min-width:0; }
-.layout-audit-prompt-copy strong { font:600 12px/1.3 var(--font-display); }
+.layout-audit-prompt-copy strong { display:flex; align-items:center; gap:7px; font:600 12px/1.3 var(--font-display); }
+.layout-audit-beta-badge { display:inline-flex; align-items:center; padding:3px 5px; border:1px solid rgba(79,108,247,.55); border-radius:4px; color:#9dabff; background:rgba(79,108,247,.14); font:700 8px/1 var(--font-mono); letter-spacing:.05em; text-transform:uppercase; }
 .layout-audit-prompt-copy span { color:var(--ink-soft); font-size:11px; line-height:1.45; }
 #layoutAuditPrompt .seg-btn { margin-left:auto; padding:7px 10px; border:1px solid var(--accent); border-radius:7px; background:var(--accent); color:#fff; white-space:nowrap; }
 #layoutAuditPromptDismiss { margin-left:0 !important; padding:5px 7px !important; border-color:var(--line) !important; background:transparent !important; color:var(--ink-soft) !important; }
@@ -937,7 +960,8 @@ html[data-theme="light"] #layoutAuditBtn:hover:not(:disabled), html[data-theme="
 html.layout-audit-open #stageWrap, html.layout-audit-open #emptyState, html.layout-audit-open #captureReport, html.layout-audit-open #kerningPanel, html.layout-audit-open #structureQA, html.layout-audit-open #layoutAuditPrompt { margin-right:410px; }
 .layout-audit-panel-head { padding:18px 18px 14px; border-bottom:1px solid var(--line); }
 .layout-audit-title-row { display:flex; align-items:flex-start; gap:10px; }
-.layout-audit-title-row h2 { font:600 18px/1.15 var(--font-display); letter-spacing:-.03em; }
+.layout-audit-title-row h2 { display:flex; align-items:center; gap:7px; font:600 18px/1.15 var(--font-display); letter-spacing:-.03em; }
+.layout-audit-title-row h2 .layout-audit-beta-badge { font-size:8px; letter-spacing:.04em; }
 .layout-audit-title-row p { margin-top:5px; color:var(--ink-faint); font-size:10.5px; }
 #layoutAuditClose { margin-left:auto; width:28px; height:28px; border:1px solid var(--line); border-radius:7px; background:var(--table); color:var(--ink-soft); cursor:pointer; }
 #layoutAuditSummary { display:flex; align-items:center; gap:7px; margin-top:14px; color:var(--ink-soft); font:500 9.5px/1.4 var(--font-mono); }
@@ -1007,7 +1031,8 @@ html[data-theme="light"] .layout-audit-finding button { color:#3854d8; }
 .layout-audit-panel-actions button { padding:7px 9px; border:1px solid var(--line); border-radius:6px; background:var(--table); color:var(--ink); font-size:10px; cursor:pointer; }
 .layout-audit-panel-actions .primary { margin-left:auto; border-color:var(--accent); background:var(--accent); color:#fff; }
 #layoutAuditScanHost { position:fixed; left:-99999px; top:0; pointer-events:none; }
-.layout-audit-mode .cp-layer, .layout-audit-mode .cp-cta { cursor:crosshair; }
+.cp-cta.qa-clickout, .cp-cta.qa-clickout *, .cp-structure-group.qa-clickout { cursor:pointer; }
+.layout-audit-mode .cp-layer, .layout-audit-mode .cp-cta, .layout-audit-mode .cp-structure-group.qa-clickout { cursor:crosshair; }
 .layout-audit-target { outline:1px dotted #ff4fb3 !important; outline-offset:-2px; }
 .layout-audit-target-pass { outline:none !important; outline-offset:0; box-shadow:inset 0 0 0 9999px rgba(84,211,154,.4) !important; }
 .layout-audit-overlay { position:absolute; inset:0; z-index:2147483000; width:100%; height:100%; overflow:hidden; pointer-events:none; }
@@ -1065,7 +1090,10 @@ html[data-theme="light"] .layout-audit-finding button { color:#3854d8; }
   <div id="loadingState">
     <div class="spinner"></div>
     <div id="loadingLabel">Reading package…</div>
+    <div id="uploadProgress" role="progressbar" aria-label="Package processing progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="uploadProgressBar"></div></div>
+    <div id="uploadProgressText" aria-live="polite">Preparing package…</div>
   </div>
+  <div id="uploadCompleteToast" role="status" aria-live="polite">Package ready to preview.</div>
 
   <div id="errorBanner"></div>
 
@@ -1080,7 +1108,7 @@ html[data-theme="light"] .layout-audit-finding button { color:#3854d8; }
       <span id="buildVersionTag"></span>
       <span id="textQaBadge" class="hidden">Full Text QA audit</span>
       <div class="top-actions">
-        <button id="layoutAuditBtn" class="seg-btn" type="button" disabled>Preparing audit…</button>
+        <button id="layoutAuditBtn" class="seg-btn" type="button" disabled aria-label="Layout audit beta">Preparing audit…</button>
         <button id="screenshotsBtn" class="seg-btn" type="button">Screenshots</button>
         <button id="cancelCaptureBtn" class="seg-btn hidden" type="button">Cancel capture</button>
         <button id="downloadCaptureBtn" class="seg-btn hidden" type="button">Download ZIP</button>
@@ -1094,8 +1122,8 @@ html[data-theme="light"] .layout-audit-finding button { color:#3854d8; }
     <div id="controlPanel">
       <div class="workspace-nav">
         <div class="view-mode" aria-label="View mode">
-          <button id="compareToggle" class="seg-btn compare-toggle" type="button" aria-pressed="false">Compare</button>
-          <button id="previewModeBtn" class="seg-btn active" type="button" aria-pressed="true">Preview</button>
+          <button id="compareToggle" class="seg-btn compare-toggle active" type="button" aria-pressed="true">Compare</button>
+          <button id="previewModeBtn" class="seg-btn" type="button" aria-pressed="false">Single view</button>
         </div>
         <span class="toolbar-divider"></span>
         <div class="selector-group">
@@ -1124,14 +1152,14 @@ html[data-theme="light"] .layout-audit-finding button { color:#3854d8; }
     </div>
 
     <div id="layoutAuditPrompt" role="region" aria-label="Layout audit available">
-      <div class="layout-audit-prompt-copy"><strong>Package ready for layout audit</strong><span>Check alignment, spacing, copy relationships and artboard containment across every supported state.</span></div>
-      <button id="layoutAuditPromptBtn" class="seg-btn" type="button">Run layout audit</button>
+      <div class="layout-audit-prompt-copy"><strong>Package ready for layout audit <span class="layout-audit-beta-badge">Beta</span></strong><span>Advisory checks for alignment, spacing, copy relationships and artboard containment. Review findings before relying on them.</span></div>
+      <button id="layoutAuditPromptBtn" class="seg-btn" type="button">Run beta audit</button>
       <button id="layoutAuditPromptDismiss" class="seg-btn" type="button" aria-label="Dismiss layout audit suggestion">×</button>
     </div>
 
     <aside id="layoutAuditPanel" aria-label="Layout audit findings" aria-hidden="true">
       <div class="layout-audit-panel-head">
-        <div class="layout-audit-title-row"><div><h2>Layout audit</h2><p id="layoutAuditSubtitle">Measure rendered elements against available layout rules</p></div><button id="layoutAuditClose" type="button" aria-label="Close layout audit panel">×</button></div>
+        <div class="layout-audit-title-row"><div><h2>Layout audit <span class="layout-audit-beta-badge">Beta</span></h2><p id="layoutAuditSubtitle">Advisory rendered-geometry checks · review before handoff</p></div><button id="layoutAuditClose" type="button" aria-label="Close layout audit panel">×</button></div>
         <div id="layoutAuditSummary" role="status" aria-live="polite"></div>
         <div class="layout-audit-progress" aria-hidden="true"><i id="layoutAuditProgressBar"></i></div>
         <details id="layoutAuditCoverage"><summary>Skipped source artboards</summary><ul></ul></details>
@@ -1163,7 +1191,7 @@ html[data-theme="light"] .layout-audit-finding button { color:#3854d8; }
   </div>
 
 <script>
-const PREVIEW_BUILD = "7.11.11";
+const PREVIEW_BUILD = "7.16.20";
 console.log("preview.js loaded:", PREVIEW_BUILD);
 window.CSM_PREVIEW_BUILD = PREVIEW_BUILD;
 /**
@@ -1193,8 +1221,23 @@ window.CSM_PREVIEW_BUILD = PREVIEW_BUILD;
     "rmgallery",
     "colorpickergallery",
     "hotspotgallery",
-    "staticproductgallery"
+    "staticproductgallery",
+    "categorygallery"
   ];
+  // Arrow navigation is deliberately a component contract, not a generic
+  // name match. These are the component families whose authored state is a
+  // direct slideN sequence and therefore can safely use the shared preview
+  // arrow behavior. Components with different state models (for example
+  // view360, dotterGallery, or videoComponent) must not be attached to the
+  // global activeSlide. CategoryGallery has separate category and nested-slide
+  // state and is handled by its own interaction adapter.
+  const GALLERY_ARROW_COMPONENTS = new Set([
+    "rmgallery",
+    "colorpickergallery",
+    "hotspotgallery",
+    "staticproductgallery",
+    "categorygallery"
+  ]);
   // Artboards the exporter also produces that CSM/this previewer ignore —
   // CTV/OTT variants and the master (shared-config) artboard.
   const IGNORED_ARTBOARD_PATTERN = /^(master|ctv|ott|ctvott)/i;
@@ -1252,6 +1295,13 @@ window.CSM_PREVIEW_BUILD = PREVIEW_BUILD;
     return NEVER_RASTERIZED_NAME_PATTERNS.some(p => p.test((name || "").trim()));
   }
 
+  function centerCircularControlIcon(renderable, indicator) {
+    return indicator ? { ...renderable,
+      left: indicator.left + (indicator.width - renderable.width) / 2,
+      top: indicator.top + (indicator.height - renderable.height) / 2,
+    } : renderable;
+  }
+
   function appendProductionCircularControlIcon(stageEl, renderable, scale, entry) {
     const spec = PRODUCTION_CIRCULAR_CONTROL_ICONS[renderable.controlIcon];
     if (!spec) return;
@@ -1275,11 +1325,11 @@ window.CSM_PREVIEW_BUILD = PREVIEW_BUILD;
     svg.setAttribute("viewBox", spec.viewBox);
     svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
     svg.setAttribute("aria-hidden", "true");
-    svg.style.fill = "#fff";
-    svg.style.width = spec.widthPercent
+    svg.style.fill = circularControlIconColor(renderable.layer);
+    svg.style.width = renderable.authoredIconBounds ? "100%" : spec.widthPercent
       ? spec.widthPercent + "%"
       : Math.min(100, (spec.maxWidth / renderable.width) * 100) + "%";
-    svg.style.height = spec.heightPercent
+    svg.style.height = renderable.authoredIconBounds ? "100%" : spec.heightPercent
       ? spec.heightPercent + "%"
       : Math.min(100, (spec.maxHeight / renderable.height) * 100) + "%";
     for (const d of spec.paths) {
@@ -1289,6 +1339,7 @@ window.CSM_PREVIEW_BUILD = PREVIEW_BUILD;
     }
     icon.appendChild(svg);
     stageEl.appendChild(icon);
+    return icon;
   }
 
   // For a shape layer (layerKind 4) — extracts its solid-fill color so it
@@ -1328,6 +1379,28 @@ window.CSM_PREVIEW_BUILD = PREVIEW_BUILD;
     return (name || "").trim().replace(/[^a-z]/gi, "").toLowerCase();
   }
 
+  // D083: slideProgress controls opt in through saved PSD group visibility.
+  // Only this hierarchy overrides the dot exclusion marker.
+  function isSlideProgressVisibilityGroup(layer, byId) {
+    if (!isGroupLayer(layer)) return false;
+    const name = (layer.name || "").replace(/^\./, "");
+    if (/^slideProgress$/i.test(name)) return true;
+    const parent = byId.get(layer.parentLayerID);
+    return /^(?:progressBar|circularBar)$/i.test(name) && isGroupLayer(parent || {}) &&
+      /^\.?slideProgress$/i.test(parent?.name || "");
+  }
+
+  function isRenderExcluded(layer, byId) {
+    return (layer.name || "").startsWith(NO_EXPORT_PREFIX) &&
+      !isSlideProgressVisibilityGroup(layer, byId);
+  }
+
+  function savedLayerEnabled(layer, byId) {
+    return isSlideProgressVisibilityGroup(layer, byId)
+      ? layer.visible === true
+      : layer.visible !== false;
+  }
+
   function controlRoleForName(name) {
     const normalized = normalizeControlName(name);
     return ["dots", "arrows", "slideprogress", "circularbar", "progressbar"].includes(normalized)
@@ -1338,15 +1411,47 @@ window.CSM_PREVIEW_BUILD = PREVIEW_BUILD;
   function getCircularControlIndicatorStroke(layer, controlRole) {
     if (controlRole !== "circularbar" || normalizeControlName(layer.name) !== "indicator") return null;
     if (layer.fillEnabled || layer.vectorMaskEmpty) return null;
-    const adj = layer.adjustment && layer.adjustment[0];
-    if (!adj || !adj.color) return null;
-    const channels = rgbChannels(adj.color);
-    const alpha = (typeof layer.opacity === "number" ? layer.opacity : 255) / 255;
+    const stroke = layer.AGMStrokeStyleInfo;
+    // Explicitly disabled strokes never receive a synthetic ring. Older
+    // manifests without a stroke descriptor retain D033's fallback.
+    if (stroke && !stroke.strokeEnabled) return null;
+    const width = stroke ? unitValue(stroke.strokeStyleLineWidth) : 1;
+    if (!Number.isFinite(width) || width <= 0) return null;
+    const color = stroke?.strokeStyleContent?.color || layer.adjustment?.[0]?.color;
+    if (!color) return null;
+    const channels = rgbChannels(color);
+    const opacity = unitValue(stroke?.strokeStyleOpacity);
+    const alpha = (typeof layer.opacity === "number" ? layer.opacity / 255 : 1) *
+      (opacity === null ? 1 : opacity / 100);
     return {
-      width: 1,
+      width,
+      alignment: enumValue(stroke?.strokeStyleLineAlignment, "strokeStyleAlignInside"),
+      dash: (stroke?.strokeStyleLineDashSet || []).map(unitValue).filter(Number.isFinite).map(value => value * width),
+      dashOffset: unitValue(stroke?.strokeStyleLineDashOffset) || 0,
+      lineCap: enumValue(stroke?.strokeStyleLineCapType, "strokeStyleButtCap") === "strokeStyleRoundCap" ? "round"
+        : enumValue(stroke?.strokeStyleLineCapType) === "strokeStyleSquareCap" ? "square" : "butt",
       style: "solid",
       color: `rgba(${channels.r}, ${channels.g}, ${channels.b}, ${alpha})`
     };
+  }
+
+  function circularControlIconBounds(layer) {
+    const box = layer.boundsNoEffects;
+    if (!box) return null;
+    const top = unitValue(box.top), left = unitValue(box.left);
+    const width = unitValue(box.width), height = unitValue(box.height);
+    return [top, left, width, height].every(Number.isFinite) && width > 0 && height > 0
+      ? { top, left, width, height } : null;
+  }
+
+  function circularControlIconColor(layer) {
+    const overlay = layer.layerFXVisible !== false && layer.layerEffects?.solidFill;
+    const color = overlay?.enabled ? overlay.color : null;
+    const opacity = color ? unitValue(overlay.opacity) : null;
+    const channels = color ? rgbChannels(color) : { r: 255, g: 255, b: 255 };
+    const alpha = (typeof layer.opacity === "number" ? layer.opacity / 255 : 1) *
+      (opacity === null ? 1 : opacity / 100);
+    return `rgba(${channels.r}, ${channels.g}, ${channels.b}, ${alpha})`;
   }
 
   function slideKey(name) {
@@ -1365,6 +1470,11 @@ window.CSM_PREVIEW_BUILD = PREVIEW_BUILD;
   function isGallery(name) {
     const n = (name || "").toLowerCase();
     return GALLERY_FAMILY_SUBSTRINGS.some(sub => n.includes(sub));
+  }
+
+  function galleryArrowComponentFamily(name) {
+    const normalized = (name || "").trim().replace(/[0-9]+$/, "").toLowerCase();
+    return GALLERY_ARROW_COMPONENTS.has(normalized) ? normalized : null;
   }
 
   function unitValue(v) {
@@ -1424,6 +1534,321 @@ window.CSM_PREVIEW_BUILD = PREVIEW_BUILD;
   // CSM_PREVIEW.setAssetResolver to map filenames to blob URLs instead,
   // without touching any of the render/composition logic below.
   let assetResolver = (fileName) => new URL(fileName, document.baseURI).href;
+  // BEGIN SHARED MEDIA LIFECYCLE
+// Embedded verbatim (without export) in the standalone current preview.
+function createPreviewMediaLifecycle(doc) {
+  const records = new Set();
+  const byVideo = new WeakMap();
+  let workspaceActive = doc.documentElement.dataset.tqaWorkspaceActive !== "false";
+  let browserFocused = doc.documentElement.dataset.tqaBrowserFocused !== "false";
+  let audioSelection = null;
+  let compareMuted = false;
+  const allowed = () => workspaceActive && browserFocused && !doc.hidden;
+  const presented = record => record.presented && record.video.isConnected;
+  const audioAllowed = record => {
+    if (audioSelection === false) return false;
+    if (typeof audioSelection === "string") return record.audioGroup === audioSelection;
+    return !compareMuted;
+  };
+
+  function removePrompt(record) {
+    record.prompt?.remove();
+    record.prompt = null;
+  }
+  function suspend(record) {
+    record.suspended = true;
+    record.video.pause();
+  }
+  function showPrompt(record) {
+    if (record.prompt || !audioAllowed(record) || !presented(record) || !allowed()) return;
+    const video = record.video;
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = "cp-video-play-prompt";
+    button.textContent = "Play with sound";
+    Object.assign(button.style, {
+      position: "absolute", left: video.style.left, top: video.style.top,
+      width: video.style.width, height: video.style.height,
+      zIndex: String(Number(video.style.zIndex || 0) + 1), pointerEvents: "auto",
+      display: "grid", placeItems: "center", color: "white",
+      background: "rgba(0,0,0,.25)", border: "0", cursor: "pointer",
+      font: "600 16px Arial,sans-serif",
+    });
+    button.addEventListener("click", () => {
+      record.intent = true;
+      audioSelection = record.audioGroup;
+      applyAudioToAll();
+      play(record);
+    });
+    video.parentElement?.appendChild(button);
+    record.prompt = button;
+  }
+  function play(record) {
+    if (!allowed() || !presented(record) || !record.intent || record.restoring) return;
+    const video = record.video;
+    record.suspended = false;
+    if (!video.paused) return;
+    const attempt = video.play();
+    attempt?.then(() => {
+      if (record.video === video) removePrompt(record);
+    }).catch(error => {
+      if (record.video !== video || !allowed() || !presented(record)) return;
+      if (error.name === "NotAllowedError") showPrompt(record);
+    });
+  }
+  function bind(record, video) {
+    byVideo.set(video, record);
+    video.addEventListener("play", () => {
+      if (record.video !== video) return;
+      if (!allowed() || !presented(record)) suspend(record);
+      else { record.intent = true; removePrompt(record); }
+      record.update?.(record.video);
+    });
+    video.addEventListener("pause", () => {
+      if (record.video === video && video.paused && !video.ended && !record.suspended && allowed() && presented(record)) {
+        record.intent = false;
+      }
+      if (record.video === video) record.update?.(video);
+    });
+    video.addEventListener("volumechange", () => {
+      if (record.video === video) record.update?.(video);
+    });
+  }
+  function applyAudio(record) {
+    const enabled = audioAllowed(record);
+    for (const video of [record.video, record.pending].filter(Boolean)) {
+      video.muted = !enabled; video.defaultMuted = !enabled;
+      video.volume = enabled ? 1 : 0;
+    }
+    record.update?.(record.video);
+  }
+  function applyAudioToAll() {
+    for (const record of records) applyAudio(record);
+  }
+  function setAudioEnabled(enabled) {
+    // Host-level control keeps global semantics; per-video controls select an ad-size group.
+    audioSelection = enabled ? null : false;
+    applyAudioToAll();
+    if (enabled) for (const record of records) if (audioAllowed(record)) play(record);
+  }
+  function setCompareMuted(muted) {
+    compareMuted = !!muted;
+    applyAudioToAll();
+  }
+  // Some browser video surfaces stop painting after a tab/window switch even
+  // while the decoder/audio clock keeps running. Recreate that native surface
+  // from the same source and seek before resuming; never rebuild the artboard.
+  function restoreSurface(record) {
+    if (record.restoring || !presented(record)) return;
+    const oldVideo = record.video;
+    const time = oldVideo.currentTime;
+    const next = oldVideo.cloneNode(false);
+    next.autoplay = false;
+    next.muted = oldVideo.muted;
+    next.defaultMuted = oldVideo.defaultMuted;
+    next.volume = oldVideo.volume;
+    next.playbackRate = oldVideo.playbackRate;
+    next.onerror = oldVideo.onerror;
+    record.restoring = true;
+    record.pending = next;
+    suspend(record);
+    const finish = () => {
+      if (record.pending !== next) return;
+      record.pending = null;
+      record.restoring = false;
+      if (!oldVideo.isConnected || record.video !== oldVideo) {
+        next.pause();
+        next.removeAttribute("src");
+        return;
+      }
+      removePrompt(record);
+      oldVideo.replaceWith(next);
+      record.video = next;
+      bind(record, next);
+      record.onReplace?.(next);
+      record.update?.(next);
+      record.refreshSurface = false;
+      if (allowed()) play(record);
+    };
+    next.addEventListener("loadedmetadata", () => {
+      if (record.pending !== next) return;
+      const target = Number.isFinite(next.duration) ? Math.min(time, Math.max(0, next.duration - .001)) : time;
+      if (target > 0) {
+        next.addEventListener("seeked", finish, { once: true });
+        next.currentTime = target;
+      } else if (next.readyState >= 2) finish();
+      else next.addEventListener("loadeddata", finish, { once: true });
+    }, { once: true });
+    next.addEventListener("error", () => {
+      if (record.pending !== next) return;
+      record.pending = null;
+      record.restoring = false;
+      record.refreshSurface = false;
+      play(record);
+    }, { once: true });
+    next.preload = "auto";
+    next.load();
+  }
+  function sync() {
+    for (const record of records) {
+      if (!allowed() || !presented(record)) suspend(record);
+      else if (record.refreshSurface) restoreSurface(record);
+      else play(record);
+    }
+  }
+  function browserActivity(active) {
+    const wasActive = browserFocused;
+    browserFocused = active;
+    if (wasActive && !active) {
+      for (const record of records) record.refreshSurface = true;
+    }
+    sync();
+  }
+  const view = doc.defaultView;
+  view.addEventListener("pagehide", () => browserActivity(false));
+  return {
+    getState() {
+      return { workspaceActive, browserFocused, hidden: doc.hidden, media: [...records].map(record => ({
+        presented: presented(record), intent: record.intent, suspended: record.suspended,
+        restoring: record.restoring, paused: record.video.paused,
+      })) };
+    },
+    activate(video, onReplace, audioGroup = null) {
+      let record = byVideo.get(video);
+      if (!record) {
+        record = { video, audioGroup: String(audioGroup ?? ""), presented: true, intent: true, suspended: false, refreshSurface: false, restoring: false, pending: null, prompt: null, onReplace };
+        records.add(record);
+        bind(record, video);
+      }
+      if (audioGroup !== null) record.audioGroup = String(audioGroup);
+      if (audioSelection !== null || compareMuted) applyAudio(record);
+      record.presented = true;
+      record.onReplace = onReplace;
+      // Artboard cards are painted into a detached layout row, then mounted.
+      // Start only after that synchronous render finishes attaching the tree.
+      if (!video.isConnected) { Promise.resolve().then(sync); return; }
+      if (!allowed()) suspend(record);
+      else if (record.refreshSurface) restoreSurface(record);
+      else play(record);
+    },
+    deactivateTree(root) {
+      root.querySelectorAll("video, audio").forEach(video => {
+        const record = byVideo.get(video);
+        if (record) {
+          record.presented = false;
+          removePrompt(record);
+          suspend(record);
+        } else video.pause();
+      });
+    },
+    setWorkspaceActive(active) { workspaceActive = active; sync(); },
+    setBrowserActive: browserActivity,
+    sync,
+    playbackAllowed: allowed,
+    currentVideo: video => byVideo.get(video)?.video || video,
+    bindControls(video, update) {
+      const record = byVideo.get(video);
+      if (record) { record.update = update; update(record.video); }
+    },
+    togglePlayback(video) {
+      const record = byVideo.get(video);
+      if (!record || !presented(record) || !allowed()) return;
+      record.intent = record.video.paused;
+      if (record.intent) play(record);
+      else { record.suspended = false; record.video.pause(); }
+      record.update?.(record.video);
+    },
+    toggleAudio(video) {
+      const record = byVideo.get(video);
+      if (record) {
+        audioSelection = audioAllowed(record) ? false : record.audioGroup;
+        applyAudioToAll();
+        if (audioAllowed(record)) play(record);
+      }
+    },
+    setAudioEnabled,
+    setCompareMuted,
+    reset() {
+      for (const record of records) {
+        suspend(record);
+        removePrompt(record);
+        if (record.pending) { record.pending.pause(); record.pending.removeAttribute("src"); }
+        record.pending = null;
+      }
+      records.clear();
+      audioSelection = null;
+    },
+  };
+}
+  // END SHARED MEDIA LIFECYCLE
+  // BEGIN SHARED PROGRESS CLOCK
+// A clock belongs to one rendered gallery state. Video progress follows the
+// decoder; image progress counts only active, unpaused preview time.
+function createPreviewProgressClock(options) {
+  const { now, requestFrame, cancelFrame, isActive, getVideo, onFrame, onComplete } = options;
+  const duration = Number.isFinite(options.duration) && options.duration > 0 ? options.duration : 3000;
+  let elapsed = options.state?.elapsed || 0;
+  let paused = options.state?.paused || false;
+  let completed = false, disposed = false, stamp = null, frame = null;
+  function tick() {
+    if (disposed) return;
+    const time = now(), active = isActive();
+    const video = getVideo?.();
+    let fraction, playing;
+    if (getVideo) {
+      playing = active && !!video && !video.paused && !video.seeking && video.readyState >= 3;
+      fraction = video && Number.isFinite(video.duration) && video.duration > 0
+        ? Math.min(1, Math.max(0, video.currentTime / video.duration)) : 0;
+    } else {
+      playing = active && !paused;
+      if (playing && stamp !== null) elapsed = Math.min(duration, elapsed + Math.max(0, time - stamp));
+      fraction = elapsed / duration;
+    }
+    stamp = playing ? time : null;
+    onFrame(fraction, playing);
+    if (!completed && active && fraction >= 1 && (getVideo ? video?.ended : !paused)) {
+      completed = true;
+      onComplete?.();
+    }
+    if (!disposed) frame = requestFrame(tick);
+  }
+  return {
+    start() { if (disposed || frame !== null) return; tick(); },
+    toggle() {
+      if (getVideo) return;
+      // Checkpoint before changing intent, so the last active interval counts.
+      if (frame !== null) { cancelFrame(frame); frame = null; }
+      tick(); paused = !paused; stamp = isActive() && !paused ? now() : null;
+      onFrame(elapsed / duration, isActive() && !paused);
+    },
+    checkpoint() { if (frame !== null) { cancelFrame(frame); frame = null; } tick(); },
+    dispose() { disposed = true; if (frame !== null) cancelFrame(frame); frame = null; stamp = null; },
+    snapshot() { return { elapsed, paused }; },
+  };
+}
+  // END SHARED PROGRESS CLOCK
+
+  let previewVideoAudioEnabled = true;
+  let videoCache = new WeakMap();
+  let progressStates = new WeakMap();
+  const progressClocks = new Set();
+  function stopProgressInTree(root) {
+    for (const record of [...progressClocks]) if (record.root === root || root.contains(record.root)) {
+      record.clock.checkpoint();
+      record.states.set(record.key, record.clock.snapshot());
+      record.clock.dispose(); progressClocks.delete(record);
+    }
+  }
+  function circleLayerId(layer, byId) {
+    const seen = new Set();
+    while (layer && !seen.has(layer.layerID)) {
+      if (normalizeControlName(layer.name) === "circularbar") return layer.layerID;
+      seen.add(layer.layerID); layer = byId.get(layer.parentLayerID);
+    }
+    return null;
+  }
+  let lifecycle = null;
+  const previewMedia = () => lifecycle || (lifecycle = createPreviewMediaLifecycle(document));
   function resolveAssetUrl(fileName) {
     return assetResolver(fileName);
   }
@@ -1594,7 +2019,20 @@ window.CSM_PREVIEW_BUILD = PREVIEW_BUILD;
     const value = key => unitValue(radii && radii[key]);
     const corners = [value("topLeft"), value("topRight"), value("bottomRight"), value("bottomLeft")];
     if (corners.every(Number.isFinite)) {
-      return corners.map(radius => `${radius * scale}px`).join(" ");
+      const shapeBox = origin.keyOriginShapeBBox;
+      const shapeWidth = shapeBox ? unitValue(shapeBox.right) - unitValue(shapeBox.left) : NaN;
+      const shapeHeight = shapeBox ? unitValue(shapeBox.bottom) - unitValue(shapeBox.top) : NaN;
+      const outerPath = layer.pathBounds && layer.pathBounds.pathBounds;
+      const outerWidth = outerPath ? unitValue(outerPath.right) - unitValue(outerPath.left) : NaN;
+      const outerHeight = outerPath ? unitValue(outerPath.bottom) - unitValue(outerPath.top) : NaN;
+      const radius = corners[0];
+      const tolerance = 0.01;
+      const uniformCorners = corners.every(corner => Math.abs(corner - radius) <= tolerance);
+      const squareSource = Number.isFinite(shapeWidth) && Number.isFinite(shapeHeight) && Math.abs(shapeWidth - shapeHeight) <= tolerance;
+      const circularSource = squareSource && uniformCorners && Math.abs(radius * 2 - shapeWidth) <= tolerance &&
+        Number.isFinite(outerWidth) && Number.isFinite(outerHeight) && Math.abs(outerWidth - outerHeight) <= tolerance;
+      if (circularSource) return `${(radius / shapeWidth) * 100}%`;
+      return corners.map(value => `${value * scale}px`).join(" ");
     }
     if (isRoundShape(layer)) return "9999px";
     return null;
@@ -1670,7 +2108,7 @@ window.CSM_PREVIEW_BUILD = PREVIEW_BUILD;
    * Parses export.json into a per-artboard model:
    * {
    *   name, width, height, rootLayerId,
-   *   tabs: { tab1: { layerId, gallery: { slides: {slide1:{layerId}, ...}, slideOrder:[...] } | null } },
+   *   tabs: { tab1: { layerId, gallery: { layerId, componentName, componentFamily, slides: {slide1:{layerId}, ...}, slideOrder:[...] } | null } },
    *   tabOrder: [...]
    * }
    * Also returns a flat lookup used by the renderer to walk every
@@ -1810,7 +2248,7 @@ function buildStructureIndex(data) {
       artboardId: chain.find(item => (data.document?.artboards || []).includes(item.layerID))?.layerID,
       children: Object.freeze((sourceChildren.get(layer.layerID) || []).map(item => item.layerID)),
       order: layer.itemIndex, visible: layer.visible, opacity: layer.opacity, blendMode: layer.mode?._value,
-      excluded: chain.some(item => String(item.name || '').startsWith('.')), absoluteBounds, parentRelativeBounds,
+      excluded: chain.some(item => isRenderExcluded(item, sourceById)), absoluteBounds, parentRelativeBounds,
       contentBounds: rect(layer.boundsNoEffects),
       hasMask: !!(layer.hasUserMask || layer.hasVectorMask), transform: layer.textKey?.transform || null }));
   }
@@ -1899,9 +2337,10 @@ function createStructuralMount(entry) {
       }
     }
     const frames = direct.filter(child => child.name === 'frame' && child.layerKind === 4);
-    // Legacy button is rendered as evidenced; authoring naming QA stays separate.
-    const isCta = /^button\d*$/i.test(layer.name || '') && direct.some(child => !!child.textKey);
-    const frameDerived = isCta || /^(?:tabComponent(?:-\d+)?|tab\d+|header|rmGallery\d*|imageGallery\d*|colorPickerGallery\d*|hotspotGallery\d*|staticProductGallery\d*|nestedTabs\d*|slide\d+)$/i.test(layer.name || '');
+    // Project CTA contract: a numbered button group with one direct frame is
+    // the actionable object. Its label may be text or artwork.
+    const isCta = /^button[1-9]\d*$/i.test(layer.name || '') && frames.length === 1;
+    const frameDerived = isCta || /^(?:tabComponent(?:-\d+)?|tab\d+|header|rmGallery\d*|imageGallery\d*|colorPickerGallery\d*|hotspotGallery\d*|staticProductGallery\d*|nestedTabs\d*|comparisonSlider\d*|slide\d+)$/i.test(layer.name || '');
     if (frameDerived && frames.length === 1) {
       const frame = frames[0], box = componentFrameBounds(frame);
       if (box && [box.top, box.left, box.width, box.height].every(Number.isFinite)) {
@@ -2125,12 +2564,19 @@ function createStructuralMount(entry) {
 
         for (const tabLayer of tabLayers) {
           const tabName = tabLayer.name.toLowerCase();
-          const galleryLayer = (childrenOf.get(tabLayer.layerID) || [])
-            .find(l => isGallery(l.name));
+          const galleryCandidates = [...(childrenOf.get(tabLayer.layerID) || [])];
+          let galleryLayer = null;
+          while (galleryCandidates.length && !galleryLayer) {
+            const candidate = galleryCandidates.shift();
+            if (isGallery(candidate.name)) galleryLayer = candidate;
+            else if (isGroupLayer(candidate) && !slideKey(candidate.name))
+              galleryCandidates.push(...(childrenOf.get(candidate.layerID) || []));
+          }
 
           let gallery = null;
           if (galleryLayer) {
-            const slideLayers = (childrenOf.get(galleryLayer.layerID) || [])
+            const galleryChildren = childrenOf.get(galleryLayer.layerID) || [];
+            const slideLayers = galleryChildren
               .map(l => ({ layer: l, key: slideKey(l.name) }))
               .filter(x => x.key);
 
@@ -2140,7 +2586,36 @@ function createStructuralMount(entry) {
               slides[key] = { layerId: layer.layerID };
               slideOrder.push(key);
             }
-            gallery = { layerId: galleryLayer.layerID, slides, slideOrder };
+            const categoryGroups = galleryChildren.filter(layer => /^category\d+$/i.test(layer.name || ""));
+            const categories = {};
+            for (const categoryLayer of categoryGroups) {
+              const categorySlides = (childrenOf.get(categoryLayer.layerID) || [])
+                .map(layer => ({ layer, key: slideKey(layer.name) }))
+                .filter(item => item.key)
+                .sort((a, b) => {
+                  const an = Number(a.key.match(/\d+/)?.[0] || 0);
+                  const bn = Number(b.key.match(/\d+/)?.[0] || 0);
+                  return an - bn;
+                });
+              categories[categoryLayer.name.toLowerCase()] = {
+                layerId: categoryLayer.layerID,
+                slides: Object.fromEntries(categorySlides.map(item => [item.key, { layerId: item.layer.layerID }])),
+                slideOrder: categorySlides.map(item => item.key)
+              };
+            }
+            const categoryOrder = sortByNumericSuffix(Object.keys(categories));
+            gallery = {
+              layerId: galleryLayer.layerID,
+              componentName: galleryLayer.name,
+              componentFamily: galleryArrowComponentFamily(galleryLayer.name),
+              hotspotMode: /^hotspotgallery$/i.test(galleryLayer.name) && galleryChildren.some(layer => /^trigger\d+$/i.test(layer.name)),
+              categoryMode: categoryOrder.length > 0,
+              homeLayerId: galleryChildren.find(layer => /^home$/i.test(layer.name || ""))?.layerID || null,
+              categoryOrder,
+              categories,
+              slides,
+              slideOrder
+            };
           }
 
           model.tabs[tabName] = { layerId: tabLayer.layerID, gallery };
@@ -2256,9 +2731,9 @@ function createStructuralMount(entry) {
   function collectRenderables(layerId, byId, childrenOf, originTop, originLeft, ancestorVisible, out) {
     const layer = byId.get(layerId);
     if (!layer) return;
-    if ((layer.name || "").startsWith(NO_EXPORT_PREFIX)) return; // D023 — never exported
+    if (isRenderExcluded(layer, byId)) return; // D023 / D083
 
-    const visible = ancestorVisible && layer.visible !== false;
+    const visible = ancestorVisible && savedLayerEnabled(layer, byId);
     const kids = childrenOf.get(layerId) || [];
 
     if (isGroupLayer(layer)) {
@@ -2370,10 +2845,15 @@ function createStructuralMount(entry) {
   }
 
   function psdParagraphMetric(style, impliedKey, rawKey, sizeCorrection) {
-    const implied = unitValue(style && style[impliedKey]);
-    if (implied !== null) return implied;
-    const raw = unitValue(style && style[rawKey]);
-    return raw === null ? 0 : raw * sizeCorrection;
+    let current = style;
+    while (current && typeof current === "object") {
+      const implied = unitValue(current[impliedKey]);
+      if (implied !== null) return implied;
+      const raw = unitValue(current[rawKey]);
+      if (raw !== null) return raw * sizeCorrection;
+      current = current.baseParentStyle;
+    }
+    return 0;
   }
 
   function getPsdParagraphStyle(style, sizeCorrection) {
@@ -2383,7 +2863,9 @@ function createStructuralMount(entry) {
       direction: enumValue(paragraphStyle.directionType, "dirLeftToRight") === "dirRightToLeft" ? "rtl" : "ltr",
       startIndent: psdParagraphMetric(paragraphStyle, "impliedStartIndent", "startIndent", sizeCorrection),
       endIndent: psdParagraphMetric(paragraphStyle, "impliedEndIndent", "endIndent", sizeCorrection),
-      firstLineIndent: psdParagraphMetric(paragraphStyle, "impliedFirstLineIndent", "firstLineIndent", sizeCorrection)
+      firstLineIndent: psdParagraphMetric(paragraphStyle, "impliedFirstLineIndent", "firstLineIndent", sizeCorrection),
+      spaceBefore: psdParagraphMetric(paragraphStyle, "impliedSpaceBefore", "spaceBefore", sizeCorrection),
+      spaceAfter: psdParagraphMetric(paragraphStyle, "impliedSpaceAfter", "spaceAfter", sizeCorrection)
     };
   }
 
@@ -2593,7 +3075,7 @@ function createStructuralMount(entry) {
 
 
   // ── Production-compatible PSD text synchronization ──────────────────
-  // Ported from the recovered VDX 3.13.8-0 production runtime. This path
+  // Ported from the supplied VDX 3.13.12-0 production runtime. This path
   // deliberately measures glyph geometry instead of inferring a target
   // line count: production scores five bounded width candidates and then
   // applies paragraph offsets from the selected geometry.
@@ -2655,12 +3137,14 @@ function createStructuralMount(entry) {
     const lineHeightRatio = text.sizePt
       ? Math.round((text.lineHeightPx / text.sizePt) * 100) / 100
       : 1.2;
-    paragraph.style.margin = "0";
+    paragraph.style.marginInline = "0";
     paragraph.style.textAlign = paragraphStyle.align || text.align;
     paragraph.style.direction = paragraphStyle.direction || "ltr";
     paragraph.style.position = "relative";
     paragraph.style.boxSizing = "border-box";
     paragraph.style.width = "100%";
+    paragraph.style.marginBlockStart = ((paragraphStyle.spaceBefore || 0) * scale) + "px";
+    paragraph.style.marginBlockEnd = ((paragraphStyle.spaceAfter || 0) * scale) + "px";
     paragraph.style.paddingInlineStart = ((paragraphStyle.startIndent || 0) * scale) + "px";
     paragraph.style.paddingInlineEnd = ((paragraphStyle.endIndent || 0) * scale) + "px";
     paragraph.style.textIndent = ((paragraphStyle.firstLineIndent || 0) * scale) + "px";
@@ -2872,10 +3356,9 @@ function createStructuralMount(entry) {
       const widthError = Math.abs(authoredWidth - measured.width);
       const heightError = Math.abs(authoredHeight - measured.height);
       const widthStep = Math.min(PSD_SYNC_MAX_WIDTH_STEP_PX, measured.minSpanWidth);
-      // Match VDX Container 3.13.8-0 exactly: candidate widths include
-      // left padding and the most-negative paragraph indent. Right padding
-      // is not part of production's search basis.
-      const paddingAndIndent = measured.paddingLeft + measured.textIndent;
+      // Match VDX Container 3.13.12-0 exactly: candidate widths include
+      // both paragraph paddings and the most-negative paragraph indent.
+      const paddingAndIndent = measured.paddingLeft + measured.paddingRight + measured.textIndent;
       const candidates = [{
         major: widthError + heightError,
         dw: widthError,
@@ -2989,7 +3472,7 @@ function createStructuralMount(entry) {
       (function walk(layerId) {
         const layer = byId.get(layerId);
         if (!layer) return;
-        if ((layer.name || "").startsWith(NO_EXPORT_PREFIX)) return;
+        if (isRenderExcluded(layer, byId)) return;
         const kids = childrenOf.get(layerId) || [];
         if (isGroupLayer(layer)) {
           for (const kid of kids) walk(kid.layerID);
@@ -3079,14 +3562,26 @@ function createStructuralMount(entry) {
   let disclaimerStyleEl = null;
   let disclaimerFontLinkEl = null;
 
-  function setDisclaimerHtml(text) {
+  function setDisclaimerHtml(text, resolveAsset) {
     disclaimerModel = text ? parseDisclaimerHtml(text) : null;
     if (!disclaimerStyleEl) {
       disclaimerStyleEl = document.createElement("style");
       disclaimerStyleEl.id = "cp-disclaimer-css";
       document.head.appendChild(disclaimerStyleEl);
     }
-    disclaimerStyleEl.textContent = disclaimerModel ? disclaimerModel.css : "";
+    const css = disclaimerModel ? disclaimerModel.css : "";
+    // disclaimer.html commonly declares package fonts with relative url(...)
+    // references. Its stylesheet is injected into the preview document, so
+    // those paths would otherwise resolve against the preview URL instead of
+    // the package. Point each local CSS asset at its package Blob URL.
+    disclaimerStyleEl.textContent = disclaimerModel && resolveAsset
+      ? css.replace(/url\((['"]?)([^)'\"]+)\1\)/gi, (match, quote, name) => {
+          const value = String(name).trim();
+          if (/^(?:data:|blob:|https?:|\/\/|#)/i.test(value)) return match;
+          const resolved = resolveAsset(value);
+          return resolved ? `url("${resolved}")` : match;
+        })
+      : css;
     if (disclaimerModel && disclaimerModel.fontLinkHref && !disclaimerFontLinkEl) {
       disclaimerFontLinkEl = document.createElement("link");
       disclaimerFontLinkEl.rel = "stylesheet";
@@ -3434,21 +3929,85 @@ function createStructuralMount(entry) {
     return false;
   }
 
-  function collectRenderablesWithSelection(model, byId, childrenOf, activeTab, activeSlide, assetMap, fontLookup, masterNav, videoPlaylist) {
+  // A circular bar is a playback control. Audio belongs to the video overlay.
+  // Exports may retain multiple templates; choose one playback glyph.
+  function selectCircularControlVariants(renderables, byId) {
+    const controls = new Map();
+    const ancestor = (layer, predicate) => {
+      const seen = new Set();
+      while (layer && !seen.has(layer.layerID)) {
+        if (predicate(layer)) return layer;
+        seen.add(layer.layerID);
+        layer = byId.get(layer.parentLayerID);
+      }
+      return null;
+    };
+    for (const item of renderables) {
+      if (!item.isControlCircularIcon) continue;
+      const circle = ancestor(item.layer, layer => normalizeControlName(layer.name) === "circularbar");
+      if (!circle) continue;
+      let control = controls.get(circle.layerID);
+      if (!control) {
+        const parent = byId.get(circle.parentLayerID);
+        const owner = normalizeControlName(parent?.name) === "slideprogress"
+          ? byId.get(parent.parentLayerID) : parent;
+        control = { owner: owner || circle, icons: [] };
+        controls.set(circle.layerID, control);
+      }
+      control.icons.push(item);
+    }
+    const excluded = new Set();
+    for (const { icons } of controls.values()) {
+      // Playback and audio are separate controls, for images and videos alike.
+      // Audio templates are not circular playback states.
+      const chosen = icons.find(item => item.controlIcon === "playicon") || icons[0];
+      if (chosen && chosen.controlIcon !== "playicon") {
+        const index = renderables.indexOf(chosen);
+        renderables = renderables.slice();
+        renderables[index] = { ...chosen, controlIcon: "playicon" };
+      }
+      icons.forEach(item => { if (item !== chosen) excluded.add(item); });
+    }
+    return renderables.filter(item => !excluded.has(item));
+  }
+
+  function collectRenderablesWithSelection(model, byId, childrenOf, activeTab, activeSlide, activeCategory, assetMap, fontLookup, masterNav, videoPlaylist) {
     const tabModel = activeTab ? model.tabs[activeTab] : null;
     const out = [];
 
     function walk(layerId, ancestorVisible, inheritedControlRole = null) {
       const layer = byId.get(layerId);
       if (!layer) return;
-      if ((layer.name || "").startsWith(NO_EXPORT_PREFIX)) return;
+      if (isRenderExcluded(layer, byId)) return;
 
-      let visible = ancestorVisible && layer.visible !== false;
+      const parentLayer = byId.get(layer.parentLayerID);
+      const comparisonSide = /^comparisonSlider\d*$/i.test(parentLayer?.name || "") && /^(?:before|left|after|right)$/i.test(layer.name || "");
+      // These are comparison surfaces, not mutually exclusive PSD visibility
+      // states. Both are needed at runtime so the split can reveal either side.
+      let visible = ancestorVisible && (savedLayerEnabled(layer, byId) || comparisonSide);
       const controlRole = controlRoleForName(layer.name) || inheritedControlRole;
       if (tabModel) {
         if (layerId === tabModel.layerId) visible = ancestorVisible; // selected tab forced on
         else if (Object.values(model.tabs).some(t => t.layerId === layerId)) visible = false; // sibling tab forced off
         if (tabModel.gallery) {
+          const gallery = tabModel.gallery;
+          if (gallery.categoryMode) {
+            if (layerId === gallery.homeLayerId) {
+              visible = ancestorVisible && activeCategory === "home";
+            }
+            const categoryKey = gallery.categoryOrder.find(key => gallery.categories[key]?.layerId === layerId);
+            if (categoryKey) visible = ancestorVisible && activeCategory === categoryKey;
+            const parentCategory = gallery.categoryOrder.find(key => gallery.categories[key]?.layerId === layer.parentLayerID);
+            if (parentCategory && slideKey(layer.name)) {
+              const categorySlides = gallery.categories[parentCategory].slides;
+              const selected = categorySlides[activeSlide];
+              visible = ancestorVisible && activeCategory === parentCategory && selected?.layerId === layerId;
+            }
+          } else {
+          if (gallery.hotspotMode && /^trigger\d+$/i.test(parentLayer?.name || "") && /^(?:activeImage|normalImage)$/i.test(layer.name || "")) {
+            const triggerSlide = "slide" + parentLayer.name.match(/\d+/)[0];
+            visible = ancestorVisible && (layer.name.toLowerCase() === (activeSlide === triggerSlide ? "activeimage" : "normalimage"));
+          }
           // A layer's own name matching the slide pattern, sitting directly
           // under the gallery, marks it as "slide-controlled" regardless of
           // whether it happens to be the layerId recorded in
@@ -3464,6 +4023,7 @@ function createStructuralMount(entry) {
           const isSlideSibling = layer.parentLayerID === tabModel.gallery.layerId && slideKey(layer.name) !== null;
           if (layerId === tabModel.gallery.slides[activeSlide]?.layerId) visible = ancestorVisible;
           else if (isSlideSibling || Object.values(tabModel.gallery.slides).some(s => s.layerId === layerId)) visible = false;
+          }
         }
       }
 
@@ -3484,15 +4044,18 @@ function createStructuralMount(entry) {
       // circularBar; identically named controls elsewhere retain the normal
       // interactive-component exclusion.
       if (isCircularControlIcon) {
+        const authoredIconBounds = circularControlIconBounds(layer);
+        const iconBounds = authoredIconBounds || b;
         out.push({
+          authoredIconBounds: !!authoredIconBounds,
           isControlCircularIcon: true,
           controlIcon,
           name: layer.name,
           itemIndex: layer.itemIndex || 0,
-          top: b.top - model.originTop,
-          left: b.left - model.originLeft,
-          width: b.width,
-          height: b.height,
+          top: iconBounds.top - model.originTop,
+          left: iconBounds.left - model.originLeft,
+          width: iconBounds.width,
+          height: iconBounds.height,
           layer
         });
         return;
@@ -3517,11 +4080,25 @@ function createStructuralMount(entry) {
         return;
       }
 
-      // Shape layers (layerKind 4): no PNG ever exists for these
-      // (confirmed across ~70 real instances). Render the actual fill
-      // color if the layer has one; otherwise it's a pure bounds/
-      // position marker with nothing to show.
+      // CategoryGallery's navBar icons are authored vector shapes whose
+      // rasterized PNGs are included in the export. Their path geometry is
+      // not present in export.json, so a solid CSS fill loses the icon (and
+      // fill-disabled arrow paths disappear altogether).
       if (layer.layerKind === 4) {
+        const navParent = byId.get(layer.parentLayerID);
+        const navGrandparent = byId.get(navParent?.parentLayerID);
+        const categoryNavIcon = tabModel?.gallery?.categoryMode &&
+          ((/^navBar$/i.test(navParent?.name || "") && /^home$/i.test(layer.name || "")) ||
+           (/^navBar$/i.test(navGrandparent?.name || "") && /^(?:prev|next)$/i.test(navParent?.name || "") && /^geo$/i.test(layer.name || "")));
+        if (categoryNavIcon) {
+          out.push({
+            name: layer.name, layer, itemIndex: layer.itemIndex || 0,
+            top: b.top - model.originTop, left: b.left - model.originLeft,
+            width: b.width, height: b.height,
+            fileName: `${layer.name}-${layer.layerID}.png`
+          });
+          return;
+        }
         const fill = getShapeFillStyle(layer);
         const border = getCircularControlIndicatorStroke(layer, controlRole);
         if (!fill && !border) return;
@@ -4138,6 +4715,10 @@ function createStructuralMount(entry) {
         height: ph.height,
         hasDisclaimer: !!disclaimerModel,
         sizeClass,
+        // collectRenderablesWithSelection receives the artboard model. Keep
+        // this aligned with buildArtboardEl's existing mobile-expandable
+        // source-artboard classification (428x622, displayed at 375px).
+        mobileExpandable: model.name.toLowerCase() === "428x622",
         titleAtTop,
         disclaimer: disclaimerModel
       });
@@ -4148,26 +4729,64 @@ function createStructuralMount(entry) {
       if (r.isIsi) r.layer = byId.get(model.isiPlaceholder?.layerId);
       if (r.layer && !structureIndexForModelRoot(r.layer, model, byId)) r.instanceOwnerId = model.rootLayerId;
     }
-    return out;
+    return selectCircularControlVariants(out, byId);
+  }
+
+  function resolveCategoryGalleryState(gallery, categoryKey, slideKeyValue) {
+    if (!gallery?.categoryMode) return { category: null, slide: slideKeyValue || null };
+    const category = categoryKey === "home" || gallery.categories[categoryKey]
+      ? categoryKey
+      : (gallery.homeLayerId ? "home" : (gallery.categoryOrder[0] || "home"));
+    if (category === "home") return { category, slide: null };
+    const slides = gallery.categories[category]?.slideOrder || [];
+    const slide = slides.includes(slideKeyValue) ? slideKeyValue : (slides[0] || null);
+    return { category, slide };
+  }
+
+  function pauseMediaInTree(root) {
+    stopProgressInTree(root);
+    if (root.querySelectorAll("video, audio").length) previewMedia().deactivateTree(root);
   }
 
   window.CSM_PREVIEW = {
+    pauseMediaInTree,
     setAssetResolver: (fn) => { assetResolver = fn; },
+    getPlaybackState: () => lifecycle?.getState() || null,
+    setPlaybackActive: active => previewMedia().setWorkspaceActive(active),
+    setBrowserActive: active => previewMedia().setBrowserActive(active),
+    setCompareMuted: muted => previewMedia().setCompareMuted(muted),
+    resetMedia: () => {
+      for (const record of progressClocks) record.clock.dispose();
+      progressClocks.clear(); progressStates = new WeakMap();
+      lifecycle?.reset(); videoCache = new WeakMap();
+    },
+    resetGalleryProgress: () => {
+      for (const record of progressClocks) record.clock.dispose();
+      progressClocks.clear(); progressStates = new WeakMap();
+    },
+    retryPendingPlayback: () => previewMedia().sync(),
+    setVideoAudioEnabled: (enabled) => {
+      previewVideoAudioEnabled = !!enabled;
+      previewMedia().setAudioEnabled(enabled);
+    },
     setDisclaimerHtml,
     parseExport,
     buildStructureIndex,
     collectRenderables,
     collectRenderablesWithSelection,
+    selectCircularControlVariants,
+    centerCircularControlIcon,
     isTabLayer,
     isGallery,
     slideKey,
+    resolveCategoryGalleryState,
     sortByNumericSuffix,
     computeScale,
     buildArtboardEl,
     buildFontFaceCSS,
     classifyKerningRisk,
     scanPackageKerningRisks,
-    paintArtboard: function (entry, activeTab, activeSlide) {
+    paintArtboard: function (entry, activeTab, activeSlide, activeCategory = null) {
       const { model, byId, childrenOf, stageEl, unavailableEl, scale, assetMap, fontLookup, masterNav, videoPlaylist } = entry;
       // Keep the expanded mobile main-unit behavior scoped to the artboard
       // being painted.  This used to be derived in buildArtboardEl only;
@@ -4175,18 +4794,40 @@ function createStructuralMount(entry) {
       // package load reaches the first video layer and aborts with a
       // ReferenceError, leaving the shell in a mixed dropzone state.
       const isMobileExpandable = model.name.toLowerCase() === "428x622";
+      pauseMediaInTree(stageEl);
       stageEl.querySelectorAll(".cp-layer, .cp-structure-group").forEach(n => n.remove());
 
       const tabModel = activeTab ? model.tabs[activeTab] : null;
       const hasTab = !activeTab || !!tabModel;
       const needsSlide = !!(tabModel && tabModel.gallery);
-      const hasSlide = !needsSlide || (activeSlide && tabModel.gallery.slides[activeSlide]);
+      const categoryState = needsSlide && tabModel.gallery.categoryMode
+        ? resolveCategoryGalleryState(tabModel.gallery, activeCategory, activeSlide)
+        : null;
+      const selectedCategory = categoryState?.category || null;
+      const category = needsSlide && tabModel.gallery.categoryMode
+        ? tabModel.gallery.categories[selectedCategory]
+        : null;
+      const hasSlide = !needsSlide || (tabModel.gallery.hotspotMode && !activeSlide) || (tabModel.gallery.categoryMode
+        ? selectedCategory === "home" || !!(category && (category.slides[activeSlide] || category.slideOrder[0]))
+        : !!(activeSlide && tabModel.gallery.slides[activeSlide]));
       const available = hasTab && hasSlide;
       unavailableEl.classList.toggle("hidden", available);
       if (!available) return;
 
-      const out = collectRenderablesWithSelection(model, byId, childrenOf, activeTab, activeSlide, assetMap, fontLookup, masterNav, videoPlaylist);
+      const selectedSlide = tabModel?.gallery?.categoryMode && selectedCategory !== "home"
+        ? categoryState.slide
+        : activeSlide;
+      const out = collectRenderablesWithSelection(model, byId, childrenOf, activeTab, selectedSlide, selectedCategory, assetMap, fontLookup, masterNav, videoPlaylist);
       const structuralMount = createStructuralMount(entry);
+      const videoControls = [], playbackControls = [], progressIndicators = [];
+      const mediaOwner = layer => {
+        const seen = new Set();
+        while (layer && !seen.has(layer.layerID)) {
+          if (galleryArrowComponentFamily(layer.name)) return layer.layerID;
+          seen.add(layer.layerID); layer = byId.get(layer.parentLayerID);
+        }
+        return model.rootLayerId;
+      };
       for (const r of out) {
         if (r.isNavMenu) {
           const menu = document.createElement("div");
@@ -4212,7 +4853,10 @@ function createStructuralMount(entry) {
             Math.abs((r.left + r.width) - entry.model.width) <= 1;
           menu.style.justifyContent = rightPinnedPlaceholder ? "flex-end" : "center";
           menu.style.alignItems = "flex-end";
-          menu.style.pointerEvents = "none";
+          // Keep the reconstructed production navigation in the hit-testing
+          // tree. The structural parent is intentionally pointer-transparent
+          // for QA selection, but the live menu itself must receive clicks.
+          menu.style.pointerEvents = "auto";
           menu.style.transformOrigin = "0 0";
 
           const wrapper = document.createElement("div");
@@ -4279,12 +4923,16 @@ function createStructuralMount(entry) {
             const trigger = document.createElement("div");
             trigger.className = "vdx-menu-trigger" + (t.active ? " active" : " normal");
             trigger.setAttribute("role", "tab");
+            trigger.tabIndex = 0;
+            trigger.setAttribute("aria-selected", String(t.active));
             trigger.dataset.index = String(t.tabNumber - 1);
             trigger.dataset.theme = "vdxconnect";
             trigger.dataset.axis = "horizontal";
             trigger.dataset.rotation = r.vertical ? "cw270" : "cw0";
             trigger.dataset.overflow = "resize";
             trigger.style.position = "relative";
+            trigger.style.pointerEvents = "auto";
+            trigger.style.cursor = "pointer";
             trigger.style.display = "flex";
             trigger.style.justifyContent = "center";
             trigger.style.alignItems = "center";
@@ -4311,6 +4959,7 @@ function createStructuralMount(entry) {
             title.dataset.rotation = r.vertical ? "cw270" : "cw0";
             title.dataset.overflow = "resize";
             title.style.position = "relative";
+            title.style.cursor = "pointer";
             title.style.zIndex = "1";
             title.style.display = "block";
             title.style.width = "max-content";
@@ -4354,6 +5003,7 @@ function createStructuralMount(entry) {
             shape.style.height = "200%";
             shape.style.zIndex = "0";
             shape.style.pointerEvents = "auto";
+            shape.style.cursor = "pointer";
             shape.style.backgroundSize = "contain";
             shape.style.backgroundPosition = "center";
             shape.style.borderRadius = "22px 22px 0 0 / 100% 100% 0 0";
@@ -4371,10 +5021,9 @@ function createStructuralMount(entry) {
         }
 
         if (r.isControlCircularIndicator) {
-          // Photoshop exports this as a fill-less vector layer, while the
-          // production control paints an SVG circle. A real SVG preserves
-          // its stroke geometry at every artboard size; a CSS border does
-          // not preserve the source viewBox or the path's true centre.
+          // D084: preserve the authored path bounds and stroke descriptor.
+          // An ellipse also preserves non-square indicator dimensions.
+          // Stroke placement follows Photoshop's inside/centre/outside mode.
           const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
           svg.classList.add("cp-layer", "cp-control-progress-indicator");
           svg.setAttribute("viewBox", `0 0 ${r.width} ${r.height}`);
@@ -4385,21 +5034,34 @@ function createStructuralMount(entry) {
           svg.style.height = (r.height * scale) + "px";
           svg.style.zIndex = r.itemIndex;
           svg.style.pointerEvents = "none";
-          const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-          const radius = Math.max(0, Math.min(r.width, r.height) / 2 - r.stroke.width / 2);
+          svg.style.overflow = "visible";
+          const circle = document.createElementNS("http://www.w3.org/2000/svg", "ellipse");
+          const inset = r.stroke.alignment === "strokeStyleAlignOutside" ? -r.stroke.width / 2
+            : r.stroke.alignment === "strokeStyleAlignCenter" ? 0 : r.stroke.width / 2;
           circle.setAttribute("cx", String(r.width / 2));
           circle.setAttribute("cy", String(r.height / 2));
-          circle.setAttribute("r", String(radius));
+          circle.setAttribute("rx", String(Math.max(0, r.width / 2 - inset)));
+          circle.setAttribute("ry", String(Math.max(0, r.height / 2 - inset)));
+          circle.setAttribute("stroke-linecap", r.stroke.lineCap);
+          if (r.stroke.dash.length) circle.setAttribute("stroke-dasharray", r.stroke.dash.join(" "));
+          if (r.stroke.dashOffset) circle.setAttribute("stroke-dashoffset", String(r.stroke.dashOffset));
           circle.setAttribute("fill", "none");
           circle.setAttribute("stroke", r.stroke.color);
           circle.setAttribute("stroke-width", String(r.stroke.width));
           svg.appendChild(circle);
           structuralMount.mount(svg, r);
+          progressIndicators.push({ svg, circle, r, circleId: circleLayerId(r.layer, byId) });
           continue;
         }
 
         if (r.isControlCircularIcon) {
-          appendProductionCircularControlIcon({ appendChild: el => structuralMount.mount(el, r) }, r, scale, entry);
+          const circleId = circleLayerId(r.layer, byId);
+          const indicator = out.find(item => item.isControlCircularIndicator && circleLayerId(item.layer, byId) === circleId);
+          // A play triangle may be optically shifted in the PSD. Runtime play
+          // and pause states use the actual progress ellipse's geometric center.
+          const centered = centerCircularControlIcon(r, indicator);
+          const icon = appendProductionCircularControlIcon({ appendChild: el => structuralMount.mount(el, centered) }, centered, scale, entry);
+          if (icon) playbackControls.push({ icon, owner: mediaOwner(r.layer), circleId });
           continue;
         }
 
@@ -4477,7 +5139,7 @@ function createStructuralMount(entry) {
             div.className = "cp-layer cp-isi-unavailable";
             div.textContent = "No disclaimer.html found in package";
           } else {
-            div.className = "cp-layer cp-isi notice " + r.sizeClass + (r.titleAtTop ? " isi-title-top" : "");
+            div.className = "cp-layer cp-isi notice " + r.sizeClass + (r.titleAtTop ? " isi-title-top" : "") + (r.mobileExpandable ? " mobile-expandable" : "");
             const titleEl = document.createElement("div");
             titleEl.className = "title";
             titleEl.textContent = r.disclaimer.titleText || "";
@@ -4507,7 +5169,12 @@ function createStructuralMount(entry) {
         }
 
         if (r.isVideo) {
-          const video = document.createElement("video");
+          const scanStage = stageEl.closest("#textQaScanHost, #screenshotScanHost, #layoutAuditScanHost");
+          let cached = videoCache.get(entry);
+          if (!cached) { cached = new Map(); videoCache.set(entry, cached); }
+          const videoKey = String(r.layer?.layerID ?? r.name) + "::" + r.fileName;
+          const video = (!scanStage && cached.get(videoKey)) || document.createElement("video");
+          const firstUse = !video.getAttribute("src");
           video.className = "cp-layer cp-video";
           video.style.position = "absolute";
           video.style.top = (mobileExpandableVerticalTop(entry, r, r.top) * scale) + "px";
@@ -4519,17 +5186,32 @@ function createStructuralMount(entry) {
           video.style.height = ((videoBox.height ?? r.height) * scale) + "px";
           video.style.zIndex = r.itemIndex;
           video.style.objectFit = isMobileExpandable ? "contain" : "cover";
-          video.autoplay = true;
-          video.muted = true; // required for autoplay in every modern browser
+          // Keep a composited video surface when the containing view is hidden
+          // and shown again; do not change the authored layout or paint order.
+          video.style.transform = "translateZ(0)";
+          video.style.backfaceVisibility = "hidden";
+          video.autoplay = false;
+          video.preload = "auto";
+          const audible = previewVideoAudioEnabled && !scanStage;
+          if (firstUse) {
+            video.defaultMuted = !audible;
+            video.muted = !audible;
+            video.volume = audible ? 1 : 0;
+          }
           video.loop = true;
           video.playsInline = true;
           video.dataset.assetName = r.fileName;
-          video.src = resolveAssetUrl(r.fileName);
+          if (firstUse) video.src = resolveAssetUrl(r.fileName);
           video.onerror = () => {
             video.style.background = "repeating-linear-gradient(45deg, rgba(161, 48, 48, 0.40), rgba(161, 48, 48, 0.40) 6px, rgba(84, 16, 16, 0.40) 6px, rgba(84, 16, 16, 0.40) 12px)";
             video.title = "missing video: " + r.fileName;
           };
           structuralMount.mount(video, r);
+          if (!scanStage) {
+            cached.set(videoKey, video);
+            videoControls.push({ video, owner: mediaOwner(r.layer), r, cached, videoKey });
+            previewMedia().activate(video, replacement => cached.set(videoKey, replacement), entry.model.name);
+          }
           continue;
         }
 
@@ -4712,6 +5394,122 @@ function createStructuralMount(entry) {
         img.src = resolveAssetUrl(primaryName);
         structuralMount.mount(img, r);
       }
+      // Controls share the lifecycle record, including native-surface replacements.
+      for (const { video, owner, r, cached, videoKey } of videoControls) {
+        const overlay = document.createElement("div");
+        overlay.className = "cp-layer cp-video-controls";
+        Object.assign(overlay.style, {
+          position: "absolute", left: video.style.left, top: video.style.top,
+          width: video.style.width, height: video.style.height,
+          zIndex: String(r.itemIndex + 1), pointerEvents: "none",
+        });
+        // video.style is already local to its structural parent; mount expects
+        // artboard coordinates, so derive the wrapper from the renderable again.
+        overlay.style.top = (mobileExpandableVerticalTop(entry, r, r.top) * scale) + "px";
+        const box = isMobileExpandable ? mobileExpandableVideoBox(entry, r) : mobileExpandableHorizontalBox(entry, r);
+        overlay.style.left = (box.left * scale) + "px";
+        const sound = document.createElement("button");
+        sound.type = "button"; sound.className = "cp-video-audio-toggle";
+        Object.assign(sound.style, {
+          position: "absolute", right: (5 * scale) + "px", bottom: (5 * scale) + "px",
+          width: (24 * scale) + "px", height: (18 * scale) + "px", padding: "0",
+          background: "transparent", color: "white", border: "0", cursor: "pointer", pointerEvents: "auto",
+          filter: "drop-shadow(0 1px 2px #333)",
+        });
+        overlay.appendChild(sound); structuralMount.mount(overlay, r);
+
+        const draw = (element, spec) => {
+          const svg = element.querySelector("svg") || document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("viewBox", spec.viewBox); svg.setAttribute("aria-hidden", "true");
+          svg.replaceChildren(...spec.paths.map(d => {
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("d", d); return path;
+          }));
+          if (!svg.parentElement) { svg.style.width = "100%"; svg.style.height = "100%"; svg.style.fill = "currentColor"; element.appendChild(svg); }
+        };
+        const update = current => {
+          const muted = current.muted || current.volume === 0;
+          sound.setAttribute("aria-label", muted ? "Unmute video" : "Mute video");
+          sound.setAttribute("aria-pressed", String(muted));
+          draw(sound, PRODUCTION_CIRCULAR_CONTROL_ICONS[muted ? "muteicon" : "unmuteicon"]);
+        };
+        const media = previewMedia();
+        media.bindControls(video, update);
+        sound.addEventListener("click", event => { event.stopPropagation(); media.toggleAudio(video); });
+      }
+      const scanStage = stageEl.closest("#textQaScanHost, #screenshotScanHost, #layoutAuditScanHost");
+      if (!scanStage) for (const control of playbackControls) {
+        const { icon, owner, circleId } = control;
+        const indicator = progressIndicators.find(item => item.circleId === circleId);
+        if (!indicator) continue;
+        const gallery = tabModel?.gallery;
+        // Popup/home states and unrelated nested components must not acquire
+        // an autoplay clock from another component's visible progress artwork.
+        if (!gallery || owner !== gallery.layerId || gallery.hotspotMode || selectedCategory === "home") continue;
+        const slides = gallery.categoryMode ? (category?.slideOrder || []) : gallery.slideOrder;
+        const canAdvance = slides.length > 1 && gallery.timer?.enabled !== false;
+        const videoControl = videoControls.find(item => item.owner === owner);
+        if (!videoControl && !canAdvance) continue;
+        let states = progressStates.get(entry);
+        if (!states) { states = new Map(); progressStates.set(entry, states); }
+        const key = [activeTab, selectedCategory, selectedSlide, owner, circleId].join("::");
+        const hit = icon.parentElement?.classList.contains("cp-structure-group") ? icon.parentElement : icon;
+        const ellipse = indicator.circle;
+        // Start at 12 o'clock and keep non-square ellipses in source bounds.
+        const cx = indicator.r.width / 2, cy = indicator.r.height / 2;
+        const rx = Number(ellipse.getAttribute("rx")), ry = Number(ellipse.getAttribute("ry"));
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        for (const name of ["fill", "stroke", "stroke-width", "stroke-linecap"]) path.setAttribute(name, ellipse.getAttribute(name));
+        path.setAttribute("d", `M ${cx} ${cy-ry} A ${rx} ${ry} 0 1 1 ${cx} ${cy+ry} A ${rx} ${ry} 0 1 1 ${cx} ${cy-ry}`);
+        path.setAttribute("pathLength", "1"); path.setAttribute("stroke-dasharray", "1 1");
+        path.setAttribute("stroke-dashoffset", "1"); path.classList.add("cp-progress-segment");
+        ellipse.replaceWith(path);
+        const media = previewMedia();
+        if (videoControl && canAdvance) videoControl.video.loop = false;
+        const record = { root: stageEl, states, key, clock: null };
+        const clock = createPreviewProgressClock({
+          duration: gallery.timer?.duration ?? 3000, state: states.get(key),
+          now: () => document.defaultView.performance.now(),
+          requestFrame: fn => document.defaultView.requestAnimationFrame(fn),
+          cancelFrame: id => document.defaultView.cancelAnimationFrame(id),
+          isActive: () => stageEl.isConnected && media.playbackAllowed(),
+          getVideo: videoControl ? () => media.currentVideo(videoControl.video) : null,
+          onFrame: (fraction, playing) => {
+            path.setAttribute("stroke-dashoffset", String(1 - fraction));
+            indicator.svg.dataset.progress = String(fraction);
+            indicator.svg.dataset.durationSource = videoControl ? "video" : "production-default";
+            hit.setAttribute("aria-label", (playing ? "Pause " : "Play ") + (videoControl ? "video" : "gallery autoplay"));
+            hit.setAttribute("aria-pressed", String(playing));
+            const svg = icon.querySelector("svg");
+            svg.setAttribute("viewBox", "0 0 30 40");
+            const glyph = svg.querySelector("path");
+            glyph.setAttribute("d", playing ? "M0 0H12V40H0Z M18 0H30V40H18Z" : "M0 0L30 20L0 40Z");
+          },
+          onComplete: () => {
+            if (canAdvance) stageEl.dispatchEvent(new CustomEvent("csm:gallery-complete", {
+              detail: { tab: activeTab, slide: selectedSlide, category: selectedCategory }, bubbles: false,
+            }));
+          },
+        });
+        record.clock = clock; progressClocks.add(record);
+        hit.style.pointerEvents = "auto"; hit.style.cursor = "pointer";
+        hit.setAttribute("role", "button"); hit.tabIndex = 0;
+        hit.setAttribute("aria-keyshortcuts", "Enter Space");
+        const toggle = () => { if (videoControl) media.togglePlayback(videoControl.video); else clock.toggle(); };
+        hit.addEventListener("click", event => { event.stopPropagation(); toggle(); });
+        hit.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); toggle(); }
+        });
+        clock.start();
+      }
+      if (selectedCategory === "home" && tabModel?.gallery?.categoryMode) {
+        const gallery = tabModel.gallery;
+        const progressLayer = (childrenOf.get(gallery.layerId) || [])
+          .find(layer => /^\.?slideProgress$/i.test(layer?.name || ""));
+        const progress = stageEl.querySelector(`.cp-structure-group[data-structure-layer-id="${progressLayer?.layerID}"]`);
+        const home = stageEl.querySelector(`.cp-structure-group[data-structure-layer-id="${gallery.homeLayerId}"]`);
+        if (progress && home) progress.style.zIndex = String(Number(home.style.zIndex || 0) + 1);
+      }
     }
   };
 })();
@@ -4721,6 +5519,7 @@ function createStructuralMount(entry) {
 <script>
 (() => {
   const P = window.CSM_PREVIEW;
+  const NO_EXPORT_PREFIX = "."; // D023 — dot-prefixed layers were never rasterized
   const STRUCTURE_REGISTRY = {"$schema":"./rules.schema.json","schemaVersion":"0.2.0","authoringContracts":"authoring-contracts.json","status":"draft","enforcement":"advisory","description":"Authoring profiles and proposed validator checks. No production validation engine is installed by this registry. Patterns are canonical recommendations; observed plugin aliases must be handled separately.","normalization":{"preserveRawName":true,"excludedAncestorPrefix":".","observedExportSuffixRemoved":" 2xl","pluginExcludedSuffix":" 2x","casePolicy":"Preserve template spelling; case-insensitive detection is a plugin behavior, not universal production proof.","identityScope":"source + owning component ID + owning parent ID + layer ID; normalized state keys are unique only among siblings"},"rules":[{"id":"LS-001","title":"Identity and ancestry","severity":"error","basis":"proposed","stage":"source","check":"Manifest layer IDs are unique, parent references resolve to layers or the declared root sentinel, and ancestry is acyclic.","exclusions":"Duplicate display names are allowed under different parents.","repair":"Resolve malformed IDs/parent references through the exporter; do not rename artwork to mask identity errors."},{"id":"LS-002","title":"Excluded subtrees","severity":"info","basis":"export-confirmed","stage":"source","check":"Retain dot-prefixed nodes for audit but exclude their entire subtree from the active export profile.","exclusions":"Saved visibility false is not equivalent to exclusion.","repair":"Review intended export eligibility before changing an exclusion prefix."},{"id":"LS-003","title":"Name normalization ledger","severity":"info","basis":"export-confirmed","stage":"export","check":"Compare raw and normalized names; record LRP's trailing 2xl removal separately from structural changes.","exclusions":"Do not remove arbitrary suffixes or equate 2xl with the plugin's excluded 2x duplicate marker.","repair":"Select the matching exporter normalization profile and retain original names."},{"id":"LS-004","title":"Contextual component matching","severity":"review","basis":"proposed","stage":"source","check":"Select a component profile by anchored name, node kind and owning context; unknown or ambiguous instances need review.","exclusions":"A permissive plugin substring match alone does not confirm a supported production component.","repair":"Use the intended template name or register a verified alternate profile."},{"id":"LS-005","title":"Scoped state identity","severity":"warning","basis":"plugin-observed","stage":"source","check":"Accepted normalized state keys are unique among direct siblings of the same owner.","exclusions":"Repeated slide1 under separate categories or targets is valid.","repair":"Inspect duplicate IDs and paths; rename only an unintended duplicate state."},{"id":"LS-006","title":"Control and state separation","severity":"warning","basis":"template-observed","stage":"source","check":"Collect state candidates only along the component profile's state paths, preserving controls and configuration in their own roles.","exclusions":"Dotter and Map generate content from data and require no authored slideN.","repair":"Restore the intended owner of the misplaced state or control."},{"id":"LS-007","title":"Frame ownership","severity":"review","basis":"template-observed","stage":"source","check":"When a frame-derived profile is selected, resolve at most one direct frame shape as the geometry candidate.","exclusions":"Never use a descendant or neighboring component's frame as an automatic substitute.","repair":"Resolve duplicate direct frames against the intended template and keep the correct owner."},{"id":"LS-008","title":"Component bounds policy","severity":"review","basis":"template-observed","stage":"source","check":"Choose bounds policy by component/profile; missing frame is advisory until its necessity is confirmed.","exclusions":"Category slides, Static Product slides, Color Picker slides, map image buttons and arbitrary artwork groups need no universal frame rule.","repair":"Use the intended profile and verify the compiler's actual geometry source."},{"id":"LS-009","title":"Order and numbering","severity":"warning","basis":"plugin-observed","stage":"source","check":"Record Photoshop panel order and numeric state order separately; flag ambiguous duplicates or mixed sequence direction for review.","exclusions":"Ascending and descending panel sequences are both accepted by existing plugin tests; number gaps alone do not establish failure.","repair":"Confirm intended state order and layering before changing either."},{"id":"LS-010","title":"State ownership and visibility","severity":"review","basis":"proposed","stage":"runtime","check":"Enumerate state paths within their owners, preserve persistent siblings, and verify initial/selected runtime state.","exclusions":"Comparison before/after surfaces may coexist; hidden saved states and closed Hotspots can be legitimate.","repair":"Correct the component state adapter using matched runtime behavior."},{"id":"LS-011","title":"Wrapper and nesting support","severity":"review","basis":"plugin-observed","stage":"source","check":"Preserve wrappers and report when the selected consumer cannot discover all components or exceeds its supported nesting depth.","exclusions":"A tool limit is not a PSD or production-invalid verdict.","repair":"Extend discovery with an evidenced component path or use a verified supported arrangement."},{"id":"LS-012","title":"Asset, action and feed references","severity":"warning","basis":"proposed","stage":"export","check":"Resolve referenced feeds, assets and action targets within their owning component/package; preserve data tokens.","exclusions":"Configuration filename layers, native text and vector shapes do not necessarily have corresponding raster PNGs.","repair":"Supply the matched data/asset or correct the documented reference without stripping its semantic token."},{"id":"LS-013","title":"CTA authoring contract","severity":"warning","basis":"user-confirmed","stage":"source","check":"CTA groups must be named buttonN with a positive integer suffix and contain a direct frame. A text label is permitted without a prescribed literal name. Any direct image/Smart Object used as CTA background must be named exactly background; its presence is optional.","exclusions":"Apply only to contextual CTA groups, not map Smart Object buttons, other action profiles or arbitrary artwork. Runtime frame promotion and stacking remain unverified.","repair":"Review CTA group naming, add the required frame, and name the optional background image/Smart Object background. Preserve legacy evidence; do not silently rename source layers."}],"components":[{"id":"rmGallery","canonicalNamePattern":"^rmGallery[0-9]*$","kind":"group","mode":"slides","basis":"sample-observed","statePaths":["slideN"],"recommendedChildPaths":["frame","slideN"],"observedControlPaths":["arrows/right","arrows/left","dots","slideProgress/progressBar","slideProgress/circularBar","buttonN"],"evidence":{"source":"sample/creative/LaRoche/design_1.psb","path":["970x546","tabComponent","tab2","rmGallery"]},"rules":["LS-004","LS-005","LS-006","LS-007","LS-008","LS-009","LS-010","LS-011"],"exceptions":["Controls are not universally mandatory.","Persistent gallery-level CTA differs from slide-owned CTA.","A frame on every slide is not a universal requirement."],"runtimeStatus":"Historical RM/CTA issue evidence exists; matched live state traversal not evaluated in this pass."},{"id":"colorPickerGallery","canonicalNamePattern":"^colorPickerGallery[0-9]*$","kind":"group","mode":"triggered-slides","basis":"template-observed","statePaths":["slideN"],"recommendedChildPaths":["frame","slideN","triggerN","triggerN/frame","triggerN/activeImage","triggerN/normalImage"],"observedControlPaths":["triggerN"],"evidence":{"source":"sample/basetemplates/colorpicker.zip","path":["970x546","tabComponent","tab3","colorPickerGallery1"]},"rules":["LS-004","LS-005","LS-006","LS-007","LS-008","LS-010"],"exceptions":["Check numeric trigger/slide correspondence only within this component; action binding remains proposed.","Slides in this template lack dedicated frame shapes."],"runtimeStatus":"not-evaluated"},{"id":"hotSpotGallery","canonicalNamePattern":"^hotSpotGallery[0-9]*$","kind":"group","mode":"triggered-slides","basis":"template-observed","statePaths":["slideN"],"recommendedChildPaths":["frame","slideN/frame","slideN/closeButton","triggerN/frame","triggerN/activeImage","triggerN/normalImage"],"observedControlPaths":["triggerN","slideN/closeButton","slideProgress"],"evidence":{"source":"sample/basetemplates/hotspot.zip","path":["970x546","tabComponent","tab3","hotSpotGallery"]},"rules":["LS-004","LS-005","LS-006","LS-007","LS-010"],"exceptions":["Root backdrop is not required by the supplied template.","Initial popup visibility and close behavior require runtime confirmation."],"runtimeStatus":"not-evaluated"},{"id":"categoryGallery","canonicalNamePattern":"^categoryGallery[0-9]*$","kind":"group","mode":"categorized","basis":"template-observed","statePaths":["home","categoryN","categoryN/slideN"],"recommendedChildPaths":["frame","home/frame","home/categoryN","categoryN/slideN","navBar"],"observedControlPaths":["home/categoryN","navBar/home","navBar/next","navBar/prev","navBar/title","arrows","slideProgress"],"evidence":{"source":"sample/basetemplates/categoryGallery_Map.zip","path":["970x546","tabComponent","tab2","categoryGallery1"]},"rules":["LS-004","LS-005","LS-006","LS-007","LS-008","LS-010"],"exceptions":["home/categoryN tiles are not root categoryN content states.","navBar/home is a shape control, not the home state.","No universal frame requirement inside category slides."],"runtimeStatus":"not-evaluated"},{"id":"view360","canonicalNamePattern":"^view360[0-9]*$","kind":"group","mode":"sequence","basis":"template-observed","statePaths":["sequence/cadreN"],"recommendedChildPaths":["frame","sequence","sequence/cadreN"],"observedControlPaths":["arrows/right","arrows/left"],"evidence":{"source":"sample/basetemplates/360view.zip","path":["970x546","tabComponent","tab3","view360"]},"rules":["LS-004","LS-005","LS-006","LS-007","LS-009","LS-010"],"exceptions":["No slideN requirement.","Timing, loop and drag direction require runtime evidence."],"runtimeStatus":"not-evaluated"},{"id":"comparisonSlider","canonicalNamePattern":"^comparisonSlider[0-9]*$","kind":"group","mode":"comparison","basis":"template-observed","statePaths":["before","after"],"recommendedChildPaths":["frame","before","after","dragIcon"],"observedControlPaths":["dragIcon","preloader/preloader.gif"],"evidence":{"source":"sample/basetemplates/comparisonslider.zip","path":["970x546","tabComponent","tab3","rmGallery","slide1","comparisonSlider1"]},"rules":["LS-004","LS-006","LS-007","LS-010","LS-011","LS-012"],"exceptions":["State paths identify comparison surfaces, not an exclusive visibility contract.","Excluded video alternatives do not prove active video support."],"runtimeStatus":"not-evaluated"},{"id":"dotterGallery","canonicalNamePattern":"^dotterGallery[0-9]*$","kind":"group","mode":"data-template","basis":"template-observed","statePaths":[],"recommendedChildPaths":["frame","productTemplate","noData"],"observedControlPaths":["arrows/next","arrows/prev","dots","slideProgress"],"evidence":{"source":"sample/basetemplates/dottergallery.zip","path":["970x546","tabComponent","tab2","dotterGallery1"]},"rules":["LS-004","LS-006","LS-007","LS-008","LS-010","LS-012"],"exceptions":["No authored slideN requirement; items are generated from data.","Resolve master/dotterGallery1/dataFile/dotterFeed.json by matching component instance.","Preserve feed tokens and nested product/retailer templates."],"runtimeStatus":"not-evaluated"},{"id":"locationMap","canonicalNamePattern":"^locationMap[0-9]*$","kind":"group","mode":"data-map","basis":"template-observed","statePaths":[],"recommendedChildPaths":["frame","data/data.json","pin","popup","loading","noData","default"],"observedControlPaths":["button","logo"],"evidence":{"source":"sample/basetemplates/categoryGallery_Map.zip","path":["970x546","tabComponent","tab3","locationMap"]},"rules":["LS-004","LS-006","LS-007","LS-008","LS-010","LS-012"],"exceptions":["No authored slideN requirement.","button is a Smart Object and popup is a shape in this template; neither requires a group or live label."],"runtimeStatus":"not-evaluated"},{"id":"staticProductGallery","canonicalNamePattern":"^staticProductGallery[0-9]*$","kind":"group","mode":"slides","basis":"template-observed","statePaths":["slideN"],"recommendedChildPaths":["frame","slideN"],"observedControlPaths":["arrows","slideProgress","slideN/button1","slideN/button-jump1 [tabComponent-2]"],"evidence":{"source":"sample/basetemplates/hotspot.zip","path":["970x546","tabComponent","tab1","CanvasDesign","staticProductGallery"]},"rules":["LS-004","LS-005","LS-006","LS-007","LS-008","LS-010","LS-011","LS-012"],"exceptions":["Nested Color Picker is plugin-observed only in this corpus.","Slides may lack a frame."],"runtimeStatus":"not-evaluated"},{"id":"nestedTabs","canonicalNamePattern":"^nestedTabs[0-9]*$","kind":"group","mode":"targets","basis":"plugin-observed","statePaths":["targetN","targetN/<nested-component>/<state>"],"recommendedChildPaths":["targetN"],"observedControlPaths":["triggerN","frame","slideProgress"],"evidence":{"source":"/Users/atul/Documents/Photoshop Automation/textMaster/mereged/v2.0.7/tests/csm-nested-tabs.test.js","path":[]},"rules":["LS-004","LS-005","LS-006","LS-010","LS-011"],"exceptions":["No supplied active PSD template; required controls remain provisional.","Identical nested gallery names in separate targets are valid."],"runtimeStatus":"not-evaluated"},{"id":"textCTA","canonicalNamePattern":"^button[1-9][0-9]*$","kind":"group","mode":"container","basis":"export-confirmed","statePaths":[],"recommendedChildPaths":["frame","<type-layer>"],"observedControlPaths":[],"evidence":{"source":"sample/creative/LaRoche/design_1.psb","path":["970x546","tabComponent","tab1","CanvasDesign","button"]},"rules":["LS-004","LS-007","LS-008","LS-010","LS-013"],"exceptions":["Profile applies only to a group used as a live-text CTA; it does not apply to map image buttons or button-clientLogo.","Raw label name is arbitrary.","Current user-confirmed CTA contract requires buttonN and frame; optional image/Smart Object background must be named background. Historical unnumbered button evidence is retained, not treated as current naming compliance.","Frame-to-runtime-container promotion is historical/proposed mapping, not newly verified live output."],"runtimeStatus":"Historical TR-002; current live runtime not evaluated."},{"id":"ctvOttScenes","canonicalNamePattern":"^(ott_theme2_noqrcode|ctv_theme3_nophone|ctvott_theme2_noqrcode)$","kind":"group","mode":"scenes","basis":"template-observed","statePaths":["ScreenN"],"recommendedChildPaths":["video/video_ctvott.mp4","video/frame","Screen1/frame","Screen2/frame"],"observedControlPaths":["qrCodeConfig"],"evidence":{"source":"sample/basetemplates/hotspot.zip","path":["ctv_theme3_QRCode_FHD","ctv_theme3_nophone"]},"rules":["LS-002","LS-004","LS-006","LS-007","LS-010","LS-012"],"exceptions":["Screen3 and qrCodeConfig are QR-theme-specific, not universal OTT requirements.","FrameN/StateN/SceneN aliases are plugin heuristics, not template-established production names.","Screen paths do not prescribe timing or exclusive visibility; shared overlays can persist."],"runtimeStatus":"not-evaluated"}]};
   const STRUCTURE_CONTRACTS = {"schemaVersion":"0.1.0","status":"authoring-contract-draft","sources":[{"id":"GUIDE","path":"/Users/atul/Documents/Photoshop Automation/Preview Package/doc/PSD export guidelines.pdf","sha256":"536327994083894ddabd5157c1fc27269bbb849ef1964cd3c4d7cc3afef325ee","pages":13,"basis":"guideline-documented"},{"id":"360view","path":"/Users/atul/Documents/Photoshop Automation/Preview Package/sample/basetemplates/360view.zip","sha256":"10c98d7d6b61b755ab0ef4735d856f53f38e718e27214760dc0bf213ff0b2338","members":["auto_template9_v1/","auto_template9_v1/.DS_Store","__MACOSX/auto_template9_v1/._.DS_Store","auto_template9_v1/video_ctvott.mp4","auto_template9_v1/video1.mp4","auto_template9_v1/video2.mp4","__MACOSX/auto_template9_v1/._video2.mp4","auto_template9_v1/auto_template9_v1.psd","__MACOSX/auto_template9_v1/._auto_template9_v1.psd","auto_template9_v1/export.log","auto_template9_v1/auto_template9_v1-assets/","auto_template9_v1/fonts/","__MACOSX/auto_template9_v1/._fonts","auto_template9_v1/auto_template9_v1-assets/preQual_300x600.png","auto_template9_v1/auto_template9_v1-assets/errors.txt","auto_template9_v1/auto_template9_v1-assets/preQual_728x90.png","auto_template9_v1/auto_template9_v1-assets/preQual_300x250.png","auto_template9_v1/auto_template9_v1-assets/preQual_970x250.png","auto_template9_v1/auto_template9_v1-assets/preQual_320x50.png","auto_template9_v1/auto_template9_v1-assets/preQual_160x600.png","auto_template9_v1/fonts/.DS_Store","__MACOSX/auto_template9_v1/fonts/._.DS_Store","auto_template9_v1/fonts/Arial.ttf","__MACOSX/auto_template9_v1/fonts/._Arial.ttf","auto_template9_v1/fonts/Arial.woff","__MACOSX/auto_template9_v1/fonts/._Arial.woff"],"layerCount":1153,"hasExportJson":false,"basis":"template-observed"},{"id":"categoryGallery_Map","path":"/Users/atul/Documents/Photoshop Automation/Preview Package/sample/basetemplates/categoryGallery_Map.zip","sha256":"16939a9224daa6c48a2d5dd85f5f5e4941487f9450599c7208e45ac36528eb70","members":["auto_template11_v1/","auto_template11_v1/.DS_Store","__MACOSX/auto_template11_v1/._.DS_Store","auto_template11_v1/video_ctvott.mp4","__MACOSX/auto_template11_v1/._video_ctvott.mp4","auto_template11_v1/auto_template11_v1-assets/","auto_template11_v1/video1.mp4","__MACOSX/auto_template11_v1/._video1.mp4","auto_template11_v1/video2.mp4","__MACOSX/auto_template11_v1/._video2.mp4","auto_template11_v1/data.json","__MACOSX/auto_template11_v1/._data.json","auto_template11_v1/export.log","__MACOSX/auto_template11_v1/._export.log","auto_template11_v1/auto_template11_v1.psd","__MACOSX/auto_template11_v1/._auto_template11_v1.psd","auto_template11_v1/fonts/","__MACOSX/auto_template11_v1/._fonts","auto_template11_v1/auto_template11_v1-assets/preQual_300x600.png","auto_template11_v1/auto_template11_v1-assets/errors.txt","auto_template11_v1/auto_template11_v1-assets/preQual_728x90.png","auto_template11_v1/auto_template11_v1-assets/preQual_300x250.png","auto_template11_v1/auto_template11_v1-assets/preQual_970x250.png","auto_template11_v1/auto_template11_v1-assets/preQual_320x50.png","auto_template11_v1/auto_template11_v1-assets/preQual_160x600.png","auto_template11_v1/fonts/.DS_Store","__MACOSX/auto_template11_v1/fonts/._.DS_Store","auto_template11_v1/fonts/Arial.ttf","__MACOSX/auto_template11_v1/fonts/._Arial.ttf","auto_template11_v1/fonts/Arial.woff","__MACOSX/auto_template11_v1/fonts/._Arial.woff"],"layerCount":1576,"hasExportJson":false,"basis":"template-observed"},{"id":"colorpicker","path":"/Users/atul/Documents/Photoshop Automation/Preview Package/sample/basetemplates/colorpicker.zip","sha256":"4336bd4e19684439ab571ad1147d8fbf1faeb024418eed6240eeb0752bb5a3ed","members":["auto_template8_v1/","auto_template8_v1/auto_template8_v1.psd","__MACOSX/auto_template8_v1/._auto_template8_v1.psd","auto_template8_v1/.DS_Store","__MACOSX/auto_template8_v1/._.DS_Store","auto_template8_v1/video_ctvott.mp4","auto_template8_v1/video1.mp4","auto_template8_v1/video2.mp4","__MACOSX/auto_template8_v1/._video2.mp4","auto_template8_v1/export.log","auto_template8_v1/fonts/","__MACOSX/auto_template8_v1/._fonts","auto_template8_v1/auto_template8_v1-assets/","auto_template8_v1/fonts/.DS_Store","__MACOSX/auto_template8_v1/fonts/._.DS_Store","auto_template8_v1/fonts/Arial.ttf","__MACOSX/auto_template8_v1/fonts/._Arial.ttf","auto_template8_v1/fonts/Arial.woff","__MACOSX/auto_template8_v1/fonts/._Arial.woff","auto_template8_v1/auto_template8_v1-assets/preQual_300x600.png","auto_template8_v1/auto_template8_v1-assets/errors.txt","auto_template8_v1/auto_template8_v1-assets/preQual_728x90.png","auto_template8_v1/auto_template8_v1-assets/preQual_300x250.png","auto_template8_v1/auto_template8_v1-assets/preQual_970x250.png","auto_template8_v1/auto_template8_v1-assets/preQual_320x50.png","auto_template8_v1/auto_template8_v1-assets/preQual_160x600.png"],"layerCount":1209,"hasExportJson":false,"basis":"template-observed"},{"id":"comparisonslider","path":"/Users/atul/Documents/Photoshop Automation/Preview Package/sample/basetemplates/comparisonslider.zip","sha256":"7bc0cec4dfbed290fa4a55a2ca1ae76d1f796cd4dbf517c41f11c2d23ee30125","members":["cg_template6_v1/","__MACOSX/._cg_template6_v1","cg_template6_v1/preloader.gif","__MACOSX/cg_template6_v1/._preloader.gif","cg_template6_v1/.DS_Store","__MACOSX/cg_template6_v1/._.DS_Store","cg_template6_v1/video_ctvott.mp4","__MACOSX/cg_template6_v1/._video_ctvott.mp4","cg_template6_v1/cg_template6_v1-assets/","cg_template6_v1/video1.mp4","cg_template6_v1/video2.mp4","__MACOSX/cg_template6_v1/._video2.mp4","cg_template6_v1/export.log","cg_template6_v1/cg_template6_v1.psd","__MACOSX/cg_template6_v1/._cg_template6_v1.psd","cg_template6_v1/fonts/","__MACOSX/cg_template6_v1/._fonts","cg_template6_v1/cg_template6_v1-assets/preQual_300x600.png","cg_template6_v1/cg_template6_v1-assets/errors.txt","cg_template6_v1/cg_template6_v1-assets/preQual_728x90.png","cg_template6_v1/cg_template6_v1-assets/preQual_300x250.png","cg_template6_v1/cg_template6_v1-assets/preQual_970x250.png","cg_template6_v1/cg_template6_v1-assets/preQual_320x50.png","cg_template6_v1/cg_template6_v1-assets/preQual_160x600.png","cg_template6_v1/fonts/.DS_Store","__MACOSX/cg_template6_v1/fonts/._.DS_Store","cg_template6_v1/fonts/Arial.ttf","__MACOSX/cg_template6_v1/fonts/._Arial.ttf","cg_template6_v1/fonts/Arial.woff","__MACOSX/cg_template6_v1/fonts/._Arial.woff"],"layerCount":1325,"hasExportJson":false,"basis":"template-observed"},{"id":"dottergallery","path":"/Users/atul/Documents/Photoshop Automation/Preview Package/sample/basetemplates/dottergallery.zip","sha256":"e5987c30b536d1a34d4b83f2921cc927e2445ed998bdb8712ca92a6b1873019a","members":["cg_template4_v1/","__MACOSX/._cg_template4_v1","cg_template4_v1/.DS_Store","__MACOSX/cg_template4_v1/._.DS_Store","cg_template4_v1/dotterFeed.json","__MACOSX/cg_template4_v1/._dotterFeed.json","cg_template4_v1/video_ctvott.mp4","__MACOSX/cg_template4_v1/._video_ctvott.mp4","cg_template4_v1/video1.mp4","cg_template4_v1/video2.mp4","__MACOSX/cg_template4_v1/._video2.mp4","cg_template4_v1/cg_template4_v1.psd","__MACOSX/cg_template4_v1/._cg_template4_v1.psd","cg_template4_v1/export.log","cg_template4_v1/cg_template4_v1-assets/","cg_template4_v1/fonts/","__MACOSX/cg_template4_v1/._fonts","cg_template4_v1/cg_template4_v1-assets/preQual_300x600.png","cg_template4_v1/cg_template4_v1-assets/errors.txt","cg_template4_v1/cg_template4_v1-assets/preQual_728x90.png","cg_template4_v1/cg_template4_v1-assets/preQual_300x250.png","cg_template4_v1/cg_template4_v1-assets/preQual_970x250.png","cg_template4_v1/cg_template4_v1-assets/preQual_320x50.png","cg_template4_v1/cg_template4_v1-assets/preQual_160x600.png","cg_template4_v1/fonts/.DS_Store","__MACOSX/cg_template4_v1/fonts/._.DS_Store","cg_template4_v1/fonts/Arial.ttf","__MACOSX/cg_template4_v1/fonts/._Arial.ttf","cg_template4_v1/fonts/Arial.woff","__MACOSX/cg_template4_v1/fonts/._Arial.woff"],"layerCount":1139,"hasExportJson":false,"basis":"template-observed"},{"id":"hotspot","path":"/Users/atul/Documents/Photoshop Automation/Preview Package/sample/basetemplates/hotspot.zip","sha256":"c0532e87d24088bf5837fd73985334aa47fd54ef3535a49e013652900bb7e4d9","members":["travel_template5_v1/","travel_template5_v1/travel_template5_v1-assets/","travel_template5_v1/.DS_Store","__MACOSX/travel_template5_v1/._.DS_Store","travel_template5_v1/video_ctvott.mp4","travel_template5_v1/video1.mp4","travel_template5_v1/video2.mp4","__MACOSX/travel_template5_v1/._video2.mp4","travel_template5_v1/data.json","__MACOSX/travel_template5_v1/._data.json","travel_template5_v1/export.log","travel_template5_v1/travel_template5_v1.psd","__MACOSX/travel_template5_v1/._travel_template5_v1.psd","travel_template5_v1/fonts/","__MACOSX/travel_template5_v1/._fonts","travel_template5_v1/travel_template5_v1-assets/ISI_preQual_160x600.png","travel_template5_v1/travel_template5_v1-assets/ISI_preQual_728x90.png","travel_template5_v1/travel_template5_v1-assets/preQual_300x600.png","travel_template5_v1/travel_template5_v1-assets/errors.txt","travel_template5_v1/travel_template5_v1-assets/ISI_preQual_970x250.png","travel_template5_v1/travel_template5_v1-assets/ISI_preQual_300x250.png","travel_template5_v1/travel_template5_v1-assets/preQual_728x90.png","travel_template5_v1/travel_template5_v1-assets/preQual_300x250.png","travel_template5_v1/travel_template5_v1-assets/preQual_970x250.png","travel_template5_v1/travel_template5_v1-assets/preQual_320x50.png","travel_template5_v1/travel_template5_v1-assets/preQual_160x600.png","travel_template5_v1/travel_template5_v1-assets/preQual_970x546.png","travel_template5_v1/travel_template5_v1-assets/ISI_preQual_300x600.png","travel_template5_v1/fonts/.DS_Store","__MACOSX/travel_template5_v1/fonts/._.DS_Store","travel_template5_v1/fonts/Arial.ttf","__MACOSX/travel_template5_v1/fonts/._Arial.ttf","travel_template5_v1/fonts/Arial.woff","__MACOSX/travel_template5_v1/fonts/._Arial.woff"],"layerCount":1622,"hasExportJson":false,"basis":"template-observed"}],"precedence":["explicit project authoring policy","guideline-documented component contract","template-observed examples","plugin-observed behavior"],"enforcement":"advisory until version-scoped validator acceptance; runtime parity unverified","profiles":[{"id":"container","basis":"guideline-documented","pages":[3],"requiredChildren":["frame: rectangle shape"],"optionalChildren":["background: pixel/Smart Object"],"checks":["Frame owns position, bounds, fill, radius and border color/width.","CSS border styles unsupported; custom dashed artwork belongs in background.","Use component-specific exceptions for slide/target frames rather than requiring frames in every artwork group."],"statePaths":[],"runtimeStatus":"unverified","templateExamples":[]},{"id":"tabs","basis":"guideline-documented","pages":[2,3,4],"requiredChildren":["tabComponent: group even for single-tab campaigns","tabComponent/tabN: group","tabComponent/frame: rectangle shape","tabComponent/tabN/frame: rectangle shape","tabButtons: size-specific bounds marker/container"],"optionalChildren":["background","master/tabButtons"],"checks":["Without master configuration, repeat the same tabButtons layer structure per artboard; with master, size-specific frame defines bounds.","Master text order defines titles; _normal/_active/_hover define states.","Mobile expandable ISI must be shared before tabComponent, sticky at top."],"statePaths":["tabComponent/tabN"],"runtimeStatus":"unverified","templateExamples":[{"source":"sample/basetemplates/360view.zip","path":["428x622","tabComponent"],"layerId":136,"children":[{"name":"tab3","kind":"group"},{"name":"tab2","kind":"group"},{"name":"tab1","kind":"group"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/categoryGallery_Map.zip","path":["428x622","tabComponent"],"layerId":136,"children":[{"name":"tab3","kind":"group"},{"name":"tab2","kind":"group"},{"name":"tab1","kind":"group"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/colorpicker.zip","path":["428x622","tabComponent"],"layerId":136,"children":[{"name":"tab3","kind":"group"},{"name":"tab2","kind":"group"},{"name":"tab1","kind":"group"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/comparisonslider.zip","path":["428x622","tabComponent"],"layerId":136,"children":[{"name":"tab3","kind":"group"},{"name":"tab2","kind":"group"},{"name":"tab1","kind":"group"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/dottergallery.zip","path":["428x622","tabComponent"],"layerId":136,"children":[{"name":"tab3","kind":"group"},{"name":"tab2","kind":"group"},{"name":"tab1","kind":"group"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/hotspot.zip","path":["428x622","tabComponent"],"layerId":136,"children":[{"name":"tab3","kind":"group"},{"name":"tab2","kind":"group"},{"name":"tab1","kind":"group"},{"name":"frame","kind":"shape"}]}]},{"id":"cta","basis":"user-confirmed","pages":[6],"requiredChildren":["buttonN: CTA group with positive integer N","frame: shape"],"optionalChildren":["text label: arbitrary name","background: pixel/Smart Object"],"checks":["Project policy buttonN overrides broader documented button{any unique identifier}.","When image/Smart Object background is present, its role name must be background.","Guide specifies a text CTA label; image-only CTA variants remain unconfirmed.","Other layers inside CTA folder are ignored by documented exporter.","Preserve recognized generator/annotation suffixes separately from role name."],"statePaths":[],"runtimeStatus":"unverified","templateExamples":[{"source":"sample/basetemplates/360view.zip","path":["428x622","header","button-clientLogo"],"layerId":18356,"children":[{"name":"background","kind":"smartobject"}]},{"source":"sample/basetemplates/categoryGallery_Map.zip","path":["428x622","header","button-clientLogo"],"layerId":18356,"children":[{"name":"background","kind":"smartobject"}]},{"source":"sample/basetemplates/colorpicker.zip","path":["428x622","header","button-clientLogo"],"layerId":18356,"children":[{"name":"background","kind":"smartobject"}]},{"source":"sample/basetemplates/comparisonslider.zip","path":["428x622","header","button-clientLogo"],"layerId":18356,"children":[{"name":"background","kind":"smartobject"}]},{"source":"sample/basetemplates/dottergallery.zip","path":["428x622","header","button-clientLogo"],"layerId":18356,"children":[{"name":"background","kind":"smartobject"}]},{"source":"sample/basetemplates/hotspot.zip","path":["428x622","header","button-clientLogo"],"layerId":18356,"children":[{"name":"background","kind":"smartobject"}]}]},{"id":"jumpTo","basis":"guideline-documented","pages":[6],"requiredChildren":["action target reference: componentId-itemNo"],"optionalChildren":["CTA-like group with frame and optional background","standalone image/shape form"],"checks":["Preserve button-jump [componentId-itemNo] syntax and resolve target within owner/package.","Guide supports multiple representations; do not require CTA group structure for standalone image/shape variants."],"statePaths":[],"runtimeStatus":"unverified","templateExamples":[]},{"id":"video","basis":"guideline-documented","pages":[2,6],"requiredChildren":["primary video inside tabComponent/tab1","playlist IDs resolved in master/videoPlaylist"],"optionalChildren":["video [v1, v2]: rectangle shape","video container with frame"],"checks":["Playlist marker format videoId : filename [posterSecondOffset].","Preserve playlist layer order. First-tab playlist count must match across sizes.","Referenced assets must resolve relative to PSD folder; subfolders supported."],"statePaths":[],"runtimeStatus":"unverified","templateExamples":[{"source":"sample/basetemplates/360view.zip","path":["ott_theme2_FHD","ott_theme2_noqrcode","video"],"layerId":5633,"children":[{"name":"video_ctvott.mp4","kind":"pixel"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/categoryGallery_Map.zip","path":["ott_theme2_FHD","ott_theme2_noqrcode","video"],"layerId":5633,"children":[{"name":"video_ctvott.mp4","kind":"pixel"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/colorpicker.zip","path":["ott_theme2_FHD","ott_theme2_noqrcode","video"],"layerId":5633,"children":[{"name":"video_ctvott.mp4","kind":"pixel"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/comparisonslider.zip","path":["ott_theme2_FHD","ott_theme2_noqrcode","video"],"layerId":5633,"children":[{"name":"video_ctvott.mp4","kind":"pixel"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/dottergallery.zip","path":["ott_theme2_FHD","ott_theme2_noqrcode","video"],"layerId":5633,"children":[{"name":"video_ctvott.mp4","kind":"pixel"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/hotspot.zip","path":["ott_theme2_FHD","ott_theme2_noqrcode","video"],"layerId":5633,"children":[{"name":"video_ctvott.mp4","kind":"pixel"},{"name":"frame","kind":"shape"}]}]},{"id":"videoComponent","basis":"guideline-documented","pages":[6],"requiredChildren":["videoComponent identifier and playlist references","frame: rectangle shape"],"optionalChildren":["arrows/right","arrows/left","slideProgress/progressBar","playIcon","muteIcon","position marker"],"checks":["Self-sufficient component; do not require gallery wrapper.","Resolve all playlist IDs."],"statePaths":[],"runtimeStatus":"unverified","templateExamples":[]},{"id":"imageGallery","basis":"guideline-documented","pages":[7],"requiredChildren":["imageGallery identifier","image identifier layers","frame: rectangle shape"],"optionalChildren":["arrows/right","arrows/left"],"checks":["Images are states; preserve layer order, do not require slideN groups."],"statePaths":["image{identifier}"],"runtimeStatus":"unverified","templateExamples":[]},{"id":"rmGallery","basis":"guideline-documented","pages":[7,8],"requiredChildren":["rmGallery identifier","slide identifier groups","frame: rectangle shape"],"optionalChildren":["arrows/right","arrows/left","slideProgress","background","slideN/frame","slideN/background"],"checks":["Slide frame is optional.","If gallery and slide frames both exist, their bounds must match per guide.","slideProgress absence disables autoplay slide animation.","Gallery-level controls/CTA persist; slide-owned elements are state-scoped."],"statePaths":["slide{identifier}"],"runtimeStatus":"unverified","templateExamples":[{"source":"sample/basetemplates/360view.zip","path":["428x622","tabComponent","tab2","rmGallery"],"layerId":164194,"children":[{"name":"dots","kind":"group"},{"name":"arrows","kind":"group"},{"name":"slideProgress","kind":"group"},{"name":"slide3","kind":"group"},{"name":"slide2","kind":"group"},{"name":"slide1","kind":"group"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/categoryGallery_Map.zip","path":["428x622","tabComponent","tab1","CanvasDesign","rmGallery"],"layerId":116035,"children":[{"name":"dots","kind":"group"},{"name":"arrows","kind":"group"},{"name":"slideProgress","kind":"group"},{"name":"slide3","kind":"group"},{"name":"slide2","kind":"group"},{"name":"slide1","kind":"group"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/colorpicker.zip","path":["428x622","tabComponent","tab2","rmGallery"],"layerId":164194,"children":[{"name":"dots","kind":"group"},{"name":"arrows","kind":"group"},{"name":"slideProgress","kind":"group"},{"name":"slide3","kind":"group"},{"name":"slide2","kind":"group"},{"name":"slide1","kind":"group"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/comparisonslider.zip","path":["428x622","tabComponent","tab3","rmGallery"],"layerId":195847,"children":[{"name":"dots","kind":"group"},{"name":"arrows","kind":"group"},{"name":"slideProgress","kind":"group"},{"name":"slide3","kind":"group"},{"name":"slide2","kind":"group"},{"name":"slide1","kind":"group"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/dottergallery.zip","path":["428x622","tabComponent","tab3","rmGallery"],"layerId":110003,"children":[{"name":"dots","kind":"group"},{"name":"arrows","kind":"group"},{"name":"slideProgress","kind":"group"},{"name":"slide3","kind":"group"},{"name":"slide2","kind":"group"},{"name":"slide1","kind":"group"},{"name":"frame","kind":"shape"}]},{"source":"sample/basetemplates/hotspot.zip","path":["428x622","tabComponent","tab2","rmGallery"],"layerId":76042,"children":[{"name":"dots","kind":"group"},{"name":"arrows","kind":"group"},{"name":"slideProgress","kind":"group"},{"name":"slide3","kind":"group"},{"name":"slide2","kind":"group"},{"name":"slide1","kind":"group"},{"name":"frame","kind":"shape"}]}]},{"id":"colorPickerGallery","basis":"guideline-documented","pages":[8],"requiredChildren":["RM Gallery structure","trigger identifier groups","triggerN/frame: rectangle or ellipse"],"optionalChildren":["triggerN/normalImage","triggerN/activeImage","triggerN/hoverImage","triggerN/normal","triggerN/active","triggerN/hover"],"checks":["Trigger frame defines bounds and shape. State shapes/images customize states.","Keep triggers separate from slide content; runtime index mapping requires verification."],"statePaths":["slide{identifier}"],"runtimeStatus":"unverified","templateExamples":[{"source":"sample/basetemplates/colorpicker.zip","path":["428x622","tabComponent","tab3","colorPickerGallery1"],"layerId":161753,"children":[{"name":"trigger3","kind":"group"},{"name":"trigger2","kind":"group"},{"name":"trigger1","kind":"group"},{"name":"slide3","kind":"group"},{"name":"slide2","kind":"group"},{"name":"slide1","kind":"group"},{"name":"frame","kind":"shape"}]}]},{"id":"hotSpotGallery","basis":"guideline-documented","pages":[8],"requiredChildren":["hotSpotGallery identifier","slide identifier groups","slideN/frame: rectangle shape","slideN/closeButton: pixel/Smart Object","trigger identifier groups","triggerN/frame: rectangle or ellipse"],"optionalChildren":["slideN/background","trigger state shapes/images","backdrop"],"checks":["Extends Color Picker. Slide frame owns popup geometry, border and radius.","Do not confuse sequence position-marker shapes with popup content groups."],"statePaths":["slide{identifier}"],"runtimeStatus":"unverified","templateExamples":[{"source":"sample/basetemplates/hotspot.zip","path":["428x622","tabComponent","tab3","hotSpotGallery"],"layerId":75566,"children":[{"name":"slideProgress","kind":"group"},{"name":"slide3","kind":"group"},{"name":"slide2","kind":"group"},{"name":"slide1","kind":"group"},{"name":"trigger3","kind":"group"},{"name":"trigger2","kind":"group"},{"name":"trigger1","kind":"group"},{"name":"frame","kind":"shape"}]}]},{"id":"view360","basis":"guideline-documented","pages":[8],"requiredChildren":["hotspot-compatible component structure","sequence/cadreN groups starting at 1","cadreN/underlay: image","cadreN slide/trigger position-marker shapes"],"optionalChildren":["arrows/right","arrows/left"],"checks":["Guide uses view360_{identifier}; supplied template uses view360. Treat as documented/template aliases pending exporter verification.","cadreN prevents collision with geometry frame. Underlay supplies image, its bounds ignored.","Position-marker shapes and popup content are distinct roles."],"statePaths":["sequence/cadreN"],"runtimeStatus":"unverified","templateExamples":[{"source":"sample/basetemplates/360view.zip","path":["428x622","tabComponent","tab3","view360"],"layerId":160085,"children":[{"name":".layer4AlignAdSize","kind":"shape"},{"name":"arrows","kind":"group"},{"name":"sequence","kind":"group"},{"name":"frame","kind":"shape"}]}]},{"id":"locationMap","basis":"guideline-documented","pages":[7],"requiredChildren":["frame: rectangle shape","popup: rectangle shape","pin","logo","button: pixel/Smart Object","noData","loading","default","data/filename.json: filename marker"],"optionalChildren":[],"checks":["No authored slideN requirement.","Map button is an image role, exempt from CTA buttonN group policy.","Validate asset/feed references without executing data."],"statePaths":[],"runtimeStatus":"unverified","templateExamples":[{"source":"sample/basetemplates/categoryGallery_Map.zip","path":["428x622","tabComponent","tab3","locationMap"],"layerId":108698,"children":[{"name":"logo","kind":"smartobject"},{"name":"button","kind":"smartobject"},{"name":"pin","kind":"smartobject"},{"name":"loading","kind":"smartobject"},{"name":"popup","kind":"shape"},{"name":"noData","kind":"smartobject"},{"name":"default","kind":"smartobject"},{"name":"data","kind":"group"},{"name":"frame","kind":"shape"},{"name":".background","kind":"shape"}]}]},{"id":"comparisonSlider","basis":"guideline-documented","pages":[7],"requiredChildren":["before or left: group","after or right: group"],"optionalChildren":["preloader/filename marker","bar: loading rectangle","side/video playlist marker","side/image layer","side/content: rich-media group"],"checks":["Within each side, documented selection priority is video > image > content.","Template frame/dragIcon are observed; guide does not explicitly list root frame here, so root-frame enforcement remains reviewable."],"statePaths":["before|left","after|right"],"runtimeStatus":"unverified","templateExamples":[{"source":"sample/basetemplates/comparisonslider.zip","path":["428x622","tabComponent","tab3","rmGallery","slide3","comparisonSlider3"],"layerId":195894,"children":[{"name":"dragIcon","kind":"smartobject"},{"name":"preloader","kind":"group"},{"name":"before","kind":"group"},{"name":"after","kind":"group"},{"name":"frame","kind":"shape"},{"name":".background","kind":"shape"}]}]},{"id":"nestedTabs","basis":"guideline-documented","pages":[10],"requiredChildren":["frame: rectangle shape","target identifier groups","trigger identifier groups"],"optionalChildren":["targetN/frame","targetN/background","triggerN/frame","triggerN/background","trigger normal/active variants","master/nestedTabs trigger overrides"],"checks":["Target and trigger frames optional per component-specific guide.","Master overrides require matching size-specific structure.","Do not flatten nested state ownership."],"statePaths":["target{identifier}"],"runtimeStatus":"unverified","templateExamples":[]},{"id":"staticProductGallery","basis":"guideline-documented","pages":[11,12],"requiredChildren":["frame: rectangle shape","slide identifier groups"],"optionalChildren":["arrows","slideProgress","background","slideN/frame","slideN/background"],"checks":["Slide frames optional; preserve nested component ownership."],"statePaths":["slide{identifier}"],"runtimeStatus":"unverified","templateExamples":[{"source":"sample/basetemplates/hotspot.zip","path":["428x622","tabComponent","tab1","CanvasDesign","staticProductGallery"],"layerId":39023,"children":[{"name":".dots","kind":"group"},{"name":"arrows","kind":"group"},{"name":"slideProgress","kind":"group"},{"name":"slide3","kind":"group"},{"name":"slide2","kind":"group"},{"name":"slide1","kind":"group"},{"name":"frame","kind":"shape"}]}]},{"id":"scrollpane","basis":"guideline-documented","pages":[8,9],"requiredChildren":["content [identifier]: reference marker","matching scrollpane content artboard","referenced content group/frame"],"optionalChildren":["component frame","scrollVertical/bar","scrollVertical/rail","scrollHorizontal/bar","scrollHorizontal/rail","content background"],"checks":["Content artboard name must match scrollpane component name; resolve content identifier."],"statePaths":[],"runtimeStatus":"unverified","templateExamples":[]},{"id":"countdown","basis":"guideline-documented","pages":[9,10],"requiredChildren":[],"optionalChildren":["clock-content groups","slot [day|hour|minute|second]/textStyle","slot/frame","content without clocks"],"checks":["Slots optional; frame is important for roll theme.","Target date behavior not sufficiently specified for automatic source validation.","Do not infer mandatory slots or state visibility."],"statePaths":[],"runtimeStatus":"unverified","templateExamples":[{"source":"sample/basetemplates/hotspot.zip","path":["428x622","tabComponent","tab1","CanvasDesign","countdown"],"layerId":62623,"children":[{"name":"event1","kind":"group"},{"name":"event2","kind":"group"},{"name":"event3","kind":"group"},{"name":"after event","kind":"group"}]}]},{"id":"dynamicCopy","basis":"guideline-documented","pages":[12],"requiredChildren":["data/filename.json marker","default group with text layers","frame: rectangle shape"],"optionalChildren":["background"],"checks":["Preserve $token$ syntax.","Use paragraph text boxes for auto-fit bounds.","Token text disables pixel-perfect positioning; do not misclassify expected runtime copy changes as PSD mismatch."],"statePaths":[],"runtimeStatus":"unverified","templateExamples":[]},{"id":"productGallery","basis":"guideline-documented","pages":[12,13],"requiredChildren":[],"optionalChildren":["arrows","slideProgress","data","grid","error","css"],"checks":["Record dataInput/dataUrl/dataFile or raw data with dataCook; dataCreate may supply generated data.","Grid markers define layout, cell size, centering and gap; required combinations are not fully specified.","HTML/CSS/data-cook layers are configuration evidence only; do not execute during validation.","Guide does not explicitly specify slideN/root frame for this profile; do not import RM requirements automatically."],"statePaths":[],"runtimeStatus":"unverified","templateExamples":[]},{"id":"categoryGallery","basis":"template-observed","pages":[],"requiredChildren":["home: group","categoryN: groups","frame: shape"],"optionalChildren":["navBar","arrows","slideProgress","categoryN/slideN"],"checks":["Template-observed only; absent from supplied PDF. Do not impose flat slideN root states."],"statePaths":["home","categoryN","categoryN/slideN"],"runtimeStatus":"unverified","templateExamples":[{"source":"sample/basetemplates/categoryGallery_Map.zip","path":["428x622","tabComponent","tab2","categoryGallery1"],"layerId":76042,"children":[{"name":"home","kind":"group"},{"name":"navBar","kind":"group"},{"name":".dots","kind":"group"},{"name":"arrows","kind":"group"},{"name":"slideProgress","kind":"group"},{"name":"category3","kind":"group"},{"name":"category2","kind":"group"},{"name":"category1","kind":"group"},{"name":"frame","kind":"shape"}]}]},{"id":"dotterGallery","basis":"template-observed","pages":[],"requiredChildren":["productTemplate: group","frame: shape"],"optionalChildren":["noData","arrows","dots","slideProgress"],"checks":["Template-observed only; absent from supplied PDF. Data-driven, no authored slideN requirement.","Feed presence/schema must be verified separately."],"statePaths":[],"runtimeStatus":"unverified","templateExamples":[{"source":"sample/basetemplates/dottergallery.zip","path":["428x622","tabComponent","tab2","dotterGallery1"],"layerId":107854,"children":[{"name":"noData","kind":"group"},{"name":"dots","kind":"group"},{"name":"arrows","kind":"group"},{"name":"slideProgress","kind":"group"},{"name":"productTemplate","kind":"group"},{"name":"frame","kind":"shape"}]}]},{"id":"ctvOtt","basis":"guideline-documented","pages":[2,3],"requiredChildren":["artboard type ctv|ott|ctvott with _HD|_FHD quality","supported theme group","video/filename marker"],"optionalChildren":["Screen1 peelLogo","Screen2 background/foreground","Screen3 QR assets","qrCodeConfig/brandingLogo","qrCodeConfig/colorCode","qrCodeConfig/url","pharma disclaimer","custom/video"],"checks":["Use documented theme names; retain template aliases as observed until export-verified.","Pharma disclaimer is pixel/Smart Object inside theme.","Scene timing and runtime selection remain unverified."],"statePaths":["Screen1","Screen2","Screen3"],"runtimeStatus":"unverified","templateExamples":[]}],"sharedChecks":[{"pages":[1,13],"check":"Supported main artboard names and saved artboard visibility; dot prefix hides rendering."},{"pages":[4],"check":"Generator asset filenames unique; preserve + generator suffix. Retina companion uses identical base name plus 2x, hidden, genuinely high-resolution."},{"pages":[4],"check":"Pinning folders x-pinning-left/right and layout-start/center/end/responsive/offset annotations are semantic. Responsive/offset subtree behavior requires review."},{"pages":[4],"check":"Mobile tab background role has documented responsiveness caveat; ordinary bg image with center pinning is recommended."},{"pages":[5,6],"check":"Package used fonts; woff2 filename family/style convention. Text shift and center-aligned annotations preserved."},{"pages":[13],"check":"Photoshop 26.8.1 is the version stated in this PDF, not independently verified current support."}]};
 // Executes only explicitly supported portions of the existing LS registry.
@@ -4912,6 +5711,10 @@ function structureCoveragePresentation(result) {
   const dropzone = document.getElementById("dropzone");
   const loadingState = document.getElementById("loadingState");
   const loadingLabel = document.getElementById("loadingLabel");
+  const uploadProgress = document.getElementById("uploadProgress");
+  const uploadProgressBar = document.getElementById("uploadProgressBar");
+  const uploadProgressText = document.getElementById("uploadProgressText");
+  const uploadCompleteToast = document.getElementById("uploadCompleteToast");
   const errorBanner = document.getElementById("errorBanner");
   const appShell = document.getElementById("appShell");
   const fileInputZip = document.getElementById("fileInputZip");
@@ -4951,6 +5754,14 @@ function structureCoveragePresentation(result) {
   const tabButtonsEl = document.getElementById("tabButtons");
   const slideButtonsEl = document.getElementById("slideButtons");
   const stageWrap = document.getElementById("stageWrap");
+  // Retry policy-blocked playback during a gesture without overriding the
+  // explicit sound preference or manually paused playback intent.
+  [stageWrap, tabButtonsEl, slideButtonsEl, nextTabBtn].forEach(root => {
+    root.addEventListener("pointerdown", () => P.retryPendingPlayback(), true);
+    root.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") P.retryPendingPlayback();
+    }, true);
+  });
   const emptyState = document.getElementById("emptyState");
   const allSizesToggleEl = document.getElementById("allSizesToggle");
   const compareToggleEl = document.getElementById("compareToggle");
@@ -4966,8 +5777,12 @@ function structureCoveragePresentation(result) {
   let includedNames = new Set();
   let activeTab = null;
   let activeSlide = null;
+  let activeCategory = null;
+  let hotspotPopupClosed = false;
+  let pendingGallerySlideDirection = null;
+  const pendingGalleryOutgoingSlides = new Map();
   let blobUrls = [];
-  let compareEnabled = false;
+  let compareEnabled = true;
   let mobileInstreamOriginalScale = false;
   let mobileExpandableOriginalScale = false;
   let kerningFindings = [];
@@ -6152,6 +6967,13 @@ function structureCoveragePresentation(result) {
     loadingLabel.textContent = label;
   }
 
+  function setUploadProgress(completed, total, phase) {
+    const percent = total ? Math.min(100, Math.round(completed / total * 100)) : 0;
+    uploadProgress.setAttribute("aria-valuenow", String(percent));
+    uploadProgressBar.style.width = percent + "%";
+    uploadProgressText.textContent = total ? `${phase} · ${completed.toLocaleString()}/${total.toLocaleString()} files (${percent}%)` : phase;
+  }
+
   function assetMimeType(fileName) {
     const extension = (String(fileName).toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || "";
     return ({
@@ -6189,13 +7011,16 @@ function structureCoveragePresentation(result) {
   async function handleZipFile(file) {
     if (captureRun) { showError("Finish or cancel capture before loading another package."); return; }
     ++structureRunId;
+    P.resetMedia();
     clearCapturedZip();
     captureStatus.textContent = "";
     clearError();
     setLoading("Unzipping " + file.name + "…");
+    setUploadProgress(0, 0, "Opening package…");
     try {
       const zip = await JSZip.loadAsync(file);
       const entries = Object.values(zip.files).filter(f => !f.dir);
+      setUploadProgress(0, entries.length, "Package opened");
       if (!entries.length) throw new Error("Zip is empty.");
 
       const exportEntry = entries.find(f => /(^|\/)export\.json$/i.test(f.name));
@@ -6213,6 +7038,9 @@ function structureCoveragePresentation(result) {
 
       setLoading("Preparing " + (entries.length - 1) + " asset file(s)…");
       const nameToBlobUrl = new Map();
+      let processedAssets = 0;
+      const assetEntries = entries.filter(entry => entry !== exportEntry && entry.name.startsWith(basePrefix) && entry.name.slice(basePrefix.length));
+      setUploadProgress(0, assetEntries.length, "Preparing assets");
       let disclaimerEntry = entries.find(f => /(^|\/)disclaimer\.html$/i.test(f.name)) || null;
       for (const entry of entries) {
         if (entry === exportEntry) continue;
@@ -6230,6 +7058,8 @@ function structureCoveragePresentation(result) {
         const url = URL.createObjectURL(blob);
         blobUrls.push(url);
         nameToBlobUrl.set(relName, url);
+        processedAssets++;
+        setUploadProgress(processedAssets, assetEntries.length, "Preparing assets");
       }
 
 
@@ -6262,7 +7092,7 @@ function structureCoveragePresentation(result) {
           img.src = url || "data:application/x-turbo-missing," + encodeURIComponent(name);
         });
         captureDisclaimerHtml = doc.body ? doc.body.innerHTML : raw;
-        P.setDisclaimerHtml(doc.documentElement.outerHTML);
+        P.setDisclaimerHtml(doc.documentElement.outerHTML, name => resolveDisclaimerAsset(name, disclaimerDir, nameToBlobUrl));
       } else { captureDisclaimerHtml = ""; P.setDisclaimerHtml(null); }
       capturePackageAssets = nameToBlobUrl;
 
@@ -6284,14 +7114,16 @@ function structureCoveragePresentation(result) {
 
       await ensureFontsLoaded(parsed.fonts);
 
-      // The simplified workspace starts in focused Preview mode. Compare is
-      // a deliberate secondary mode that includes every available artboard.
-      compareEnabled = false;
+      // Compare is the default workspace view and includes every available
+      // artboard. Single view remains available for focused inspection.
+      compareEnabled = true;
       mobileInstreamOriginalScale = false;
       mobileExpandableOriginalScale = false;
-      includedNames = new Set(preferredEntries(1).map(e => e.model.name));
+      includedNames = new Set(allEntries.map(entry => entry.model.name));
       activeTab = null;
       activeSlide = null;
+      activeCategory = null;
+      hotspotPopupClosed = false;
 
       pkgNameEl.textContent = file.name;
       pkgMetaEl.textContent = allEntries.length + " size(s) · " +
@@ -6304,8 +7136,15 @@ function structureCoveragePresentation(result) {
       prepareLayoutAuditForPackage();
 
       loadingState.classList.remove("active");
+      uploadProgressBar.style.width = "100%";
+      uploadProgress.setAttribute("aria-valuenow", "100");
+      uploadProgressText.textContent = `Complete · ${entries.length.toLocaleString()}/${entries.length.toLocaleString()} files (100%)`;
       appShell.classList.add("active");
       syncStickyOffset();
+      uploadCompleteToast.textContent = `Package ready · ${allEntries.length} size(s) loaded`;
+      uploadCompleteToast.classList.add("active");
+      clearTimeout(uploadCompleteToast._timer);
+      uploadCompleteToast._timer = setTimeout(() => uploadCompleteToast.classList.remove("active"), 4200);
     } catch (err) {
       loadingState.classList.remove("active");
       // Do not leave the previous shell/header mounted while the new package
@@ -6472,8 +7311,16 @@ function structureCoveragePresentation(result) {
     const tabName = entry.model.tabOrder.find(name => finding.ancestryIds.includes(entry.model.tabs[name].layerId));
     if (tabName) activeTab = tabName;
     const gallery = entry.model.tabs[activeTab]?.gallery;
+    if (gallery?.categoryMode) {
+      const category = gallery.categoryOrder.find(key => finding.ancestryIds.includes(gallery.categories[key].layerId));
+      activeCategory = category || (finding.ancestryIds.includes(gallery.homeLayerId) ? "home" : gallery.categoryOrder[0]);
+      const selectedCategory = gallery.categories[activeCategory];
+      activeSlide = selectedCategory?.slideOrder.find(name => finding.ancestryIds.includes(selectedCategory.slides[name].layerId)) || selectedCategory?.slideOrder[0] || null;
+    } else {
+      activeCategory = null;
+    }
     const slide = gallery?.slideOrder.find(name => finding.ancestryIds.includes(gallery.slides[name].layerId));
-    activeSlide = slide || null;
+    if (!gallery?.categoryMode) activeSlide = slide || null;
     buildGlobalControls();
     buildSizePicker(); renderStage();
     requestAnimationFrame(() => {
@@ -6650,6 +7497,8 @@ function structureCoveragePresentation(result) {
         const scrollPosition = { x: window.scrollX, y: window.scrollY };
         activeTab = tabName;
         activeSlide = null;
+        activeCategory = null;
+        hotspotPopupClosed = false;
         syncTabButtonState();
         buildSlideButtons();
         renderStage({ scrollPosition });
@@ -6669,6 +7518,53 @@ function structureCoveragePresentation(result) {
     });
   }
 
+  function canvasTabNameFromTarget(target) {
+    const element = target instanceof Element
+      ? target.closest(".vdx-menu-trigger, .vdx-menu-title, .vdx-menu-shape")
+      : null;
+    if (!element || !stageWrap.contains(element) || !element.closest(".vdx-menu")) return null;
+    const index = Number(element.dataset.index);
+    if (!Number.isInteger(index) || index < 0) return null;
+    const tabName = "tab" + (index + 1);
+    return Array.from(tabButtonsEl.children).some(btn => btn.textContent === tabName)
+      ? tabName
+      : null;
+  }
+
+  function selectCanvasTab(tabName) {
+    if (!tabName || tabName === activeTab) return;
+    const scrollPosition = { x: window.scrollX, y: window.scrollY };
+    activeTab = tabName;
+    activeSlide = null;
+    activeCategory = null;
+    hotspotPopupClosed = false;
+    syncTabButtonState();
+    buildSlideButtons();
+    renderStage({ scrollPosition });
+  }
+
+  // The creative renderer already draws production-style tab controls inside
+  // each artboard. Delegate interaction from the stage so rerendering an
+  // artboard does not require rebinding individual tab elements.
+  stageWrap.addEventListener("click", event => {
+    if (layoutAuditState.status === "complete" && layoutAuditPanel.classList.contains("active")) return;
+    const tabName = canvasTabNameFromTarget(event.target);
+    if (!tabName) return;
+    event.preventDefault();
+    event.stopPropagation();
+    selectCanvasTab(tabName);
+  });
+
+  stageWrap.addEventListener("keydown", event => {
+    if (layoutAuditState.status === "complete" && layoutAuditPanel.classList.contains("active")) return;
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const tabName = canvasTabNameFromTarget(event.target);
+    if (!tabName) return;
+    event.preventDefault();
+    event.stopPropagation();
+    selectCanvasTab(tabName);
+  });
+
   nextTabBtn.addEventListener("click", () => {
     const scrollPosition = { x: window.scrollX, y: window.scrollY };
     const tabs = Array.from(tabButtonsEl.children).map(btn => btn.textContent);
@@ -6676,18 +7572,35 @@ function structureCoveragePresentation(result) {
     const currentIndex = Math.max(0, tabs.indexOf(activeTab));
     activeTab = tabs[(currentIndex + 1) % tabs.length];
     activeSlide = null;
+    activeCategory = null;
+    hotspotPopupClosed = false;
     syncTabButtonState();
     buildSlideButtons();
     renderStage({ scrollPosition });
   });
 
   function buildSlideButtons() {
-    const slideSet = new Set();
-    controlEntries().forEach(e => {
-      const tab = e.model.tabs[activeTab];
-      if (tab && tab.gallery) tab.gallery.slideOrder.forEach(s => slideSet.add(s));
-    });
-    const slides = P.sortByNumericSuffix(Array.from(slideSet));
+    const categoryGallery = controlEntries()
+      .map(entry => entry.model.tabs[activeTab]?.gallery)
+      .find(gallery => gallery?.categoryMode);
+    if (categoryGallery) {
+      if (activeCategory !== "home" && !categoryGallery.categories[activeCategory]) {
+        // CategoryGallery's home group is the authored cover/entry state. Use
+        // it when present, independent of its saved Photoshop visibility.
+        activeCategory = categoryGallery.homeLayerId ? "home" : (categoryGallery.categoryOrder[0] || "home");
+      }
+      if (activeCategory === "home") {
+        slideButtonsEl.innerHTML = "";
+        document.getElementById("slideControlRow").classList.add("hidden");
+        activeSlide = null;
+        return;
+      }
+      const currentCategory = categoryGallery.categories[activeCategory];
+      if (!activeSlide || !currentCategory?.slides[activeSlide]) activeSlide = currentCategory?.slideOrder[0] || null;
+    } else {
+      activeCategory = null;
+    }
+    const slides = gallerySlideKeys();
 
     slideButtonsEl.innerHTML = "";
     if (slides.length === 0) {
@@ -6702,13 +7615,19 @@ function structureCoveragePresentation(result) {
       btn.textContent = slideKey;
       btn.addEventListener("click", () => {
         const scrollPosition = { x: window.scrollX, y: window.scrollY };
+        const previousIndex = slides.indexOf(activeSlide);
+        const nextIndex = slides.indexOf(slideKey);
+        if (previousIndex !== nextIndex) P.resetGalleryProgress();
+        if (previousIndex !== nextIndex) pendingGallerySlideDirection = nextIndex > previousIndex ? "next" : "previous";
         activeSlide = slideKey;
+        hotspotPopupClosed = false;
         syncSlideButtonState();
         renderStage({ scrollPosition });
       });
       slideButtonsEl.appendChild(btn);
     });
-    if (!activeSlide || !slides.includes(activeSlide)) activeSlide = slides[0];
+    const hotspotGallery = controlEntries().map(entry => entry.model.tabs[activeTab]?.gallery).find(gallery => gallery?.hotspotMode);
+    if ((!activeSlide || !slides.includes(activeSlide)) && (!hotspotGallery || !hotspotPopupClosed)) activeSlide = slides[0];
     syncSlideButtonState();
   }
 
@@ -6718,7 +7637,509 @@ function structureCoveragePresentation(result) {
     });
   }
 
+  function gallerySlideKeys() {
+    const slideSet = new Set();
+    controlEntries().forEach(entry => {
+      const tab = entry.model.tabs[activeTab];
+      if (!tab?.gallery) return;
+      if (tab.gallery.categoryMode) {
+        if (activeCategory === "home") return;
+        (tab.gallery.categories[activeCategory]?.slideOrder || []).forEach(slide => slideSet.add(slide));
+      } else {
+        tab.gallery.slideOrder.forEach(slide => slideSet.add(slide));
+      }
+    });
+    return P.sortByNumericSuffix(Array.from(slideSet));
+  }
+
+  function moveGallerySlide(step, entry = null) {
+    const gallery = entry?.model.tabs[activeTab]?.gallery;
+    const slides = gallery
+      ? (gallery.categoryMode ? (gallery.categories[activeCategory]?.slideOrder || []) : gallery.slideOrder)
+      : gallerySlideKeys();
+    if (slides.length < 2) return;
+    const currentIndex = Math.max(0, slides.indexOf(activeSlide));
+    const nextIndex = (currentIndex + step + slides.length) % slides.length;
+    if (slides[nextIndex] === activeSlide) return;
+    P.resetGalleryProgress();
+    pendingGallerySlideDirection = step > 0 ? "next" : "previous";
+    activeSlide = slides[nextIndex];
+    syncSlideButtonState();
+    renderStage({ scrollPosition: { x: window.scrollX, y: window.scrollY } });
+  }
+
+  function arrowDirectionForLayerName(name) {
+    const normalized = (name || "").trim().replace(/[^a-z]/gi, "").toLowerCase();
+    if (["left", "prev", "previous", "back", "arrowleft", "leftarrow", "arrowprev", "prevarrow", "arrowprevious", "previousarrow"].includes(normalized)) return -1;
+    if (["right", "next", "forward", "arrowright", "rightarrow", "arrownext", "nextarrow"].includes(normalized)) return 1;
+    return 0;
+  }
+
+  function galleryArrowTargets(entry) {
+    const gallery = entry.model.tabs[activeTab]?.gallery;
+    if (!gallery || !gallery.componentFamily || !entry.stageEl) return [];
+    const source = entry.structureIndex.sourceById;
+    return Array.from(entry.stageEl.querySelectorAll("[data-structure-layer-id]")).flatMap(element => {
+      const layer = source.get(Number(element.dataset.structureLayerId));
+      const direction = arrowDirectionForLayerName(layer?.name);
+      if (!direction || (layer.name || "").startsWith(NO_EXPORT_PREFIX)) return [];
+      let parent = source.get(layer.parentLayerID), inArrows = false;
+      const seen = new Set();
+      while (parent && !seen.has(parent.layerID)) {
+        seen.add(parent.layerID);
+        if ((parent.name || "").startsWith(NO_EXPORT_PREFIX)) return [];
+        if (parent.layerID === gallery.layerId) return inArrows ? [{ element, direction }] : [];
+        // Controls inside slide content or a nested component belong to that
+        // component, not the selected gallery. Helpers live in the renderer's
+        // other script scope and must be accessed through its public API.
+        if (P.slideKey(parent.name) || P.isGallery(parent.name)) return [];
+        if (/^arrows$/i.test((parent.name || "").trim())) inArrows = true;
+        parent = source.get(parent.parentLayerID);
+      }
+      return [];
+    });
+  }
+
+  function bindGalleryArrow(entry, element, direction, componentFamily) {
+    element.classList.add("cp-gallery-arrow-control");
+    element.dataset.galleryArrowDirection = direction > 0 ? "next" : "previous";
+    element.dataset.galleryArrowComponent = componentFamily;
+    element.setAttribute("role", "button");
+    element.tabIndex = 0;
+    element.setAttribute("aria-label", direction > 0 ? "Next gallery slide" : "Previous gallery slide");
+    element.setAttribute("aria-keyshortcuts", "Enter Space");
+    [element, ...element.querySelectorAll("*")].forEach(node => {
+      node.style.pointerEvents = "auto";
+      node.style.cursor = "pointer";
+    });
+    element.addEventListener("click", event => {
+      event.stopPropagation();
+      moveGallerySlide(direction, entry);
+    });
+    element.addEventListener("keydown", event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      moveGallerySlide(direction, entry);
+      // Rerendering replaces the control; keep keyboard navigation usable.
+      galleryArrowTargets(entry).find(target => target.direction === direction)?.element.focus({ preventScroll: true });
+    });
+  }
+
+  const DEFAULT_QA_CLICKOUT_URL = "https://www.vdx.tv/";
+
+  function addOutboundCtaHitAreas(entry) {
+    if (!entry.stageEl) return;
+    const source = entry.structureIndex.sourceById;
+    // Renderer-created .cp-cta groups follow the project buttonN + direct
+    // frame contract; keep the named client-logo role as a separate CTA path.
+    const targets = new Set(entry.stageEl.querySelectorAll(".cp-cta[data-structure-layer-id]"));
+    entry.stageEl.querySelectorAll(".cp-structure-group[data-structure-layer-id]").forEach(element => {
+      const layer = source.get(Number(element.dataset.structureLayerId));
+      // button-clientLogo is the documented, actionable client-logo role.
+      // Decorative logo assets (for example, a location-map logo) stay static.
+      if (/^button-clientLogo$/i.test(layer?.name || "")) targets.add(element);
+    });
+    const host = new URL(DEFAULT_QA_CLICKOUT_URL).hostname;
+    targets.forEach(target => {
+      const layer = source.get(Number(target.dataset.structureLayerId));
+      const isClientLogo = /^button-clientLogo$/i.test(layer?.name || "");
+      target.classList.add("qa-clickout");
+      target.style.pointerEvents = "auto";
+      target.setAttribute("role", "link");
+      target.tabIndex = 0;
+      target.title = `QA click-out destination: ${DEFAULT_QA_CLICKOUT_URL} (opens in a new tab)`;
+      const label = target.querySelector(".cp-text")?.textContent?.trim();
+      target.setAttribute("aria-label", isClientLogo
+        ? `Client logo. QA click-out opens ${host} in a new tab.`
+        : label
+          ? `${label}. QA click-out opens ${host} in a new tab.`
+          : `QA click-out opens ${host} in a new tab.`);
+    });
+  }
+
+  function openDefaultQaClickout(event) {
+    if (event.defaultPrevented || (layoutAuditState.status === "complete" && layoutAuditPanel.classList.contains("active"))) return;
+    const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+    const cta = target?.closest(".qa-clickout");
+    if (!cta || !stageWrap.contains(cta)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    window.open(DEFAULT_QA_CLICKOUT_URL, "_blank", "noopener,noreferrer");
+  }
+
+  stageWrap.addEventListener("click", openDefaultQaClickout);
+  stageWrap.addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+    const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+    if (!target?.closest(".qa-clickout")) return;
+    openDefaultQaClickout(event);
+  });
+
+  function addGalleryArrowHitAreas(entry) {
+    const gallery = entry.model.tabs[activeTab]?.gallery;
+    if (!gallery || gallerySlideKeys().length < 2) return;
+    galleryArrowTargets(entry).forEach(({ element, direction }) => {
+      // Use the rendered arrow's actual structural coordinate space. A stage
+      // overlay would escape nested frames and responsive positioning rules.
+      bindGalleryArrow(entry, element, direction, gallery.componentFamily);
+    });
+  }
+
+  function bindHotspotControls(entry) {
+    const gallery = entry.model.tabs[activeTab]?.gallery;
+    if (!gallery?.hotspotMode || !entry.stageEl) return;
+    const source = entry.structureIndex.sourceById;
+    entry.stageEl.querySelectorAll(".cp-layer[data-structure-layer-id]").forEach(element => {
+      const layer = source.get(Number(element.dataset.structureLayerId));
+      const parent = source.get(layer?.parentLayerID);
+      const trigger = /^trigger(\d+)$/i.exec(parent?.name || "");
+      const close = /^closeButton$/i.test(layer?.name || "") && P.slideKey(parent?.name);
+      if (!close && !(trigger && /^normalImage$/i.test(layer?.name || ""))) return;
+      const targetSlide = trigger ? "slide" + trigger[1] : null;
+      if (targetSlide && !gallery.slides[targetSlide]) return;
+      const activate = event => {
+        event.preventDefault(); event.stopPropagation();
+        pendingGallerySlideDirection = null;
+        activeSlide = targetSlide;
+        hotspotPopupClosed = !targetSlide;
+        syncSlideButtonState();
+        renderStage({ scrollPosition: { x: window.scrollX, y: window.scrollY } });
+      };
+      element.style.pointerEvents = "auto";
+      element.style.cursor = "pointer";
+      element.setAttribute("role", "button");
+      element.setAttribute("aria-label", targetSlide ? `Open hotspot ${trigger[1]}` : "Close hotspot");
+      element.tabIndex = 0;
+      element.addEventListener("click", activate);
+      element.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") activate(event);
+      });
+    });
+  }
+
+  function setActiveCategory(entry, categoryKey, direction = null) {
+    const gallery = entry.model.tabs[activeTab]?.gallery;
+    if (!gallery?.categoryMode || (categoryKey !== "home" && !gallery.categories[categoryKey])) return;
+    if (activeCategory === categoryKey) return;
+    pendingGalleryOutgoingSlides.clear();
+    const previousIndex = gallery.categoryOrder.indexOf(activeCategory);
+    const nextIndex = gallery.categoryOrder.indexOf(categoryKey);
+    if (previousIndex >= 0 && nextIndex >= 0) {
+      allEntries.forEach(item => {
+        const outgoing = renderedGallerySlide(item);
+        if (outgoing) pendingGalleryOutgoingSlides.set(item, outgoing.cloneNode(true));
+      });
+      pendingGallerySlideDirection = direction || (nextIndex > previousIndex ? "next" : "previous");
+    } else {
+      pendingGallerySlideDirection = null;
+    }
+    activeCategory = categoryKey;
+    activeSlide = categoryKey === "home" ? null : (gallery.categories[categoryKey]?.slideOrder[0] || null);
+    buildSlideButtons();
+    renderStage({ scrollPosition: { x: window.scrollX, y: window.scrollY } });
+  }
+
+  function bindCategoryGalleryControls(entry) {
+    const gallery = entry.model.tabs[activeTab]?.gallery;
+    if (!gallery?.categoryMode || !entry.stageEl) return;
+    const source = entry.structureIndex.sourceById;
+    const categoryForLayer = layer => {
+      const seen = new Set();
+      let candidate = gallery.categoryOrder.find(key => key === (layer?.name || "").toLowerCase()) || null;
+      let parent = source.get(layer?.parentLayerID);
+      while (parent && !seen.has(parent.layerID)) {
+        seen.add(parent.layerID);
+        if (parent.layerID === gallery.layerId) break;
+        const parentName = (parent.name || "").toLowerCase();
+        if (gallery.categoryOrder.includes(parentName)) candidate = parentName;
+        const key = gallery.categoryOrder.find(name => gallery.categories[name]?.layerId === parent.layerID);
+        if (key) candidate = key;
+        if (parent.layerID === gallery.homeLayerId) return candidate;
+        parent = source.get(parent.parentLayerID);
+      }
+      return null;
+    };
+    const navRoleForLayer = layer => {
+      const seen = new Set();
+      let current = layer;
+      while (current && !seen.has(current.layerID)) {
+        seen.add(current.layerID);
+        if (current.layerID === gallery.layerId) return null;
+        const parent = source.get(current.parentLayerID);
+        if (/^navbar$/i.test(parent?.name || "")) {
+          const name = (current.name || "").trim().toLowerCase();
+          return name === "home" || name === "prev" || name === "previous" || name === "next"
+            ? name === "previous" ? "prev" : name
+            : null;
+        }
+        current = parent;
+      }
+      return null;
+    };
+    const bindButton = (element, label, activate) => {
+      if (element.dataset.categoryGalleryControl) return;
+      element.dataset.categoryGalleryControl = label;
+      element.classList.add("cp-gallery-arrow-control");
+      element.style.pointerEvents = "auto";
+      element.style.cursor = "pointer";
+      element.setAttribute("role", "button");
+      element.tabIndex = 0;
+      element.setAttribute("aria-label", label);
+      element.setAttribute("aria-keyshortcuts", "Enter Space");
+      element.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        activate();
+      });
+      element.addEventListener("keydown", event => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        event.stopPropagation();
+        activate();
+      });
+    };
+    const categoryNavStep = step => {
+      const currentIndex = gallery.categoryOrder.indexOf(activeCategory);
+      const nextIndex = currentIndex < 0
+        ? (step > 0 ? 0 : gallery.categoryOrder.length - 1)
+        : (currentIndex + step + gallery.categoryOrder.length) % gallery.categoryOrder.length;
+      setActiveCategory(entry, gallery.categoryOrder[nextIndex], step > 0 ? "next" : "previous");
+    };
+    entry.stageEl.querySelectorAll("[data-structure-layer-id]").forEach(element => {
+      if (element.classList.contains("cp-structure-group")) return;
+      const layer = source.get(Number(element.dataset.structureLayerId));
+      if (!layer) return;
+      const cardCategory = categoryForLayer(layer);
+      if (cardCategory && activeCategory === "home") {
+        bindButton(element, "Open " + cardCategory.replace(/^category/i, "category "), () => setActiveCategory(entry, cardCategory));
+        return;
+      }
+      const role = navRoleForLayer(layer);
+      if (role === "home") bindButton(element, "Back to category list", () => setActiveCategory(entry, "home"));
+      else if (role === "prev") bindButton(element, "Previous category", () => categoryNavStep(-1));
+      else if (role === "next") bindButton(element, "Next category", () => categoryNavStep(1));
+    });
+  }
+
+  function bindGalleryDots(entry) {
+    const gallery = entry.model.tabs[activeTab]?.gallery;
+    if (!gallery || !entry.stageEl) return;
+    const slideOrder = gallery.categoryMode
+      ? (gallery.categories[activeCategory]?.slideOrder || [])
+      : gallery.slideOrder;
+    if (!slideOrder.length) return;
+    const source = entry.structureIndex.sourceById;
+    const directChildren = entry.structureIndex.sourceChildren;
+    const dotGroups = Array.from(entry.stageEl.querySelectorAll(".cp-structure-group")).filter(group => {
+      const layer = source.get(Number(group.dataset.structureLayerId));
+      return layer && /^dots$/i.test(layer.name || "") && source.get(layer.parentLayerID)?.layerID === gallery.layerId;
+    });
+    for (const group of dotGroups) {
+      const templates = (directChildren.get(Number(group.dataset.structureLayerId)) || []).filter(layer => /^(?:active|normal)$/i.test(layer.name || ""));
+      const activeLayer = templates.find(layer => /^active$/i.test(layer.name || ""));
+      const normalLayer = templates.find(layer => /^normal$/i.test(layer.name || ""));
+      if (!activeLayer || !normalLayer) continue;
+      const activeTemplate = entry.stageEl.querySelector(`[data-structure-layer-id="${activeLayer.layerID}"]`);
+      const normalTemplate = entry.stageEl.querySelector(`[data-structure-layer-id="${normalLayer.layerID}"]`);
+      if (!activeTemplate || !normalTemplate || activeTemplate.parentElement !== normalTemplate.parentElement) continue;
+      activeTemplate.style.display = "none";
+      normalTemplate.style.display = "none";
+      const activeLeft = parseFloat(activeTemplate.style.left);
+      const normalLeft = parseFloat(normalTemplate.style.left);
+      const activeTop = parseFloat(activeTemplate.style.top);
+      const normalTop = parseFloat(normalTemplate.style.top);
+      const activeWidth = parseFloat(activeTemplate.style.width);
+      const normalWidth = parseFloat(normalTemplate.style.width);
+      const activeHeight = parseFloat(activeTemplate.style.height);
+      const normalHeight = parseFloat(normalTemplate.style.height);
+      if (![activeLeft, normalLeft, activeTop, normalTop, activeWidth, normalWidth, activeHeight, normalHeight].every(Number.isFinite)) continue;
+      const centers = [activeLeft + activeWidth / 2, normalLeft + normalWidth / 2];
+      const center = (centers[0] + centers[1]) / 2;
+      const spacing = Math.abs(centers[0] - centers[1]);
+      if (!Number.isFinite(spacing) || spacing <= 0) continue;
+      const topCenter = (activeTop + activeHeight / 2 + normalTop + normalHeight / 2) / 2;
+      const currentIndex = Math.max(0, slideOrder.indexOf(activeSlide));
+      slideOrder.forEach((slide, index) => {
+        const template = index === currentIndex ? activeTemplate : normalTemplate;
+        const dot = template.cloneNode(true);
+        dot.removeAttribute("data-structure-layer-id");
+        dot.removeAttribute("data-qc-key");
+        dot.style.display = "block";
+        dot.style.left = `${center + (index - (slideOrder.length - 1) / 2) * spacing - (index === currentIndex ? activeWidth : normalWidth) / 2}px`;
+        const dotHeight = parseFloat(dot.style.height);
+        if (!Number.isFinite(dotHeight)) return;
+        dot.style.top = `${topCenter - dotHeight / 2}px`;
+        dot.style.pointerEvents = "auto";
+        dot.style.cursor = "pointer";
+        dot.setAttribute("role", "button");
+        dot.setAttribute("aria-label", `Go to ${slide}`);
+        dot.setAttribute("aria-current", String(slide === activeSlide));
+        dot.tabIndex = 0;
+        const select = event => {
+          event?.stopPropagation();
+          if (slide === activeSlide) return;
+          const previousIndex = slideOrder.indexOf(activeSlide);
+          const nextIndex = slideOrder.indexOf(slide);
+          pendingGallerySlideDirection = nextIndex > previousIndex ? "next" : "previous";
+          activeSlide = slide;
+          syncSlideButtonState();
+          renderStage({ scrollPosition: { x: window.scrollX, y: window.scrollY } });
+        };
+        dot.addEventListener("click", select);
+        dot.addEventListener("keydown", event => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault(); select(event);
+        });
+        template.parentElement.appendChild(dot);
+      });
+    }
+  }
+
+  function bindComparisonSliders(entry) {
+    if (!entry.stageEl) return;
+    const source = entry.structureIndex.sourceById;
+    const directChildren = entry.structureIndex.sourceChildren;
+    const sliders = Array.from(entry.stageEl.querySelectorAll(".cp-structure-group")).filter(node => {
+      const layer = source.get(Number(node.dataset.structureLayerId));
+      return layer && /^comparisonSlider\d*$/i.test(layer.name || "");
+    });
+    sliders.forEach(slider => {
+      const sliderId = Number(slider.dataset.structureLayerId);
+      const sides = directChildren.get(sliderId) || [];
+      const beforeLayer = sides.find(layer => /^(?:before|left)$/i.test(layer.name || ""));
+      const afterLayer = sides.find(layer => /^(?:after|right)$/i.test(layer.name || ""));
+      if (!beforeLayer || !afterLayer) return;
+      const before = entry.stageEl.querySelector(`[data-structure-layer-id="${beforeLayer.layerID}"]`);
+      const after = entry.stageEl.querySelector(`[data-structure-layer-id="${afterLayer.layerID}"]`);
+      if (!before || !after) return;
+      slider.style.overflow = "hidden";
+      slider.style.pointerEvents = "auto";
+      slider.dataset.comparisonSlider = "true";
+      let split = 50;
+      const applySplit = value => {
+        split = Math.max(0, Math.min(100, value));
+        // Exported side groups can span the full PSD canvas while the slider
+        // frame is only a viewport. Compute the intersection in each side's
+        // own local pixels so the split stays aligned with that authored frame.
+        const viewport = slider.getBoundingClientRect();
+        const cut = viewport.left + viewport.width * split / 100;
+        const clipToViewport = (surface, leftEdge, rightEdge) => {
+          const box = surface.getBoundingClientRect();
+          const left = Math.max(0, leftEdge - box.left);
+          const right = Math.max(0, box.right - rightEdge);
+          const top = Math.max(0, viewport.top - box.top);
+          const bottom = Math.max(0, box.bottom - viewport.bottom);
+          surface.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+        };
+        clipToViewport(before, viewport.left, cut);
+        clipToViewport(after, cut, viewport.right);
+        handle.setAttribute("aria-valuenow", String(Math.round(split)));
+        handle.setAttribute("aria-valuetext", `${Math.round(split)} percent before`);
+        const initialDelta = (viewport.width * split / 100) - viewport.width / 2;
+        dragIcon.style.transform = `translateX(${initialDelta}px)`;
+      };
+      const dragIconLayer = sides.find(layer => /^dragIcon$/i.test(layer.name || ""));
+      const dragIcon = dragIconLayer && entry.stageEl.querySelector(`[data-structure-layer-id="${dragIconLayer.layerID}"]`);
+      if (!dragIcon) return;
+      const handle = dragIcon;
+      handle.classList.add("cp-comparison-handle");
+      handle.setAttribute("role", "slider");
+      handle.setAttribute("aria-label", "Before and after comparison");
+      handle.setAttribute("aria-valuemin", "0");
+      handle.setAttribute("aria-valuemax", "100");
+      handle.tabIndex = 0;
+      handle.style.pointerEvents = "auto";
+      handle.style.cursor = "ew-resize";
+      handle.style.touchAction = "none";
+      const updateFromPointer = event => {
+        const rect = slider.getBoundingClientRect();
+        if (!rect.width) return;
+        applySplit(((event.clientX - rect.left) / rect.width) * 100);
+      };
+      handle.addEventListener("pointerdown", event => {
+        event.preventDefault(); event.stopPropagation();
+        handle.setPointerCapture?.(event.pointerId);
+        updateFromPointer(event);
+      });
+      handle.addEventListener("pointermove", event => {
+        if (event.buttons || event.pressure > 0) updateFromPointer(event);
+      });
+      slider.addEventListener("pointerdown", event => {
+        if (event.target === handle || handle.contains(event.target)) return;
+        updateFromPointer(event);
+      });
+      handle.addEventListener("keydown", event => {
+        const direction = event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 0;
+        if (!direction) return;
+        event.preventDefault(); applySplit(split + direction * (event.shiftKey ? 10 : 2));
+      });
+      applySplit(split);
+    });
+  }
+
+  function renderedGallerySlide(entry, slideKey = null) {
+    const gallery = entry.model.tabs[activeTab]?.gallery;
+    if (!gallery || !entry.stageEl) return null;
+    const slides = gallery.categoryMode ? gallery.categories[activeCategory]?.slides : gallery.slides;
+    const keys = slideKey ? [slideKey] : (gallery.categoryMode
+      ? (gallery.categories[activeCategory]?.slideOrder || [])
+      : gallery.slideOrder);
+    for (const key of keys) {
+      const id = slides?.[key]?.layerId;
+      const node = entry.stageEl.querySelector(`.cp-structure-group[data-structure-layer-id="${id}"]`);
+      if (node) {
+        // Production translates the collection item containing slideN. Keep
+        // the gallery frame, persistent controls and all other artboard
+        // content outside the moving element.
+        return node.parentElement.classList.contains("vdx-collection-item")
+          ? node.parentElement : node;
+      }
+    }
+    return null;
+  }
+
+  function animateGallerySlide(entry, direction, outgoing) {
+    const incoming = renderedGallerySlide(entry, activeSlide);
+    if (!incoming || !outgoing || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const viewport = incoming.parentElement;
+    const distance = viewport.clientWidth;
+    const sign = direction === "next" ? 1 : -1;
+    const overflow = viewport.style.overflow;
+    viewport.style.overflow = "hidden";
+    outgoing.classList.add("cp-gallery-outgoing");
+    outgoing.setAttribute("aria-hidden", "true");
+    outgoing.inert = true;
+    outgoing.style.pointerEvents = "none";
+    [outgoing, ...outgoing.querySelectorAll("[data-structure-layer-id]")].forEach(node => node.removeAttribute("data-structure-layer-id"));
+    viewport.appendChild(outgoing);
+    // The production gallery uses the component runtime's default horizontal
+    // transition: a short ease-out movement.  Keep the same feel here rather
+    // than using the slower ease-in-out motion that made the preview feel
+    // detached from the live creative.
+    const options = { duration: 500, easing: "ease-out", fill: "both" };
+    const enter = incoming.animate([{ translate: `${sign * distance}px 0` }, { translate: "0 0" }], options);
+    const leave = outgoing.animate([{ translate: "0 0" }, { translate: `${-sign * distance}px 0` }], options);
+    Promise.allSettled([enter.finished, leave.finished]).then(() => {
+      outgoing.remove();
+      viewport.style.overflow = overflow;
+    });
+  }
+
   function renderStage({ scrollPosition = null } = {}) {
+    const outgoingGallerySlides = new Map();
+    if (pendingGallerySlideDirection) allEntries.forEach(entry => {
+      const slide = pendingGalleryOutgoingSlides.get(entry) || renderedGallerySlide(entry);
+      if (slide) {
+        // Suspend the cached source without changing its audio preference.
+        P.pauseMediaInTree(slide);
+        const outgoing = slide.cloneNode(true);
+        outgoing.querySelectorAll("video").forEach(video => {
+          video.muted = true; video.defaultMuted = true; video.volume = 0; video.pause();
+        });
+        outgoingGallerySlides.set(entry, outgoing);
+      }
+    });
     const savedScroll = scrollPosition;
     const restoreScroll = () => {
       if (!savedScroll) return;
@@ -6726,6 +8147,7 @@ function structureCoveragePresentation(result) {
       requestAnimationFrame(() => window.scrollTo(savedScroll.x, savedScroll.y));
     };
     const included = allEntries.filter(e => includedNames.has(e.model.name));
+    P.setCompareMuted(compareEnabled);
     const selection = layoutAuditState.selectedElement;
     if (selection && (!included.some(entry => entry.model.name === selection.artboard) ||
         selection.tab !== (activeTab || "") || selection.slide !== (activeSlide || ""))) {
@@ -6743,11 +8165,32 @@ function structureCoveragePresentation(result) {
       return;
     }
 
+    // Keep the controller's category state aligned with the state the painter
+    // will show. In particular, the painter can display the authored home
+    // cover when activeCategory is null; without normalizing the shared state
+    // here, the cover looks correct but its cards are not considered active
+    // and clicks leave the cover in place.
+    const categoryGallery = controlEntries()
+      .map(entry => entry.model.tabs[activeTab]?.gallery)
+      .find(gallery => gallery?.categoryMode);
+    const categoryState = categoryGallery
+      ? P.resolveCategoryGalleryState(categoryGallery, activeCategory, activeSlide)
+      : null;
+    activeCategory = categoryState?.category || null;
+    activeSlide = categoryState?.slide || (categoryGallery ? null : activeSlide);
+    if (categoryGallery) buildSlideButtons();
+    const renderSelection = {
+      tab: activeTab,
+      slide: activeSlide,
+      category: activeCategory
+    };
+
     const scale = P.computeScale(included.map(e => e.model), {
       mobileInstreamOriginal: !compareEnabled && mobileInstreamOriginalScale,
       mobileExpandableOriginal: !compareEnabled && mobileExpandableOriginalScale
     });
     lastStageScale = scale;
+    P.pauseMediaInTree(stageWrap);
     stageWrap.innerHTML = "";
     visibleTextQaResults = [];
     buildKerningQC();
@@ -6839,7 +8282,22 @@ function structureCoveragePresentation(result) {
           cardLabel.appendChild(overlay);
         }
         container.appendChild(card);
-        P.paintArtboard(entry, activeTab, activeSlide);
+        entry.stageEl.addEventListener("csm:gallery-complete", event => {
+          const leader = controlEntries().find(item => item.model.tabs[activeTab]?.gallery && item.stageEl?.querySelector(".cp-progress-segment"));
+          if (entry !== leader || event.detail.tab !== activeTab || event.detail.slide !== activeSlide || event.detail.category !== activeCategory) return;
+          moveGallerySlide(1, entry);
+        });
+        P.paintArtboard(entry, renderSelection.tab, renderSelection.slide, renderSelection.category);
+        addOutboundCtaHitAreas(entry);
+        try {
+          addGalleryArrowHitAreas(entry);
+          bindHotspotControls(entry);
+          bindCategoryGalleryControls(entry);
+          bindGalleryDots(entry);
+          bindComparisonSliders(entry);
+        } catch (error) {
+          console.warn("Gallery arrow controls could not be added:", error);
+        }
       });
     }
 
@@ -6914,6 +8372,11 @@ function structureCoveragePresentation(result) {
     section.appendChild(header);
     section.appendChild(col);
     stageWrap.appendChild(section);
+    if (pendingGallerySlideDirection) {
+      included.forEach(entry => animateGallerySlide(entry, pendingGallerySlideDirection, outgoingGallerySlides.get(entry)));
+      pendingGallerySlideDirection = null;
+    }
+    pendingGalleryOutgoingSlides.clear();
     if ((layoutAuditState.selectedElement || layoutAuditState.selectedFindingIds.size) && layoutAuditState.overlaysVisible) {
       requestAnimationFrame(() => requestAnimationFrame(renderSelectedLayoutAuditOverlays));
     }
@@ -7718,7 +9181,7 @@ function structureCoveragePresentation(result) {
       progress.className = "layout-audit-badge";
       progress.textContent = `Auditing ${layoutAuditState.completed}/${layoutAuditState.total}`;
       layoutAuditSummary.appendChild(progress);
-      layoutAuditSubtitle.textContent = "Current artboard first · remaining states continue in the background";
+      layoutAuditSubtitle.textContent = "Beta · current artboard first · remaining states continue in the background";
       layoutAuditProgressBar.style.width = `${layoutAuditState.total ? layoutAuditState.completed / layoutAuditState.total * 100 : 0}%`;
       return;
     }
@@ -7740,7 +9203,7 @@ function structureCoveragePresentation(result) {
         layoutAuditSummary.appendChild(badge);
       }
       layoutAuditSubtitle.textContent = layoutAuditState.lastRunScope === "current" && layoutAuditState.packageTotal
-        ? `${layoutAuditState.total} current-view states refreshed · ${layoutAuditState.packageTotal} package states retained`
+        ? `Beta · ${layoutAuditState.total} current-view states refreshed · ${layoutAuditState.packageTotal} package states retained`
         : `${layoutAuditState.total} valid artboard/state combinations scanned`;
       layoutAuditProgressBar.style.width = "100%";
       const undoText = layoutAuditExceptionStatus.querySelector("span");
@@ -7748,7 +9211,7 @@ function structureCoveragePresentation(result) {
       undoText.textContent = acceptedCount ? `${acceptedCount} accepted` : "";
       return;
     }
-    layoutAuditSubtitle.textContent = "Measure rendered elements against available layout rules";
+      layoutAuditSubtitle.textContent = "Beta · advisory rendered-geometry checks · review before handoff";
     layoutAuditProgressBar.style.width = "0%";
   }
 
@@ -8398,7 +9861,7 @@ function structureCoveragePresentation(result) {
     } catch (error) {
       if (layoutAuditState.runId === runId) {
         layoutAuditState.status = "failed";
-        layoutAuditBtn.textContent = "Run layout audit";
+        layoutAuditBtn.textContent = "Run beta audit";
         layoutAuditBtn.disabled = false;
         layoutAuditSubtitle.textContent = "Audit could not complete";
         layoutAuditSummary.textContent = error?.message || String(error);
@@ -8426,7 +9889,7 @@ function structureCoveragePresentation(result) {
     layoutAuditState.packageTotal = 0;
     layoutAuditState.lastRunScope = "all";
     layoutAuditBtn.disabled = false;
-    layoutAuditBtn.textContent = "Run layout audit";
+    layoutAuditBtn.textContent = "Run beta audit";
     layoutAuditPrompt.classList.add("active");
     layoutAuditPanel.querySelectorAll("[data-audit-scope]").forEach(button => button.classList.toggle("active", button.dataset.auditScope === "current"));
     layoutAuditPanel.querySelectorAll("[data-audit-category]").forEach(button => button.classList.toggle("active", button.dataset.auditCategory === "all"));
@@ -8436,6 +9899,7 @@ function structureCoveragePresentation(result) {
 
   function resetToDropzone() {
     if (captureRun) return;
+    P.resetMedia();
     layoutAuditState.runId += 1;
     layoutAuditState.status = "idle";
     layoutAuditState.findings = [];

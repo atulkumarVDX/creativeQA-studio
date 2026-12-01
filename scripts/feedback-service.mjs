@@ -225,7 +225,7 @@ export function createFeedbackService({ jsonResponse }) {
     const chunks = [];
     for await (const chunk of request) {
       received += chunk.length;
-      if (received > MAX_FEEDBACK_BYTES) throw new Error("Feedback bundle exceeds the 1 GB upload limit.");
+      if (received > MAX_FEEDBACK_BYTES) throw new Error("Feedback bundle exceeds the 1 GiB upload limit.");
       chunks.push(chunk);
     }
     if (!received) throw new Error("The feedback bundle was empty.");

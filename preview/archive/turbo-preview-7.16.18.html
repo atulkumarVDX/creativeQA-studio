@@ -1191,7 +1191,7 @@ html[data-theme="light"] .layout-audit-finding button { color:#3854d8; }
   </div>
 
 <script>
-const PREVIEW_BUILD = "7.16.10";
+const PREVIEW_BUILD = "7.16.18";
 console.log("preview.js loaded:", PREVIEW_BUILD);
 window.CSM_PREVIEW_BUILD = PREVIEW_BUILD;
 /**
@@ -1540,7 +1540,7 @@ function createPreviewMediaLifecycle(doc) {
   const records = new Set();
   const byVideo = new WeakMap();
   let workspaceActive = doc.documentElement.dataset.tqaWorkspaceActive !== "false";
-  let browserFocused = true;
+  let browserFocused = doc.documentElement.dataset.tqaBrowserFocused !== "false";
   let audioSelection = null;
   let compareMuted = false;
   const allowed = () => workspaceActive && browserFocused && !doc.hidden;
@@ -1704,33 +1704,8 @@ function createPreviewMediaLifecycle(doc) {
     }
     sync();
   }
-  function checkFocus() {
-    let focused = true;
-    try { focused = doc.defaultView.top.document.hasFocus(); } catch (_) {}
-    browserActivity(!doc.hidden && focused);
-  }
-  doc.addEventListener("visibilitychange", () => {
-    if (doc.hidden) browserActivity(false);
-    else browserActivity(true);
-  });
   const view = doc.defaultView;
-  const deferFocusCheck = () => view.setTimeout(checkFocus, 0);
-  view.addEventListener("blur", deferFocusCheck);
-  view.addEventListener("focus", checkFocus);
   view.addEventListener("pagehide", () => browserActivity(false));
-  view.addEventListener("pageshow", checkFocus);
-  // Parent-window blur also covers click-outs from the embedded preview.
-  let parentView;
-  try { parentView = view.top; } catch (_) {}
-  if (parentView && parentView !== view) {
-    parentView.addEventListener("blur", deferFocusCheck);
-    parentView.addEventListener("focus", checkFocus);
-    view.addEventListener("pagehide", event => {
-      if (event.persisted) return;
-      parentView.removeEventListener("blur", deferFocusCheck);
-      parentView.removeEventListener("focus", checkFocus);
-    }, { once: true });
-  }
   return {
     getState() {
       return { workspaceActive, browserFocused, hidden: doc.hidden, media: [...records].map(record => ({

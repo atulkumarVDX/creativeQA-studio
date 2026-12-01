@@ -1,10 +1,10 @@
 # 04 — Decisions Log — Turbo Export Preview
 
-> **Current release: 7.16.17** — `preview/turbo-preview-7.16.17.html`. Map assets are extracted from the ZIP bytes already loaded during ingestion.
+> **Current release: 7.16.21** — `preview/turbo-preview-7.16.21.html`. Oversized teaser logos are warnings only when every applicable first-view total is below 500,000 bytes.
 
-**Doc version:** 1.9.20
-**Reflects build:** `preview/turbo-preview-7.16.17.html` @ **v7.16.17** (current); historical baselines are described below.
-**Last updated:** 2026-11-29
+**Doc version:** 1.9.23
+**Reflects build:** `preview/turbo-preview-7.16.21.html` @ **v7.16.21** (current); historical baselines are described below.
+**Last updated:** 2026-12-01
 **Status:** ⚠️ Reconstructed from source-code comments and diffing three source files. No prior doc set was found in this workspace or project folder. This is a new baseline, not a recovered history — see the note at the bottom.
 
 **Historical screenshot release:** `preview/archive/turbo-preview-7.9.11.html`. The main sections below preserve the 7.7.0 baseline; historical capture decisions are recorded below and in `08-Screenshot-Capture-Tool.md`.
@@ -1155,3 +1155,45 @@ Validation and remaining limitations are recorded with the 7.15.10 build invento
 **Versioning:** Patch build 7.16.17 based on confirmed 7.16.16. The embedded renderer is carried forward with only `PREVIEW_BUILD` updated; retain all earlier artifacts unchanged.
 
 **Validation:** Package-reader/map-preview tests pass 13/13; the full suite passes 285/285. TypeScript checking, focused ESLint, production build, artifact parity/pointer checks, and `git diff --check` pass. The production build retains its existing large-chunk warning. Real ZIP smoke tests through `readPackage` pass for `vivarian_map.zip` (one `arrayBuffer()` read, 138 assets, five map components) and `navigation_prototype_demo.zip` (one read, 31 assets, no map components). Additional Node smoke attempts on Natera and Cosentyx ZIPs hit `ReferenceError: u8 is not defined` in the fflate callback extraction path; system `unzip -t` validates both archives, but those packages were not counted as passing smoke tests.
+
+## D134 — [Assets] Measure video durations and clarify size thresholds (7.16.18)
+
+**Evidence:** The package reader populated ZIP entry names and sizes but left `durationSeconds` unset, so the analyzer emitted “Video duration could not be verified” for every packaged video even when the clip was within the documented duration limit. In 7.16.18 feedback, `video4.mp4` is 2,637,387 bytes in both the package inventory and affected asset; its earlier 2.52 MiB display represented the same size as Finder's 2.6 MB. A later screenshot also showed `video3.mp4` as 3.17 MB in the app versus Finder's 3.2 MB, a precision difference. The report for `video1.mp4` named the limit but omitted its human-readable measured size.
+
+**Decision:** During package loading, extract videos one at a time and read browser media metadata; preserve the existing unavailable-duration warning when media metadata cannot be read. Keep size validation based on ZIP uncompressed bytes and preserve the `video_ctvott.mp4` exemption. Display inventory sizes in base-1000 decimal units with Finder-matching one-decimal precision while preserving all existing byte thresholds. Use the plain-language warning “Video exceeds the 2.5 MB limit. Please choose a smaller file.” without changing the existing 2,621,440-byte cutoff; finding details retain the exact bytes.
+
+**Versioning:** Patch build 7.16.18 based on confirmed 7.16.17. The embedded renderer is carried forward with only `PREVIEW_BUILD` updated; all behavior changes are in the QA Studio host.
+
+**Validation:** Focused video/package tests pass 43/43; the full suite passes 289/289. TypeScript checking, focused ESLint, production build, and `git diff --check` pass. ESLint retains two unrelated existing warnings (`app/page.tsx:147` and `scripts/ctv-ott-renderer.mjs:376`); the build retains its existing large-chunk warning. The 7.16.18 artifact is 685,968 bytes and matches 7.16.17 after normalizing only `PREVIEW_BUILD`; the current pointer and declared build agree. Real ZIP smoke checks confirm size inventory and measured durations for `Cosentyx_HCP.zip`, `Natrelle_creative_psd.zip`, and `vivarian_map.zip`: below-limit Vivarian `video1.mp4` is 2,378,834 bytes / 15.015 seconds, while the HCP and Natrelle primary videos exceed the documented 2.5 MiB and 30-second thresholds. `video_ctvott.mp4` remains exempt from the individual size rule. An additional `IONIS_tryngolza.zip` Node smoke attempt hit the existing fflate callback error `u8 is not defined` during package extraction; the same limitation is recorded in D133.
+
+## D135 — [Assets] Clarify first-view validation by size (7.16.19)
+
+**Evidence:** The asset inventory showed first-view validation as individual file rows with repeated combined-budget messages, making it difficult to scan per-size totals or understand the separate video and poster checks. The production Turbo reference groups assets by ad size and displays first-view categories alongside separate primary-video information.
+
+**Decision:** Add a per-artboard summary above the detailed inventory with image/logo count and bytes, CSS/JS candidate bytes, fonts, posters and an estimated total; provide a direct action to filter the inventory to a size. Show primary video separately and other packaged videos outside the first-view total. Count poster images and teaser logos in the strict `< 500 KB` (500,000-byte) total, exclude video, and separately require generated posters to be JPG/JPEG and no larger than 30,000 bytes. Since ZIP metadata cannot reliably distinguish framework files or confirm actual requests, include CSS/JS as candidates, mark totals as estimates, and surface potential overages as warnings rather than confirmed violations.
+
+**Versioning:** Patch build 7.16.19 based on 7.16.18. The embedded renderer is carried forward with only `PREVIEW_BUILD` updated; the Assets UI and analysis changes are in the QA Studio host.
+
+**Validation:** The focused first-view/asset/release-pointer suites pass 53/53; the full project suite passes 290/290. TypeScript, production build, ESLint on changed TS/TSX, `git diff --check`, and the 7.16.19 artifact/pointer identity check pass. ESLint reports one pre-existing warning in `app/page.tsx:147`; the production build retains the existing large-chunk warning. Real-package smoke validation was not run because the prescribed `sample/creative` directory is absent from this workspace.
+
+## D136 — [Assets] Align first-view totals and desktop image selection with production (7.16.20)
+
+**Evidence:** The Natera production payload identifies the same four first-view images for each Desktop Expandable size. Their measured ZIP-uncompressed sum is 919,726 bytes; the teaser logo is 7,048 bytes. The separately supplied production arithmetic adds a 3,102,742-byte primary video and an 8,443-byte poster to that, but the user's clarified displayed total excludes both. The Natera ZIP contains no poster file; production confirms the poster is backend-generated for this fixture.
+
+**Decision:** Define the displayed total as selected first-view images plus applicable teaser-logo files, strictly below 500,000 bytes. Exclude primary/secondary video, posters, fonts, CSS/JS candidates, and peel logos; report fonts and CSS/JS separately. For documented Desktop Expandable artboards, reuse the resolved first-tab image set from `970x546` when available. Other artboards retain their own selection, and if the reference set is unavailable, preserve per-artboard fallback behavior. Deduplicate selected images by package-relative path within each size. Match the primary video from the `v1` marker (or `video1.mp4` fallback) and associate its JPG/JPEG poster by basename, preferring a same-directory candidate. Missing/ambiguous posters are not assigned invented bytes; a missing teaser logo contributes zero bytes and is reported as absent.
+
+**Evidence limits:** The shared four-image set and 926,774-byte total are confirmed for Natera Desktop Expandable sizes. The generic `970x546` image-set reuse rule is an explicit reusable implementation extrapolation, not direct production evidence for every creative. Other ad types, network waterfall behavior, and whether absent posters are backend-generated beyond this fixture remain unverified.
+
+**Versioning:** Patch build 7.16.20 based on 7.16.19, as required by the patch-release policy and previously approved. The embedded renderer is carried forward with only `PREVIEW_BUILD` updated; the calculation and Assets UI are in the QA Studio host.
+
+**Validation:** Full suite passes 292/292; TypeScript check, production build, ESLint, and `git diff --check` pass. ESLint reports 13 warnings in existing files outside the first-view changes; the build retains its large-chunk advisory. Direct analyzer runs on Natera, Ipsen, and Cosentyx HCP confirm the Natera desktop totals of 926,774 bytes across six sizes, Ipsen at 514,488 bytes, and Cosentyx HCP at 173,616 bytes. The Natera image set and supplied production payload match the clarified calculation; its packaged ZIP has no poster. The 7.16.20 artifact is 685,968 bytes and differs from 7.16.19 only by `PREVIEW_BUILD`; the current pointer and artifact identity agree.
+
+## D137 — [Assets] Downgrade teaser-logo size findings under the first-view budget (7.16.21)
+
+**Evidence:** A teaser logo can exceed its 10 KiB individual guideline while the selected first-view images and teaser logo together remain below the strict 500,000-byte per-size budget. Treating that case as an error overstates the measured first-view impact.
+
+**Decision:** Keep the existing 10 KiB teaser-logo guideline and first-view total definition. Report an oversized teaser logo as a warning only when every applicable artboard's combined first-view total, including that logo, is below 500,000 bytes. Keep it as an error when any applicable total reaches or exceeds 500,000 bytes, or when no applicable first-view scope can be established. Apply this rule only to teaser-logo files; peel logos are excluded from the first-view total and do not produce teaser-logo-size findings. The first-view budget remains a static estimate, and all other asset validation severities remain unchanged.
+
+**Versioning:** Patch build 7.16.21 based on 7.16.20. The embedded renderer is carried forward with only `PREVIEW_BUILD` updated; the severity adjustment is in the QA Studio host.
+
+**Validation:** All 292 tests pass, including regression coverage that oversized peel logos do not generate teaser-logo-size findings; typecheck, production build, focused ESLint, and `git diff --check` pass. Three prescribed sample ZIPs were analyzed; the under-budget teaser-logo violation in one is a warning. The 7.16.21 artifact is 685,968 bytes and matches 7.16.20 after normalizing only `PREVIEW_BUILD`; the current pointer and artifact identity agree.
