@@ -6,7 +6,7 @@ import { basename, join } from "node:path";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
-import { appendBoundedOutput } from "../../scripts/process-output.mjs";
+import { runProcess } from "../../scripts/run-process.mjs";
 
 const renderer = readFileSync("scripts/ctv-ott-renderer.mjs", "utf8");
 
@@ -38,9 +38,6 @@ vm.runInContext(extractFunction("isMacOSMetadataFile"), context);
 vm.runInContext(extractFunction("walkFiles"), context);
 vm.runInContext(extractFunction("isPackageVideoFile"), context);
 vm.runInContext(extractFunction("probeDuration"), context);
-
-const rendererRunContext = vm.createContext({ appendBoundedOutput, basename, spawn });
-vm.runInContext(extractFunction("run"), rendererRunContext);
 
 function hasCommand(command) {
   return spawnSync(command, ["-version"], { stdio: "ignore" }).status === 0;
@@ -123,8 +120,8 @@ test("malformed real video remains discoverable and fails ffprobe validation", a
 
 test("renderer child processes stop when the render request is aborted", async () => {
   const controller = new AbortController();
-  const reason = vm.runInContext('new Error("CTV/OTT render client disconnected.")', rendererRunContext);
-  const child = rendererRunContext.run(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+  const reason = new Error("CTV/OTT render client disconnected.");
+  const child = runProcess(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
     signal: controller.signal,
   });
   const timer = setTimeout(() => controller.abort(reason), 25);
@@ -139,6 +136,6 @@ test("renderer child processes stop when the render request is aborted", async (
 test("renderer enforces a ten-minute deadline across its subprocesses", () => {
   const renderPackage = extractFunction("renderPackage");
   assert.match(renderer, /const RENDER_TIMEOUT_MS = 10 \* 60 \* 1000/);
-  assert.match(renderPackage, /AbortSignal\.any\(\[requestSignal, timeoutController\.signal\]\)/);
-  assert.match(renderPackage, /run\("ffmpeg", args, \{ signal \}\)/);
+  assert.match(renderPackage, /AbortSignal\.any\(\[\s*\.\.\.\(requestSignal \? \[requestSignal\] : \[\]\),\s*timeoutController\.signal,\s*stallController\.signal,\s*\]\)/);
+  assert.match(renderPackage, /run\("ffmpeg", args, \{ signal, onStdout: watchdog\.onOutput \}\)/);
 });

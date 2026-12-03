@@ -10,6 +10,8 @@ WorkingDirectory=/srv/turbo-qa-studio/current
 ExecStart=/usr/bin/node /srv/turbo-qa-studio/current/scripts/ctv-ott-renderer.mjs
 Environment=NODE_ENV=production
 Environment=TURBO_PREVIEW_PORT=4177
+# Matches the Nginx limit_conn for /render.
+Environment=TURBO_MAX_CONCURRENT_RENDERS=2
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true

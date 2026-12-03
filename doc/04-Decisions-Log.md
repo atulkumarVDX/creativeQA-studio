@@ -1313,3 +1313,35 @@ Validation and remaining limitations are recorded with the 7.15.10 build invento
 **Versioning:** Host change in `lib/map-preview.ts`; no preview-build change. Shipped alongside 7.17.7.
 
 **Validation:** A new map test covers 2x artwork without the suffix. Running the real config builder on the three sample map packages gives: Vivarin pins 22×32/22×33/24×33, buttons 100×22/140×30, logos 44×20/70×32; `vivarian_map.zip` pins 21×30 (unchanged), buttons 98×21; `academySports-retail.zip` (correct `-2x` names) pins 21×30 and logos at their layer sizes, a 0.5–3px change from the halved pixel size. Not verified: the live Mapbox render in the host, which needs a Mapbox token.
+
+## D149 — [CTV/OTT] Renders never outlive the renderer, and cannot spin unbounded (2026-12-04)
+
+**Evidence (confirmed):** On a reviewer's MacBook Air, five `ffmpeg` processes from this renderer had run for 1–2 days at about 60% CPU each, causing sustained heat. All had parent PID 1, came from `turbo-video-render-*` temp folders, and had written 0-byte outputs. Their inputs were `__MACOSX/._*.png` AppleDouble sidecars, so they predate D140 and its 10-minute deadline. A reproduction with an AppleDouble PNG under `-loop 1` produced no frame and about 92 MB of decoder errors in 8 seconds. `ffprobe` exits 0 for such a file (reporting 0×0); a single-frame decode with `-xerror` fails at once.
+
+**Evidence (code, 7.17.7):** D140's cancellation relies on the renderer staying alive. The renderer had no signal handlers, so SIGTERM or SIGINT, the terminal closing, or a crash ended Node without stopping its subprocesses. `preview-stack.mjs` exited 250 ms after signalling its children, did not handle SIGHUP, and did not wait. Locally nothing bounded concurrency: Nginx's `limit_conn 2` applies only when hosted. D140 also filtered only macOS sidecars, so any other undecodable image would still spin for the full 10 minutes.
+
+**Decision:** Make subprocess lifetime a renderer-wide invariant rather than a per-package rule.
+- `scripts/run-process.mjs` runs and tracks every subprocess. Abort sends SIGTERM and escalates to SIGKILL after 3 s, and a call settles only after the child exits.
+- `scripts/render-process-supervisor.mjs` stops tracked children on SIGINT, SIGTERM or SIGHUP, and force-stops them synchronously on any other exit.
+- `scripts/render-orphan-sweep.mjs` runs at startup. It stops parentless FFmpeg/ffprobe/unzip processes that reference renderer temp folders, and removes those folders after 30 minutes.
+- `scripts/render-input-preflight.mjs` decodes each distinct raster input once and returns HTTP 422 naming every unreadable file.
+- `scripts/render-progress-watchdog.mjs` stops an encode whose frame count does not advance for 60 s (HTTP 504).
+- `scripts/render-slots.mjs` admits `TURBO_MAX_CONCURRENT_RENDERS` renders, default 1. Further requests get HTTP 429 before their upload is buffered.
+- `preview-stack.mjs` handles SIGHUP and waits up to 8 s for its children.
+- Hosted Compose/systemd set the limit to 2, keeping Nginx's capacity.
+
+No rule is keyed to a package, layer or filename; the AppleDouble case is a regression fixture only.
+
+**Corrects:** The consolidated spec and `deploy/README.md` stated a 1 GiB package cap; the renderer and host enforce 600 MiB (shared limit since 7.16.4).
+
+**Versioning:** Patch build 7.17.8 based on 7.17.7, as chosen by the user. The HTML changes only in `PREVIEW_BUILD`; `preview/current-preview.ts` points to 7.17.8.
+
+**Validation:**
+- `tests/structure/ctv-ott-render-lifecycle.test.mjs` adds 17 tests. Real subprocesses must not outlive a parent that is terminated, hangs up or crashes; with the handlers removed, the crash case leaves its child running, so the test can fail. A child that ignores SIGTERM is force-stopped. Real FFmpeg looping on an AppleDouble PNG is stopped by the watchdog. Preflight passes PNG and JPEG and names AppleDouble and truncated files. The tests also cover orphan selection, stale-folder removal and slot limits.
+- `npm test`: 242 tests, 222 pass, 20 fail. The same 20 tests fail on an unmodified `HEAD` checkout (layout, gallery, text, screenshot and standalone-embed suites).
+- `npm run typecheck` and `npm run build` pass. ESLint on the changed files reports only the existing `screen3TaglineIndex` warning.
+- A live server on a spare port stopped a planted parentless FFmpeg at startup and removed stale temp folders. It answered a concurrent render with HTTP 429. On SIGTERM mid-render it exited in 2 s with no FFmpeg left.
+- CLI renders: `academySports-retail.zip` CTV (139 `__MACOSX` entries; the package that previously hung) in 40 s, `IONIS_tryngolza.zip` CTV in 47 s, `Cosentyx_DTC.zip` OTT (`__MACOSX` entries) in 19 s, `Sanofi - Alprolix.zip` OTT in 33 s.
+- Output parity: the IONIS render differs from the 7.17.7 renderer by 56.85 dB average PSNR. Two 7.17.7 runs differ from each other by 56.84 dB, so encoding is non-deterministic and output is unchanged within that variance.
+
+**Not verified:** Docker/systemd deployment, and closing a real Terminal window (SIGHUP was exercised by signal, not by closing a window).

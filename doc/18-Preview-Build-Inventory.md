@@ -1,13 +1,13 @@
 # Preview Build Inventory
 
 **Runtime pointer:** `preview/current-preview.ts`
-**Inventory date:** 2026-12-03
+**Inventory date:** 2026-12-04
 
 The current CTV/OTT design and technical contract is [CTV/OTT Consolidated Spec](CTV-OTT-Consolidated-Spec.md). Version numbers below identify both the embedded HTML and companion renderer; an HTML-only comparison cannot establish motion parity.
 
 ## Runtime and archive policy
 
-QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.17.7`) and its two immediate comparison builds (`7.17.6`, `7.17.5`). 7.17.4 and all older HTML builds are stored under `preview/archive/`. Regression tests may read historical files directly from that archive; app code must not import the archive.
+QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.17.8`) and its two immediate comparison builds (`7.17.7`, `7.17.6`). `7.17.5` is still in `preview/` pending approval to archive it; 7.17.4 and all older HTML builds are stored under `preview/archive/`. Regression tests may read historical files directly from that archive; app code must not import the archive.
 
 “Unique” below means the complete HTML has a content hash not shared by another inventoried build after normalizing only the `const PREVIEW_BUILD = "…"` declaration. It is a byte-level implementation distinction, not a claim that every difference is behaviorally meaningful.
 
@@ -15,7 +15,8 @@ QA Studio imports only the source named by `preview/current-preview.ts`. The act
 
 | Filename | Bytes | Declared build | Location | Role |
 |---|---:|---:|---|---|
-| `turbo-preview-7.17.7.html` | 745,294 | 7.17.7 | `preview/` | Current PATCH. Carries 7.17.6 forward; the Dotter scroll rail sits 7px outside the retailer list and fades after scrolling, per the standard Dotter publish config (D147). |
+| `turbo-preview-7.17.8.html` | 745,294 | 7.17.8 | `preview/` | Current PATCH. Carries 7.17.7 forward with only `PREVIEW_BUILD` updated; the companion renderer stops its subprocesses on every shutdown path, sweeps orphaned renders at startup, decodes artwork before encoding, stops stalled encodes and bounds concurrent renders (D149). |
+| `turbo-preview-7.17.7.html` | 745,294 | 7.17.7 | `preview/` | Retained PATCH. Carries 7.17.6 forward; the Dotter scroll rail sits 7px outside the retailer list and fades after scrolling, per the standard Dotter publish config (D147). |
 | `turbo-preview-7.17.6.html` | 744,434 | 7.17.6 | `preview/` | Retained PATCH. Carries 7.17.5 forward; single-product Dotter galleries hide navigation, retailer lists fill their frame, and the production scroll rail replaces the native scrollbar (D146). |
 | `turbo-preview-7.17.5.html` | 741,340 | 7.17.5 | `preview/` | Retained PATCH. Carries 7.17.4 forward; Dotter layout stays stable before and after feed data (D145). |
 | `turbo-preview-7.17.4.html` | 748,809 | 7.17.4 | `preview/archive/` | Archived PATCH. Carries 7.17.3 forward; Dotter retailer data uses the authored frame, nested scroll wrapper, flex rows, production card attributes, and matching rating SVG structure (D144). |
