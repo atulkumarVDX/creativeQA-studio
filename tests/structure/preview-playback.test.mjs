@@ -275,11 +275,80 @@ test('Compare mode forces mute without changing the Preview audio preference', a
   assert.equal(f.video.muted, true, 'the reviewer mute preference is retained in Preview');
 });
 
+test('Compare playback starts paused, transfers to one size, and restores Single intent', async () => {
+  const f = fixture();
+  const first = f.video, second = new Video(f.doc);
+  f.root.appendChild(second);
+  f.lifecycle.activate(first, null, 'size-a');
+  f.lifecycle.activate(second, null, 'size-b');
+  f.lifecycle.setComparePlaybackControlled(first);
+  f.lifecycle.setComparePlaybackControlled(second);
+  await f.flush();
+  assert.equal(first.paused, false); assert.equal(second.paused, false);
+
+  f.lifecycle.setComparePlayback(true);
+  assert.equal(first.paused, true); assert.equal(second.paused, true);
+  f.lifecycle.selectComparePlaybackGroup('size-a'); await f.flush();
+  assert.equal(first.paused, false); assert.equal(second.paused, true);
+  f.lifecycle.selectComparePlaybackGroup('size-b'); await f.flush();
+  assert.equal(first.paused, true); assert.equal(second.paused, false);
+
+  const third = new Video(f.doc), unrelated = new Video(f.doc);
+  f.root.appendChild(third);
+  f.root.appendChild(unrelated);
+  f.lifecycle.activate(third, null, 'size-c');
+  f.lifecycle.setComparePlaybackControlled(third);
+  f.lifecycle.activate(unrelated, null, 'size-d');
+  await f.flush();
+  assert.equal(third.paused, true);
+  assert.equal(unrelated.paused, false);
+
+  f.lifecycle.selectComparePlaybackGroup('size-c'); await f.flush();
+  assert.equal(third.paused, false); assert.equal(unrelated.paused, false);
+
+  f.lifecycle.setComparePlayback(false); f.lifecycle.sync(); await f.flush();
+  assert.equal(first.paused, false); assert.equal(second.paused, false);
+  assert.equal(third.paused, false); assert.equal(unrelated.paused, false);
+});
+
+test('Compare group selection is independent of audio selection and restores manual Single pause', async () => {
+  const f = fixture();
+  const first = f.video, second = new Video(f.doc);
+  f.root.appendChild(second);
+  f.lifecycle.activate(first, null, 'size-a'); await f.flush();
+  first.pause();
+  f.lifecycle.activate(second, null, 'size-b'); await f.flush();
+  f.lifecycle.setComparePlaybackControlled(first);
+  f.lifecycle.setComparePlaybackControlled(second);
+  f.lifecycle.setCompareMuted(true);
+  f.lifecycle.setComparePlayback(true);
+  f.lifecycle.selectComparePlaybackGroup('size-a'); await f.flush();
+  f.lifecycle.toggleAudio(first);
+  assert.equal(first.muted, false); assert.equal(second.muted, true);
+
+  f.lifecycle.selectComparePlaybackGroup('size-b'); await f.flush();
+  assert.equal(first.paused, true); assert.equal(second.paused, false);
+  assert.equal(first.muted, false); assert.equal(second.muted, true);
+  f.lifecycle.setComparePlayback(false); f.lifecycle.sync(); await f.flush();
+  assert.equal(first.paused, true);
+});
+
 test('current preview artifact applies the Compare mute policy before painting video', () => {
   const html = currentPreviewHtml;
   const source = readFileSync('lib/preview-media.js', 'utf8').replace('export function', 'function');
   assert.ok(html.includes(source));
   assert.match(html, /setCompareMuted: muted => previewMedia\(\)\.setCompareMuted\(muted\)/);
-  assert.match(html, /P\.setCompareMuted\(compareEnabled\);\s*const selection =/);
+  assert.match(html, /P\.setCompareMuted\(compareEnabled\);\s*P\.setComparePlayback\(compareEnabled\);\s*const selection =/);
+  assert.match(html, /P\.setComparePlayback\(compareEnabled\);/);
   assert.match(html, /const audible = previewVideoAudioEnabled && !scanStage;/);
+});
+
+test('Compare circular playback transfers one running size while Single keeps clock toggles', () => {
+  assert.match(currentPreviewHtml, /let compareProgressMode = false;\s*let compareProgressOwner = null;/);
+  assert.match(currentPreviewHtml, /paused: compareProgressOwner !== entry\.model\.name \|\| compareProgressPaused/);
+  assert.match(currentPreviewHtml, /record\.clock\.setPaused\(record\.name !== compareProgressOwner\)/);
+  assert.match(currentPreviewHtml, /media\.selectComparePlaybackGroup\(entry\.model\.name\)/);
+  assert.match(currentPreviewHtml, /media\.setComparePlaybackControlled\(videoControl\.video\)/);
+  assert.match(currentPreviewHtml, /const owner = compareEnabled \? P\.getCompareProgressOwner\(\) : null/);
+  assert.match(currentPreviewHtml, /if \(!compareProgressMode\) \{[\s\S]*?else clock\.toggle\(\);/);
 });

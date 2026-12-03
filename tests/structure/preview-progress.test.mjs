@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { createPreviewProgressClock } from '../../lib/preview-progress.js';
+
+const currentPreviewPath = readFileSync('preview/current-preview.ts', 'utf8')
+  .match(/path: "([^"]+)"/)?.[1];
+assert.ok(currentPreviewPath, 'current preview pointer must declare an HTML build path');
+const currentPreviewHtml = readFileSync(currentPreviewPath, 'utf8');
 
 function fixture(options = {}) {
   let time = 0, active = true, nextId = 0;
@@ -29,6 +33,15 @@ test('explicit timer duration is honored and playback intent freezes elapsed tim
   const f = fixture({ duration: 8000 }); f.clock.start(); f.step(2000); f.clock.toggle();
   f.step(10000); assert.equal(f.frames.at(-1).fraction, .25); assert.equal(f.frames.at(-1).playing, false);
   f.clock.toggle(); f.step(2000); assert.equal(f.frames.at(-1).fraction, .5);
+});
+test('setPaused applies a shared playback selection without losing elapsed progress', () => {
+  const f = fixture({ duration: 6000, state: { paused: true } });
+  f.clock.start(); f.step(3000); assert.equal(f.frames.at(-1).fraction, 0);
+  f.clock.setPaused(false); f.step(1000);
+  assert.equal(f.frames.at(-1).fraction, 1 / 6);
+  f.clock.setPaused(true); f.step(5000);
+  assert.equal(f.frames.at(-1).fraction, 1 / 6);
+  assert.equal(f.frames.at(-1).playing, false);
 });
 test('inactive app/browser time is excluded and clock snapshots survive remounting', () => {
   const f = fixture(); f.clock.start(); f.step(1000); f.setActive(false); f.step(5000);
@@ -57,20 +70,18 @@ test('completion may dispose its clock synchronously during a slide change', () 
   const f = fixture({ onComplete: () => { finished++; clock.dispose(); } }); clock = f.clock;
   clock.start(); f.step(3000); assert.equal(finished, 1); assert.equal(f.jobs.size, 0);
 });
-test('current standalone embeds the tested clock and preserves 7.13.8', () => {
-  const html = readFileSync('preview/archive/turbo-preview-7.13.9.html', 'utf8');
-  assert(html.includes(readFileSync('lib/preview-progress.js', 'utf8').replace('export function', 'function')));
-  assert.match(html, /indicator.left \+ \(indicator.width - renderable.width\) \/ 2/);
-  assert.match(html, /indicator.top \+ \(indicator.height - renderable.height\) \/ 2/);
-  assert.match(html, /entry !== leader/);
-  assert.match(html, /gallery.hotspotMode \|\| selectedCategory === "home"/);
-  assert.equal(createHash('sha256').update(readFileSync('preview/archive/turbo-preview-7.13.8.html')).digest('hex'), 'caa3ce1d6f8832b51cb2f5923584cfb3eeecf1b9470cacdc08a72db74b48a977');
+test('current standalone embeds the tested clock and Compare size arbitration', () => {
+  assert(currentPreviewHtml.includes(readFileSync('lib/preview-progress.js', 'utf8').replace('export function', 'function')));
+  assert.match(currentPreviewHtml, /indicator\.left \+ \(indicator\.width - renderable\.width\) \/ 2/);
+  assert.match(currentPreviewHtml, /indicator\.top \+ \(indicator\.height - renderable\.height\) \/ 2/);
+  assert.match(currentPreviewHtml, /record\.clock\.setPaused\(record\.name !== compareProgressOwner\)/);
+  assert.match(currentPreviewHtml, /gallery\.hotspotMode \|\| selectedCategory === "home"/);
 });
 
 test('runtime centering uses ring bounds across circles and non-square indicators', async () => {
   const vm = await import('node:vm');
-  const html = readFileSync('preview/archive/turbo-preview-7.13.9.html', 'utf8');
-  const context = vm.createContext({ window: {}, console: { log() {} } });
+  const context = vm.createContext({ window: {}, console: { log() {} }, document: {} });
+  const html = currentPreviewHtml;
   vm.runInContext(html.match(/<script>\s*(const PREVIEW_BUILD[\s\S]*?)<\/script>/)[1], context);
   const api = context.window.CSM_PREVIEW;
   for (const indicator of [{ left: 22, top: 491, width: 40, height: 40 }, { left: 5, top: 8, width: 60, height: 40 }]) {
