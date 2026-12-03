@@ -60,14 +60,22 @@ function dataUrl(data: Uint8Array) {
   return `data:image/png;base64,${btoa(binary)}`;
 }
 
-function imageArtwork(file: PackageFileBytes): MapPreviewArtwork {
+/**
+ * Role artwork keeps its PSD layer size: exporters may rasterize at 2x without
+ * a `-2x` suffix (D024), so PNG pixels are only a fallback when bounds are absent.
+ */
+function imageArtwork(file: PackageFileBytes, layer?: Record<string, unknown>): MapPreviewArtwork {
   const [name, data] = file;
   const isRetina = /-2x\.png$/i.test(name);
   const factor = isRetina ? 2 : 1;
   const png = data.length >= 24 && data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47;
   const pixelWidth = png ? ((data[16] << 24) | (data[17] << 16) | (data[18] << 8) | data[19]) >>> 0 : 0;
   const pixelHeight = png ? ((data[20] << 24) | (data[21] << 16) | (data[22] << 8) | data[23]) >>> 0 : 0;
-  return { src: dataUrl(data), width: pixelWidth / factor, height: pixelHeight / factor };
+  return {
+    src: dataUrl(data),
+    width: layerDimension(layer, "width") ?? pixelWidth / factor,
+    height: layerDimension(layer, "height") ?? pixelHeight / factor,
+  };
 }
 
 function layerDimension(layer: Record<string, unknown> | undefined, dimension: "width" | "height"): number | null {
@@ -188,7 +196,7 @@ export function buildMapPreviewConfig(
     const frameLayerId = frame ? layerId(frame) : null;
     const pinLayerId = pin ? layerId(pin) : null;
     const pinFile = pinLayerId && findRoleImage(packageFiles, "pin", pinLayerId);
-    if (pinLayerId && pinFile) pinImages[String(pinLayerId)] = imageArtwork(pinFile);
+    if (pinLayerId && pinFile) pinImages[String(pinLayerId)] = imageArtwork(pinFile, pin);
     const optionalId = (name: string) => { const item = child(name); return item ? layerId(item) : null; };
     const dataFolder = child("data");
     const dataMarker = dataFolder && layers.find(layer => Number(layer.parentLayerID) === Number(dataFolder.layerID) && String(layer.name || "").toLowerCase().endsWith(".json"));
@@ -200,10 +208,10 @@ export function buildMapPreviewConfig(
     };
     const buttonId = optionalId("button");
     const buttonFile = buttonId && findRoleImage(packageFiles, "button", buttonId);
-    if (buttonFile) buttonImages[String(rootLayerId)] = imageArtwork(buttonFile);
+    if (buttonFile) buttonImages[String(rootLayerId)] = imageArtwork(buttonFile, child("button"));
     const logoId = optionalId("logo");
     const logoFile = logoId && findRoleImage(packageFiles, "logo", logoId);
-    if (logoFile) logoImages[String(rootLayerId)] = imageArtwork(logoFile);
+    if (logoFile) logoImages[String(rootLayerId)] = imageArtwork(logoFile, child("logo"));
     addStateImage("default", "default", defaultImages);
     addStateImage("loading", "loading", loadingImages);
     addStateImage("nodata", "nodata", noDataImages);

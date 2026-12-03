@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "parity-static",
+      "runtimeExecutable": "/opt/homebrew/bin/python3",
+      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "/private/tmp/claude-503/-Users-atul-Documents-Photoshop-Automation-Preview-Package-turbo-qa-studio/a2219152-d1c3-435e-8050-fb5a149793f2/scratchpad/parity"],
+      "port": 8765
+    }
+  ]
+}

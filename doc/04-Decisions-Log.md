@@ -1,9 +1,9 @@
 # 04 — Decisions Log — Turbo Export Preview
 
-> **Current release: 7.17.4** — `preview/turbo-preview-7.17.4.html`. Mobile sibling-flow positioning, CTV/OTT video discovery, and Dotter feed normalization, production retailer structure, token text, and rating rendering corrections (D139–D144).
+> **Current release: 7.17.7** — `preview/turbo-preview-7.17.7.html`. The Dotter scroll rail uses the standard Dotter publish config: 7px outside the list, fading after scrolling (D147). Location-map pin, logo and CTA artwork keep their PSD layer size (D148). Dotter galleries with one product hide navigation, retailer lists fill their frame, and the native scrollbar is replaced by the production scroll rail (D146). Dotter layout stays stable before and after a feed (D145). Mobile sibling-flow positioning, CTV/OTT video discovery, and Dotter feed normalization, production retailer structure, token text, and rating rendering corrections (D139–D144).
 
-**Doc version:** 1.9.28
-**Reflects build:** `preview/turbo-preview-7.17.4.html` @ **v7.17.4** (current); historical baselines are described below.
+**Doc version:** 1.9.31
+**Reflects build:** `preview/turbo-preview-7.17.7.html` @ **v7.17.7** (current); historical baselines are described below.
 **Last updated:** 2026-12-03
 **Status:** ⚠️ Reconstructed from source-code comments and diffing three source files. No prior doc set was found in this workspace or project folder. This is a new baseline, not a recovered history — see the note at the bottom.
 
@@ -1267,3 +1267,49 @@ Validation and remaining limitations are recorded with the 7.15.10 build invento
 **Versioning:** Patch build 7.17.4 based on 7.17.3. Promote the standalone preview and current pointer; retain 7.17.3 and 7.17.2 as immediate comparisons.
 
 **Validation:** Focused Dotter and current-pointer tests pass 17/17. They check the 970×546 target, its direct 294×405 frame and 280×66 card frame, styled tokens, the production SVG contract, promoted retailer root, nested scroll/flex structure, source restoration, CTA event metadata, the supplied Vivarin token, and three sample archives. TypeScript and production build pass; lint has 0 errors and 13 existing warnings, and the build retains its large-chunk advisory. Four inline scripts parse and `git diff --check` passes. The full suite reports 196/216 passing; the 20 failures are missing historical preview files under `preview/archive/`. Browser-level visual parity remains unverified in this session.
+
+## D145 — [Dotter] Keep layout stable before and after feed data (2026-12-03)
+
+**Evidence:** `dotter-Vivarin.zip`, `vivarian_map.zip`, `vivarin_en_us.json`, and the user-provided production `j.ad`, `vdx-components2.js`, and `vdx-container-turbo.js`. In 7.17.4: a card grid without a `retailers` group caused the whole slide to be removed; card offsets were measured before the artboard was attached; token text was sized to the placeholder ink instead of the PSD paragraph box; each repeated card kept its own authored offset; an empty rating converted to zero.
+
+**Decision:** Overlay the retailer list on the authored viewport frame and hide (not remove) source slots. Derive card inset and card layer positions from `export.json`. Render offers in feed order from the most complete authored slot. Size dynamic text to its PSD paragraph box and shrink to fit (minimum 6px), as the production templates do. Use product `name` before `attributes.name`, and keep `$description$` and `$packsize$` separate. Keep retailer logos in their authored image box. Show no stars when an offer has no rating. Compact Fit view still shows whole rows (D141, D142).
+
+**Supersedes:** D144's moving of the frame and removal of the panel, and D141's computed logo sizing. The old test expectation was changed with user approval.
+
+**Versioning:** Patch build 7.17.5 based on 7.17.4, as chosen by the user.
+
+**Validation:** Rendered both Dotter packages before and after the feed on every detected size (Buy Online tab, first slide) in headless Chromium; remote logos and product images were replaced by placeholders because the network was unavailable. Scrolling, link targets, repeated upload and reset were checked. `navigation_prototype_demo.zip` rendered identically to 7.17.4. Not verified: live images, fonts from Google, other carousel slides, other tabs, screenshot capture.
+
+## D146 — [Dotter] Match production navigation, list height and scroll rail (2026-12-03)
+
+**Evidence:** Production showcase `Vivarin_Dotter_Q4 26`, Buy Online tab, mobile Expandable 300x250 main unit (375×812 mobile emulation) and desktop Expandable 970x250 main unit (970×546), compared with 7.17.5 and `dotter-Vivarin.zip` plus `vivarin_en_us.json`. Production shows no product arrows or circular progress for the single-product feed, fills the retailer frame (the next card is partly visible) and draws no native scrollbar. 7.17.5 showed the authored `arrows` and `slideProgress`, cut the mobile list to three whole cards (224 of 256px), and on desktop a 15px native scrollbar covered about 8px of each card. The user-provided production `vdx-components2.js` confirms: the arrows and swipe modules are enabled only when `owner.count > 1`, autoplay (and so the progress timer) requires `count > 1`, `.vdx-scrollable` sets `scrollbar-width:none` and hides `::-webkit-scrollbar`, and the Dotter retailer list attaches a `scrollbar` module with defaults width 4, offset 2, padding 1, minLength 10, colour `#7777`, shown only while the content overflows.
+
+**Decision:** Once a feed is applied, hide the direct `arrows`, `dots` and `slideProgress` children of each Dotter gallery when the feed has fewer than two products; restore them when the feed is cleared, and leave package artwork without a feed unchanged. Size the retailer list to the authored frame at every size. Hide the native scrollbar on `.vdx-scrollable` and draw the production rail and bar 2px inside the list's right, top and bottom edges.
+
+**Supersedes:** the "compact mobile Fit clips to complete rows" rule in D141, D142 and D145, with user approval (option A). The test expectation for compact Fit sizing was replaced.
+
+**Versioning:** Patch build 7.17.6 based on 7.17.5, as chosen by the user. `preview/current-preview.ts` points to 7.17.6.
+
+**Validation:** Focused Dotter tests pass 14/14. The full suite reports 202/222 passing; all 20 failures are the existing `ENOENT` errors for historical previews missing under `preview/archive/`. TypeScript and the production build pass; lint has 0 errors and 13 existing warnings; four inline scripts parse; `git diff --check` passes. In the in-app browser, mobile (428x622 at 375px, mobile emulation) and desktop 970x546 tab 2 with the Vivarin feed now match production on navigation, list height and card width; a two-product feed keeps the controls; clearing the feed restores them and removes the list and rail. `vivarian_map.zip` and `navigation_prototype_demo.zip` render with no layout differences from 7.17.5 on every tab. Not verified: production places its bar about 5px further right, outside the dark frame, which suggests its slot element is wider than the frame; this could not be inspected because the production ad frame is cross-origin.
+
+## D147 — [Dotter] Standard Dotter scroll rail: 7px outside the list, fading (2026-12-03)
+
+**Evidence:** The user-pasted production DOM of the Vivarin 970x250 Buy Online tab shows the `retailers` element at `width:565px` (exactly the authored frame), the `vdx-scroll-rail` with inline `right: -7px`, `data-solo` and `data-valid`, and its bar at `width: 2px; background-color: rgba(119,119,119,0.133)`. In the user's screenshot the bar covers artboard x 923–927, which is the same placement. `vdx-components2.js` defaults the `scrollbar` module to `visibility: "always"` with no rail style; with `visibility: "fade"` the bar is 4px `#7777` while focused and fades to `blurWidth` 2px `blurColor #7772` after `fadeTime` 1000ms. It applies `styles.rail` to the rail as inline style. Neither value appears in the components defaults, `export.json`, `data.json`, `dotterFeed.json`, `customconfig.json` or `vdx-container-turbo.js` (which only applies each element's published CSS). They come from the creative's published component config.
+
+**Decision:** The user confirmed that `right: -7px` with fade is the standard Dotter publish setting. For every Dotter retailer list, place the rail 7px outside the list's right edge (2px inside top and bottom, 4px wide), focus the bar on render and on every scroll, and fade it to 2px `#7772` after 1s, with production's 0.5s width/colour transition. The values are defined once in `DOTTER_SCROLL_RAIL`.
+
+**Supersedes:** D146's rail position (2px inside the list's right edge) and its always-visible bar.
+
+**Versioning:** Patch build 7.17.7 based on 7.17.6, as chosen by the user. `preview/current-preview.ts` points to 7.17.7.
+
+**Validation:** New behavioural tests run the rail code against a fake DOM (565px list → rail `left: 568px`, height 138px; fade after the timer; refocus on scroll; no rail when the list doesn't overflow). In the in-app browser with the Vivarin feed, every size's rail sits 7px outside its list (scaled mobile frames round to 8px and 4px on screen); ancestor clipping leaves it visible; focused and faded computed styles are 4px `#7777` and 2px `#7772`, centred in the rail. `vivarian_map.zip` and `navigation_prototype_demo.zip` match 7.17.6 on every tab (no rails, same layer counts, no errors). Not verified: transition timing in a visible browser window (the test pane reported `document.hidden`, which freezes transitions); a second Dotter creative's published config.
+
+## D148 — [Map] Size location-map role artwork from PSD layer bounds (2026-12-03)
+
+**Evidence:** In `dotter-Vivarin.zip` the map `pin`, `logo` and `button` PNGs are 2x exports without a `-2x` suffix (pin layer 22×32 exported 44×65; logo 44×20 as 88×40; button 100×22 as 200×44). `lib/map-preview.ts` sized role artwork from PNG pixels and halved them only for `-2x` names, so the Mapbox marker and popup images rendered at double size. `vivarian_map.zip` has the same problem with its button (98×21 layer, 196×42 PNG). This matches D024: the `-2x` suffix is not a reliable density signal. Production sizes the marker from the feature's configured `pin.size` (default `24x35`), not from image pixels.
+
+**Decision:** Size pin, logo and button artwork from the role layer's PSD bounds, falling back to PNG pixels (halved for `-2x` names) only when bounds are absent.
+
+**Versioning:** Host change in `lib/map-preview.ts`; no preview-build change. Shipped alongside 7.17.7.
+
+**Validation:** A new map test covers 2x artwork without the suffix. Running the real config builder on the three sample map packages gives: Vivarin pins 22×32/22×33/24×33, buttons 100×22/140×30, logos 44×20/70×32; `vivarian_map.zip` pins 21×30 (unchanged), buttons 98×21; `academySports-retail.zip` (correct `-2x` names) pins 21×30 and logos at their layer sizes, a 0.5–3px change from the halved pixel size. Not verified: the live Mapbox render in the host, which needs a Mapbox token.
