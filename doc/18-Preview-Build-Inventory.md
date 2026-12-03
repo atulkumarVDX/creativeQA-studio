@@ -1,13 +1,13 @@
 # Preview Build Inventory
 
 **Runtime pointer:** `preview/current-preview.ts`
-**Inventory date:** 2026-12-01
+**Inventory date:** 2026-12-03
 
 The current CTV/OTT design and technical contract is [CTV/OTT Consolidated Spec](CTV-OTT-Consolidated-Spec.md). Version numbers below identify both the embedded HTML and companion renderer; an HTML-only comparison cannot establish motion parity.
 
 ## Runtime and archive policy
 
-QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.16.21`) plus the two immediately preceding releases (`7.16.20` and `7.16.19`) for quick comparison. `7.16.18`, `7.16.17`, `7.16.16`, `7.16.15`, and `7.16.14` remain in the active folder pending cleanup review; `7.16.13` and `7.16.12` remain as additional retained artifacts. All older HTML builds are stored under `preview/archive/`. Regression tests may read historical files directly from that archive; app code must not import the archive.
+QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.17.4`) and its two immediate comparison builds (`7.17.3`, `7.17.2`). Build 7.17.1 and earlier active-folder builds remain outside that window pending cleanup review; 7.16.14 through 7.16.18 and older HTML builds are stored under `preview/archive/`. Regression tests may read historical files directly from that archive; app code must not import the archive.
 
 “Unique” below means the complete HTML has a content hash not shared by another inventoried build after normalizing only the `const PREVIEW_BUILD = "…"` declaration. It is a byte-level implementation distinction, not a claim that every difference is behaviorally meaningful.
 
@@ -15,14 +15,19 @@ QA Studio imports only the source named by `preview/current-preview.ts`. The act
 
 | Filename | Bytes | Declared build | Location | Role |
 |---|---:|---:|---|---|
-| `turbo-preview-7.16.21.html` | 685,968 | 7.16.21 | `preview/` | Current patch. Carries 7.16.20 forward with only `PREVIEW_BUILD` updated; host downgrades oversized teaser-logo findings only when every applicable first-view total is below 500,000 bytes and excludes peel logos from that rule (D137). |
+| `turbo-preview-7.17.4.html` | 748,809 | 7.17.4 | `preview/` | Current PATCH. Carries 7.17.3 forward; Dotter retailer data uses the authored frame, nested scroll wrapper, flex rows, production card attributes, and matching rating SVG structure (D144). |
+| `turbo-preview-7.17.3.html` | 743,436 | 7.17.3 | `preview/` | Retained PATCH. Carries 7.17.2 forward; Dotter token updates preserve authored inline text runs and dynamic ratings render from offer data, including empty-field handling (D143). |
+| `turbo-preview-7.17.2.html` | 738,285 | 7.17.2 | `preview/` | Retained PATCH. Carries 7.17.1 forward; Dotter feed normalization handles null ratings, missing current prices, legacy product images, and empty retailer offers, while compact Fit sizing follows rendered stage width (D142). |
+| `turbo-preview-7.17.1.html` | 737,730 | 7.17.1 | `preview/` | Retained PATCH. Child-derived group tops retain the mobile sibling video-flow delta; CTV/OTT sidecars under `__MACOSX` and filenames prefixed `._` are excluded from video checks (D139). Generic Dotter data overlays match retailer logo scale and CTA/card spacing across detected sizes (D141). |
+| `turbo-preview-7.17.0.html` | 691,254 | 7.17.0 | `preview/` | Retained MINOR. Compare circular progress and autoplay start paused and transfer to the selected ad size; Single view and D103 audio selection remain unchanged (D138). |
+| `turbo-preview-7.16.21.html` | 685,968 | 7.16.21 | `preview/` | Retained patch. Carries 7.16.20 forward with only `PREVIEW_BUILD` updated; host downgrades oversized teaser-logo findings only when every applicable first-view total is below 500,000 bytes and excludes peel logos from that rule (D137). |
 | `turbo-preview-7.16.20.html` | 685,968 | 7.16.20 | `preview/` | Retained patch. Carries 7.16.19 forward with only `PREVIEW_BUILD` updated; host first-view totals include selected images plus teaser logos and exclude video, poster, fonts, and CSS/JS (D136). |
 | `turbo-preview-7.16.19.html` | 685,968 | 7.16.19 | `preview/` | Retained patch. Adds per-size first-view summaries and direct inventory filter; the original poster-inclusive calculation is superseded by D136. |
-| `turbo-preview-7.16.18.html` | 685,968 | 7.16.18 | `preview/` | Retained patch. Package videos receive duration metadata; displayed sizes use decimal units and findings retain exact threshold bytes (D134). |
-| `turbo-preview-7.16.17.html` | 685,968 | 7.16.17 | `preview/` | Retained patch. Reuses initial ZIP bytes for map-asset extraction, avoiding a second full read during package loading (D133). |
-| `turbo-preview-7.16.16.html` | 685,968 | 7.16.16 | `preview/` | Retained patch. Defers visible-tab focus checks until browser focus restoration settles, preventing playback from remaining gated off (D132). |
-| `turbo-preview-7.16.15.html` | 685,968 | 7.16.15 | `preview/` | Retained patch. Replaces direct host playback access and top-document focus inspection with token-checked playback/focus messages; carries the renderer forward with the shared lifecycle change (D131). |
-| `turbo-preview-7.16.14.html` | 686,959 | 7.16.14 | `preview/` | Retained patch. Removes wildcard renderer CORS headers and validates render request origins; carries 7.16.13 forward with only the build identity updated (D130). |
+| `turbo-preview-7.16.18.html` | 685,968 | 7.16.18 | `preview/archive/` | Archived patch. Package videos receive duration metadata; displayed sizes use decimal units and findings retain exact threshold bytes (D134). |
+| `turbo-preview-7.16.17.html` | 685,968 | 7.16.17 | `preview/archive/` | Archived patch. Reuses initial ZIP bytes for map-asset extraction, avoiding a second full read during package loading (D133). |
+| `turbo-preview-7.16.16.html` | 685,968 | 7.16.16 | `preview/archive/` | Archived patch. Defers visible-tab focus checks until browser focus restoration settles, preventing playback from remaining gated off (D132). |
+| `turbo-preview-7.16.15.html` | 685,968 | 7.16.15 | `preview/archive/` | Archived patch. Replaces direct host playback access and top-document focus inspection with token-checked playback/focus messages; carries the renderer forward with the shared lifecycle change (D131). |
+| `turbo-preview-7.16.14.html` | 686,959 | 7.16.14 | `preview/archive/` | Archived patch. Removes wildcard renderer CORS headers and validates render request origins; carries 7.16.13 forward with only the build identity updated (D130). |
 | `turbo-preview-7.16.13.html` | 686,959 | 7.16.13 | `preview/archive/` | Archived patch. Carries 7.16.12 forward; host CTV/OTT workflow state is isolated in `features/ctv-ott/use-ctv-ott-workflow.ts` (D129). |
 | `turbo-preview-7.16.12.html` | 686,959 | 7.16.12 | `preview/archive/` | Archived patch. Carries 7.16.11 forward; host teaser lifecycle is isolated in `features/teasers/use-teaser-workflow.ts` (D128). |
 | `turbo-preview-7.16.11.html` | 686,959 | 7.16.11 | `preview/archive/` | Historical patch. Carries 7.16.10 forward with only the build identity updated; host Overview, Findings, and Assets presentation is extracted into typed feature components (D127). |
@@ -121,10 +126,11 @@ The groups above were compared across the full file after normalizing only the b
 
 ## Cleanup disposition
 
-- **Current/runtime-retained:** `preview/turbo-preview-7.16.20.html`, `preview/turbo-preview-7.16.19.html`, `preview/turbo-preview-7.16.18.html`, `preview/turbo-preview-7.16.17.html`, `preview/turbo-preview-7.16.16.html`, `preview/turbo-preview-7.16.15.html`, `preview/turbo-preview-7.16.14.html`, and `preview/current-preview.ts`. The pointer selects 7.16.20; 7.16.17, 7.16.16, 7.16.15, and 7.16.14 remain pending cleanup approval.
-- **Cleanup review (2026-11-30):** `preview/turbo-preview-7.16.15.html` is now outside the current two-predecessor window and can move to `preview/archive/` after approval.
-- **Cleanup review (2026-11-29):** `preview/archive/turbo-preview-7.16.13.html` and `preview/archive/turbo-preview-7.16.12.html` are outside the current two-predecessor window and have no direct code or test imports. Builds 7.16.12, 7.16.13, and 7.16.14 have identical HTML after normalizing `PREVIEW_BUILD`; 7.16.14 remains active and 7.16.12/13 were archived with approval, not deleted. Their version history remains documented.
-- **Older patch files:** 7.16.13 and all earlier builds are stored under `preview/archive/` and are not runtime imports.
+- **Runtime and quick-comparison retained:** `preview/turbo-preview-7.17.4.html`, `preview/turbo-preview-7.17.3.html`, `preview/turbo-preview-7.17.2.html`, `preview/turbo-preview-7.17.1.html`, and `preview/current-preview.ts`. The pointer selects 7.17.4; 7.17.3 and 7.17.2 are the two immediate comparison builds. Build 7.17.1 and earlier active-folder builds remain candidates for archive cleanup after user review.
+- **Cleanup review:** `preview/turbo-preview-7.16.21.html`, `preview/turbo-preview-7.16.20.html`, and `preview/turbo-preview-7.16.19.html` are outside that comparison window and have no direct runtime or test imports. Archive them after the user reviews the retained build list.
+- **Archived after cleanup review:** `preview/turbo-preview-7.16.14.html` through `preview/turbo-preview-7.16.18.html` are now under `preview/archive/`.
+- **Cleanup review (2026-11-29):** `preview/archive/turbo-preview-7.16.13.html` and `preview/archive/turbo-preview-7.16.12.html` are outside the current two-predecessor window and have no direct code or test imports. Builds 7.16.12, 7.16.13, and 7.16.14 have identical HTML after normalizing `PREVIEW_BUILD`; 7.16.12/13 were archived with approval, not deleted, and 7.16.14 was archived in a later review. Their version history remains documented.
+- **Older patch files:** 7.16.14 and earlier builds are stored under `preview/archive/` and are not runtime imports.
 - **Archived:** historical releases, including the preserved 7.11.1 baseline.
 - **Removed:** none.
 - **Retained duplicate baselines:** 7.8.1/7.8.2, 7.8.15/7.8.16, and 7.9.7/7.9.8 remain because documentation or regression tests distinguish their release identities.

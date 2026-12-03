@@ -3,8 +3,8 @@
 **Status:** Evidence-backed parity contract
 **Observed build:** Turbo Preview `7.9.11`
 **Observed:** 2026-10-14 (Asia/Kolkata)
-**Implementation build:** Turbo Preview `7.9.11`, validated 2026-10-14
-**Production references:** supplied live mobile-expandable ad (`mediaDataID=14185590`), production component bundle `3.13.11-8`, and `vdx-container-turbo.js` `3.13.8-0`
+**Implementation build:** Turbo Preview `7.17.1`, validated 2026-12-01
+**Production references:** supplied live mobile-expandable ad (`mediaDataID=14185590`), production component bundle `3.13.11-8` plus `vdx-components-turbo.js` `3.13.12-3`, and `vdx-container-turbo.js` `3.13.8-0`
 **Package evidence:** Tryngolza, Ipsen, TRYPTYR and Alprolix, plus the earlier Vonjo expanded-main-unit inspection
 **Current scope:** Expanded main unit only. The teaser/collapsed placement is
 out of scope and must remain unchanged.
@@ -217,6 +217,12 @@ branches. For a 241px source video, the responsive height is approximately
 211.16px and the branch delta is `-30px`. The branch wrapper and its descendants
 resolve to one effective movement; descendant-local gaps are not compressed or
 shifted a second time.
+
+When a sibling branch group replaces its ordinary bounds with a child-derived
+background box, apply the same video-flow delta to that replacement top before
+rebasing it relative to its parent. This keeps the background group attached to
+the shifted branch. Do not separately offset the background asset; the authored
+428px view receives no delta.
 
 Contained video does not scale to 375px. It retains its authored dimensions and
 uses the same left/center/right anchor as other leaves, keeping a centered video

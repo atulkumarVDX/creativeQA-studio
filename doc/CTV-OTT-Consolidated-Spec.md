@@ -1,6 +1,6 @@
 # CTV/OTT preview — consolidated design and technical specification
 
-**Current implementation:** Turbo QA Studio 7.16.17 · 2026-11-29.
+**Current implementation:** Turbo QA Studio 7.17.1 · 2026-12-01 (D139–D140).
 **Authority:** This document describes the local FFmpeg preview, not every publisher or After Effects delivery workflow. The implementation is `scripts/ctv-ott-renderer.mjs`, `scripts/feedback-service.mjs`, `scripts/preview-stack.mjs`, `app/page.tsx`, `vite.config.ts` and `preview/current-preview.ts`.
 
 ## Scope and source priority
@@ -18,10 +18,10 @@ Reference material, relative to the workspace parent:
 
 ## Experience and service architecture
 
-1. On ZIP upload, the app detects visible artboards named with a `ctv`, `ott` or `ctvott` prefix followed by `_` or end-of-name. It offers View CTV, View OTT or View CTV/OTT. CTV and OTT renders start automatically; opening the view after an error retries with the retained package.
+1. On ZIP upload, the app detects visible artboards named with a `ctv`, `ott` or `ctvott` prefix followed by `_` or end-of-name. It offers View CTV, View OTT or View CTV/OTT. CTV and OTT renders start automatically; opening the view after an error retries with the retained package. A renderer health check is bounded to 15 seconds and each render to 10 minutes; timeout or disconnection cancels the in-flight renderer process instead of leaving an indefinite loading state.
 2. The view reports rendering, unavailable and missing-assets states. A completed preview appears in a native video player with controls, autoplay muted, loop, inline playback and `nodownload` controls. The browser holds an object URL; the panel offers no MP4 download action.
 3. The browser calls same-origin `/api/ctv-ott/health` and `/api/ctv-ott/render?format=ctv|ott`. Vite proxies these to the local renderer at `127.0.0.1:4177`, including when QA Studio is opened at `localhost:5173`.
-4. `npm run dev` and `npm start` launch the renderer and app together through `scripts/preview-stack.mjs`. Both the stack launcher and renderer load the project's optional `.env.local`; the renderer therefore receives Notion settings if started directly as well. FFmpeg/ffprobe must be on `PATH`. A static `dist/` deployment by itself cannot render CTV/OTT; it needs an equivalent renderer service and proxy. The renderer health build, preview HTML badge and current pointer should all read **7.16.17**.
+4. `npm run dev` and `npm start` launch the renderer and app together through `scripts/preview-stack.mjs`. Both the stack launcher and renderer load the project's optional `.env.local`; the renderer therefore receives Notion settings if started directly as well. FFmpeg/ffprobe must be on `PATH`. A static `dist/` deployment by itself cannot render CTV/OTT; it needs an equivalent renderer service and proxy. The renderer health build, preview HTML badge and current pointer should all read **7.17.1**.
 5. Subprocess stderr capture is bounded to its most recent 64 KiB. FFmpeg can emit verbose diagnostics during rendering; retaining the entire stream can exceed Node's maximum string length and terminate the local renderer. The bounded tail preserves recent error context without allowing output volume to grow for the life of the process. A renderer failure affects CTV/OTT rendering only; the app remains available for other review features.
 
 6. The companion service routes `/feedback/upload`, `/notion/pilot-session`, and `/notion/feedback-submission` to `scripts/feedback-service.mjs`. That module owns request limits, origin checks, payload validation, and Box/Notion API calls. The renderer retains `/health` and `/render`; the JSON response helper is shared through dependency injection. The extraction preserves existing endpoints and response contracts.
@@ -33,6 +33,7 @@ Reference material, relative to the workspace parent:
 | ZIP and `export.json` | The renderer reads `rawLayers` and `document.artboards`; a loose PSD, AE file or video is not a substitute. |
 | Visible requested artboard | First visible artboard whose name begins with `ctv` or `ott` for the requested format. Bounds must be **1920×1080**. |
 | `video` group | The group's video layer must resolve to a package video file, by literal name or exported `-<layerID>` suffix. A `frame` child supplies the final inset bounds. Missing either is an error; there is no default-video fallback. |
+| macOS metadata | Package discovery excludes every path under `__MACOSX` and filenames beginning `._` before resolving raster or video assets. AppleDouble files cannot be selected as FFmpeg inputs or contribute to aggregate video size/duration checks; real package videos, including the export-referenced source, remain probed and validated. |
 | `Screen1` | Optional `peel` and `peelLogo` images from the package. |
 | `Screen2` | Required full-canvas base (`foreground` preferred for CTV; `background` for OTT; the other is fallback). Optional `noPhone Frame`, `QRCode` and `bringItAlive` overlays. |
 | CTV `Screen3` | When present, `background`/`foreground` base and `noPhone Frame`, `QRCode`, `bringItAlive`, `tagLine`, `scanAnchor` are package assets. Grouped expansion requires the Screen 2 QR/frame and Screen 3 large frame/QR/CTA. |
@@ -95,7 +96,8 @@ QR artwork and backing are scaled independently into one fixed square and moved 
 | Frame rate | `30000/1001` (~29.97 fps). |
 | Audio | Optional source stream (`0:a?`); AAC **320 kbps**, **48 kHz stereo**. |
 | Renderer | FFmpeg/ffprobe on `PATH`; no AE runtime. |
-| Failure | Missing required scene/video/frame, unsupported size, duration or render errors return a descriptive failure (HTTP 422 for package/render errors). No creative fallback. |
+| Render deadline | **10 minutes** per render. The browser and renderer enforce the deadline; the renderer aborts its active subprocess and returns HTTP 504 when it expires. Client disconnects also cancel active subprocesses. |
+| Failure | Missing required scene/video/frame, unsupported size or duration errors return a descriptive failure (HTTP 422). Render deadline errors return HTTP 504; the UI transitions to an actionable error instead of remaining in the loading state. No creative fallback. |
 
 The CLI verification form is `node scripts/ctv-ott-renderer.mjs render package.zip ctv|ott output.mp4`. Checks are `npm test`, `npm run build`, three representative package renders, and visual checkpoints around 3–4 s, the 21–23 s glass transition in a 30 s CTV, the late scan cue and final QR/CTA. Structural assertions are in `tests/structure/ctv-ott.test.mjs`.
 

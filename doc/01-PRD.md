@@ -1,9 +1,9 @@
 # 01 — Product Requirements Document — Turbo Export Preview
 
-> **Current release: 7.16.21** — `preview/turbo-preview-7.16.21.html`. The Assets view reports an oversized teaser logo as a warning when every applicable first-view total is below 500,000 bytes.
+> **Current release: 7.17.1** — `preview/turbo-preview-7.17.1.html`. Mobile-expandable child-derived group positions preserve the sibling video-flow delta; CTV/OTT file discovery excludes macOS metadata and render operations have bounded deadlines (D139–D140).
 
-**Doc version:** 1.9.23
-**Reflects build:** `preview/turbo-preview-7.16.21.html` @ **v7.16.21** (current); historical baselines are described below.
+**Doc version:** 1.9.25
+**Reflects build:** `preview/turbo-preview-7.17.1.html` @ **v7.17.1** (current); historical baselines are described below.
 **Last updated:** 2026-12-01
 **Status:** ⚠️ Reconstructed baseline — see `04-Decisions-Log.md` § D000. Product goals/personas below are inferred from code behavior and comments (e.g. references to "Creative State Manager", "PSD_Design_Guidelines.docx", QC framing), not from an original PRD.
 
@@ -35,7 +35,7 @@ Creative QA / production coordinators reviewing an export package across:
 | **Form factor** | `index.html` + `preview.js`, opened via `file://` next to the unzipped export folder | Single self-contained `.html` file (works as a Claude artifact or any static host) |
 | **Input** | Pick `export.json`; PNGs/fonts/video must already sit alongside it on disk | Drop/pick a `.zip` of the whole package; unzipped and resolved to blob URLs entirely in-browser |
 | **Best for** | Local, filesystem-based QC workflows | Sharing a preview without asking someone to unzip anything locally; artifact/chat-embedded workflows |
-| **Current version** | v1.0.0 | v7.16.21 (current source: `preview/turbo-preview-7.16.21.html`) |
+| **Current version** | v1.0.0 | v7.17.1 (current source: `preview/turbo-preview-7.17.1.html`) |
 
 Both exist because they serve different delivery contexts, not because one is meant to replace the other — but see `02-Technical-Spec.md` §7: they currently share **duplicated**, not shared, engine code, and have drifted in capability (§6 below).
 
@@ -50,8 +50,9 @@ Both exist because they serve different delivery contexts, not because one is me
 7. **Nothing is uploaded anywhere** — the Turbo Preview Artifact explicitly advertises this in its own drop-zone copy ("Processed locally in your browser. Nothing is uploaded," as of v7.6.0's drop-zone copy revision); this is a stated privacy/trust requirement, not an implementation detail, and must be preserved verbatim in intent through any future drop-zone redesign.
 8. **Authored blank paragraphs are preserved** — an explicit empty paragraph in PSD copy must retain one line of vertical space instead of collapsing in the HTML preview (D036).
 9. **Known text-fidelity limitations are disclosed, not hidden** (Artifact line) — Optical-kerning risks receive a dotted amber in-canvas marker and package-wide panel entry; genuine measurement failures receive a dashed red in-canvas marker and a panel entry for the rendered state. This baseline disclosure is always on. `?textQA=1` additionally runs the eager audit across every valid artboard × tab × slide and enables catalog-oriented diagnostics; it is not required to discover ordinary findings. See `02-Technical-Spec.md` §4.5 (D037, D042).
-10. **Mobile-expandable responsive flow is structural, not campaign-specific** (Artifact line) — in the 375×622 view, qualifying full-width video is resized proportionally and its rounded height delta is applied once to each direct sibling branch. Descendants preserve local spacing, while contained video and unrelated structures remain unchanged (D067/D068).
+10. **Mobile-expandable responsive flow is structural, not campaign-specific** (Artifact line) — in the 375×622 view, qualifying full-width video is resized proportionally and its rounded height delta is applied once to each direct sibling branch, including when a branch group uses child-derived background bounds for its position. Descendants preserve local spacing, while contained video and unrelated structures remain unchanged (D067/D068/D139).
 11. **Outbound interaction is a QA check, not tracking** (Artifact line, v7.13.0/7.13.10) — a group named `buttonN` with a positive integer suffix and one direct frame, plus the documented `button-clientLogo` role, opens `https://www.vdx.tv/` in a new tab so reviewers can confirm outbound interaction. The optional CTA image/Smart Object background follows the authoring contract and is named `background`. Internal navigation, gallery controls, and map image buttons keep their own behavior. Decorative logo artwork is not made clickable by appearance alone. The destination is a default preview target; it is not read from or written to the package, and no pixel or click-tracking event is sent (D077/D091).
+12. **Compare playback is size-exclusive** (Artifact line, v7.17.0) — circular gallery playback starts paused for every ad size. Pressing play assigns progress and autoplay to that size; pressing play on another size transfers playback. Compare playback selection is independent of D103 audio selection. Single view retains its existing playback behavior (D138).
 
 ## 6. Feature parity gaps (current state, not aspirational)
 
@@ -78,7 +79,7 @@ The two products — and the several generations within the Artifact line — ar
 
 ## 8. Versioning
 
-See `05-Docs-Maintenance.md` for the semver policy. The active QA Studio build uses the versioned preview artifact selected through `preview/current-preview.ts`; the legacy standalone line is historical and is not an active workspace entry point. The current build is 7.16.21. v7.7.0 remains the historical MINOR release that formally introduced the mobile-instream Fit/1× capability alongside PATCH-level disclosure and registration-mark corrections.
+See `05-Docs-Maintenance.md` for the semver policy. The active QA Studio build uses the versioned preview artifact selected through `preview/current-preview.ts`; the legacy standalone line is historical and is not an active workspace entry point. The current build is 7.17.1. v7.7.0 remains the historical MINOR release that formally introduced the mobile-instream Fit/1× capability alongside PATCH-level disclosure and registration-mark corrections.
 
 ## 9. Release invariants
 

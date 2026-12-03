@@ -28,6 +28,7 @@ const MAX_PACKAGE_BYTES = 600 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 const FPS = "30000/1001";
 const MAX_DURATION = 270;
+const RENDER_TIMEOUT_MS = 10 * 60 * 1000;
 
 // The QR panel is authored as a 1280x720 Lottie subcomposition. Its absolute
 // placement in the final CTV frame comes from export.json; these values define
@@ -99,15 +100,29 @@ function qrMappedEase(sizeFraction, sizeHandles, positionHandles) {
 
 function run(command, args, options = {}) {
   return new Promise((resolveRun, rejectRun) => {
-    const child = spawn(command, args, { ...options, shell: false });
+    const { signal, ...spawnOptions } = options;
+    const child = spawn(command, args, { ...spawnOptions, ...(signal ? { signal } : {}), shell: false });
     let stdout = "";
     let stderr = "";
+    let settled = false;
+    function rejectOnce(error) {
+      if (settled) return;
+      settled = true;
+      rejectRun(signal?.aborted && signal.reason instanceof Error ? signal.reason : error);
+    }
     child.stdout?.on("data", chunk => { stdout += chunk; });
     child.stderr?.on("data", chunk => { stderr = appendBoundedOutput(stderr, chunk); });
-    child.on("error", rejectRun);
+    child.on("error", rejectOnce);
     child.on("close", code => {
-      if (code === 0) resolveRun({ stdout, stderr });
-      else rejectRun(new Error(`${basename(command)} exited with code ${code}\n${stderr.slice(-8000)}`));
+      if (signal?.aborted) {
+        rejectOnce(new Error(`${basename(command)} was cancelled.`));
+      } else if (code === 0) {
+        if (settled) return;
+        settled = true;
+        resolveRun({ stdout, stderr });
+      } else {
+        rejectOnce(new Error(`${basename(command)} exited with code ${code}\n${stderr.slice(-8000)}`));
+      }
     });
   });
 }
@@ -121,11 +136,18 @@ async function commandExists(command) {
   }
 }
 
+function isMacOSMetadataFile(file) {
+  const pathParts = file.split(/[\\/]/);
+  return pathParts.at(-1)?.startsWith("._") === true
+    || pathParts.some(part => part.toLowerCase() === "__macosx");
+}
+
 async function walkFiles(root) {
   const output = [];
   async function walk(folder) {
     for (const name of await readdir(folder)) {
       const filePath = join(folder, name);
+      if (isMacOSMetadataFile(filePath)) continue;
       const info = await stat(filePath);
       if (info.isDirectory()) await walk(filePath);
       else output.push(filePath);
@@ -133,6 +155,13 @@ async function walkFiles(root) {
   }
   await walk(root);
   return output;
+}
+
+function isPackageVideoFile(file) {
+  const pathParts = file.split(/[\\/]/);
+  const fileName = pathParts.at(-1) || "";
+  return /\.(?:mp4|webm|mov|m4v)$/i.test(fileName)
+    && !isMacOSMetadataFile(file);
 }
 
 function unit(value) {
@@ -770,26 +799,34 @@ function buildFilter(model, inputs, duration) {
   return graph.join(";");
 }
 
-async function probeDuration(file) {
+async function probeDuration(file, signal) {
   const result = await run("ffprobe", [
     "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", file
-  ]);
+  ], { signal });
   return Number.parseFloat(result.stdout.trim());
 }
 
-async function renderPackage(zipPath, format, outputPath) {
-  const workDir = await mkdtemp(join(tmpdir(), "turbo-video-render-"));
+async function renderPackage(zipPath, format, outputPath, { signal: requestSignal } = {}) {
+  const timeoutController = new AbortController();
+  const timeoutError = new Error("CTV/OTT rendering exceeded the 10-minute limit. The render was stopped.");
+  timeoutError.name = "TimeoutError";
+  const timeout = setTimeout(() => timeoutController.abort(timeoutError), RENDER_TIMEOUT_MS);
+  const signal = requestSignal
+    ? AbortSignal.any([requestSignal, timeoutController.signal])
+    : timeoutController.signal;
+  let workDir;
   try {
+    workDir = await mkdtemp(join(tmpdir(), "turbo-video-render-"));
     const unpacked = join(workDir, "package");
     await mkdir(unpacked);
-    await run("/usr/bin/unzip", ["-q", zipPath, "-d", unpacked]);
+    await run("/usr/bin/unzip", ["-q", zipPath, "-d", unpacked], { signal });
     const files = await walkFiles(unpacked);
-    const videoFiles = files.filter(file => /\.(?:mp4|webm|mov|m4v)$/i.test(file));
+    const videoFiles = files.filter(isPackageVideoFile);
     const videoSizes = await Promise.all(videoFiles.map(file => stat(file)));
     if (videoSizes.reduce((sum, file) => sum + file.size, 0) > MAX_VIDEO_BYTES)
       throw new Error("All videos combined exceed the maximum 500 MiB size.");
     for (const videoFile of videoFiles) {
-      const videoDuration = await probeDuration(videoFile);
+      const videoDuration = await probeDuration(videoFile, signal);
       if (videoDuration > MAX_DURATION) throw new Error("Video exceeds 4 minutes 30 seconds. Escalate to the AdEx team.");
     }
     const exportPath = files.find(file => basename(file).toLowerCase() === "export.json");
@@ -799,7 +836,7 @@ async function renderPackage(zipPath, format, outputPath) {
     if (model.width !== 1920 || model.height !== 1080) {
       throw new Error(`${format.toUpperCase()} must be authored at 1920×1080; found ${model.width}×${model.height}.`);
     }
-    const duration = await probeDuration(model.videoFile);
+    const duration = await probeDuration(model.videoFile, signal);
     if (!Number.isFinite(duration) || duration <= 0) throw new Error("The CTV/OTT source video has no readable duration.");
     if (duration > MAX_DURATION) throw new Error(`Source video exceeds the ${MAX_DURATION}-second CTV/OTT limit. Escalate to the AdEx team.`);
     const inputs = ffmpegInputs(model);
@@ -826,10 +863,11 @@ async function renderPackage(zipPath, format, outputPath) {
       "-movflags", "+faststart",
       outputPath
     );
-    await run("ffmpeg", args);
+    await run("ffmpeg", args, { signal });
     return outputPath;
   } finally {
-    await rm(workDir, { recursive: true, force: true });
+    clearTimeout(timeout);
+    if (workDir) await rm(workDir, { recursive: true, force: true });
   }
 }
 
@@ -877,9 +915,19 @@ async function handleRender(request, response, url) {
   const requestDir = await mkdtemp(join(tmpdir(), "turbo-preview-request-"));
   const zipPath = join(requestDir, "package.zip");
   const outputPath = join(requestDir, `turbo_${format}_preview.mp4`);
+  const renderController = new AbortController();
+  let clientDisconnected = false;
+  const abortOnDisconnect = () => {
+    if (response.writableEnded || renderController.signal.aborted) return;
+    clientDisconnected = true;
+    renderController.abort(new Error("CTV/OTT render client disconnected."));
+  };
+  request.once("aborted", abortOnDisconnect);
+  response.once("close", abortOnDisconnect);
   try {
     await receivePackage(request, zipPath);
-    await renderPackage(zipPath, format, outputPath);
+    await renderPackage(zipPath, format, outputPath, { signal: renderController.signal });
+    if (renderController.signal.aborted) throw renderController.signal.reason;
     const info = await stat(outputPath);
     response.writeHead(200, {
       "Content-Type": "video/mp4",
@@ -892,7 +940,11 @@ async function handleRender(request, response, url) {
     stream.on("close", () => rm(requestDir, { recursive: true, force: true }));
   } catch (error) {
     await rm(requestDir, { recursive: true, force: true });
-    jsonResponse(response, 422, { error: error?.message || String(error) });
+    if (clientDisconnected || response.destroyed) return;
+    jsonResponse(response, error?.name === "TimeoutError" ? 504 : 422, { error: error?.message || String(error) });
+  } finally {
+    request.off("aborted", abortOnDisconnect);
+    response.off("close", abortOnDisconnect);
   }
 }
 

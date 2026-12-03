@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const html = readFileSync('preview/archive/turbo-preview-7.13.9.html', 'utf8');
+const pointer = readFileSync('preview/current-preview.ts', 'utf8');
+const currentPreviewPath = pointer.match(/path: "([^"]+)"/)?.[1];
+assert.ok(currentPreviewPath, 'current preview pointer must declare an HTML build path');
+const html = readFileSync(currentPreviewPath, 'utf8');
 const script = html.match(/<script>\s*(const PREVIEW_BUILD[\s\S]*?)<\/script>/)[1];
 const context = vm.createContext({ window: {}, console: { log() {} } });
 vm.runInContext(script, context);
@@ -95,9 +98,4 @@ test('outgoing original media is suspended, while only the transition clone is m
   assert.match(html, /P\.pauseMediaInTree\(slide\);\s*const outgoing = slide\.cloneNode\(true\)/);
   assert.doesNotMatch(html, /slide\.querySelectorAll\("video"\)\.forEach\(video => \{\s*video\.muted/);
   assert.doesNotMatch(html, /pointerdown", \(\) => P\.setVideoAudioEnabled\(true\)/);
-});
-
-test('7.13.8 retains the prior release source exactly', async () => {
-  const { createHash } = await import('node:crypto');
-  assert.equal(createHash('sha256').update(readFileSync('preview/archive/turbo-preview-7.13.7.html')).digest('hex'), 'af32cf45f5b3586025b0731db1da33a400b45a17062a6ebd64ce32c1bc44ec0c');
 });

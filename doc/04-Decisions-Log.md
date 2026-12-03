@@ -1,10 +1,10 @@
 # 04 — Decisions Log — Turbo Export Preview
 
-> **Current release: 7.16.21** — `preview/turbo-preview-7.16.21.html`. Oversized teaser logos are warnings only when every applicable first-view total is below 500,000 bytes.
+> **Current release: 7.17.4** — `preview/turbo-preview-7.17.4.html`. Mobile sibling-flow positioning, CTV/OTT video discovery, and Dotter feed normalization, production retailer structure, token text, and rating rendering corrections (D139–D144).
 
-**Doc version:** 1.9.23
-**Reflects build:** `preview/turbo-preview-7.16.21.html` @ **v7.16.21** (current); historical baselines are described below.
-**Last updated:** 2026-12-01
+**Doc version:** 1.9.28
+**Reflects build:** `preview/turbo-preview-7.17.4.html` @ **v7.17.4** (current); historical baselines are described below.
+**Last updated:** 2026-12-03
 **Status:** ⚠️ Reconstructed from source-code comments and diffing three source files. No prior doc set was found in this workspace or project folder. This is a new baseline, not a recovered history — see the note at the bottom.
 
 **Historical screenshot release:** `preview/archive/turbo-preview-7.9.11.html`. The main sections below preserve the 7.7.0 baseline; historical capture decisions are recorded below and in `08-Screenshot-Capture-Tool.md`.
@@ -1197,3 +1197,73 @@ Validation and remaining limitations are recorded with the 7.15.10 build invento
 **Versioning:** Patch build 7.16.21 based on 7.16.20. The embedded renderer is carried forward with only `PREVIEW_BUILD` updated; the severity adjustment is in the QA Studio host.
 
 **Validation:** All 292 tests pass, including regression coverage that oversized peel logos do not generate teaser-logo-size findings; typecheck, production build, focused ESLint, and `git diff --check` pass. Three prescribed sample ZIPs were analyzed; the under-budget teaser-logo violation in one is a warning. The 7.16.21 artifact is 685,968 bytes and matches 7.16.20 after normalizing only `PREVIEW_BUILD`; the current pointer and artifact identity agree.
+
+## D138 — [Main Unit] Make Compare circular playback size-exclusive (7.17.0)
+
+**Evidence:** Compare-mode circular controls currently start each size's gallery progress and autoplay independently. Only the first size is allowed to advance the synchronized slide selection, leaving other visible progress clocks running without ownership of autoplay.
+
+**Decision:** In Compare, every size's circular playback starts paused. Activating a size assigns progress and autoplay to that size; activating another size transfers the owner and pauses the previous size's clocks and associated videos. The selected owner may advance the existing shared slide selection. Videos without a matching circular control retain their existing behavior. This playback owner is independent of D103's one-size audio selection. Switching to Single view restores the prior controlled-video play intent and the established image-timer behavior. Package replacement resets the Compare playback owner.
+
+**Versioning:** MINOR build 7.17.0 based on user-confirmed 7.16.21, as required for a backward-compatible capability by the release policy. Promote the standalone HTML and `preview/current-preview.ts`.
+
+**Validation:** The focused playback/progress/pointer suite passes 48/48. Circular-control regression checks pass for Natera Signatera, Cosentyx DTC, and Cosentyx HCP. TypeScript check and production build pass; inline scripts parse. ESLint exits successfully with 13 pre-existing warnings, and the production build retains its large-chunk advisory. The full suite reports 180/200 passing; its 20 failures are `ENOENT` errors for historical preview HTML fixtures absent from `preview/archive/`. The 7.17.0 artifact is 691,254 bytes and the pointer/build identity agree; 7.16.21 remains unchanged.
+
+## D139 — [Preview/CTV-OTT] Preserve mobile branch flow and ignore macOS video sidecars (7.17.1)
+
+**Evidence:** The Academy export's 428×622 `button-clientLogo` is under a `CanvasDesign` sibling branch of its full-width video. At 375px, the branch receives the documented `-30px` flow delta, but the logo group's child-background geometry override restored its authored top. CTV/OTT ZIP discovery also treated `__MACOSX/._video1.mp4` as media and passed it to ffprobe, although it is an AppleDouble metadata sidecar rather than the referenced video.
+
+**Decision:** When a retained group replaces its regular top with a child-derived background top, apply the existing responsive sibling delta to that replacement top once, before parent-relative rebasing. Keep authored 428px positions and unrelated branches unchanged. Exclude video paths under `__MACOSX` and filenames prefixed `._` from aggregate size and duration validation; preserve probing of real package videos and the export-referenced source. Do not key either rule to the package, asset name, layer ID, or coordinates.
+
+**Versioning:** Patch build 7.17.1 based on 7.17.0. Promote the standalone preview and `preview/current-preview.ts`; the companion CTV/OTT renderer derives its health build from that pointer.
+
+**Validation:** Focused mobile/video/pointer tests pass 13/13, including real FFmpeg/ffprobe coverage for valid video plus sidecars and malformed video. TypeScript, production build, ESLint, and `git diff --check` pass; ESLint reports 13 existing warnings and the build retains its existing large-chunk advisory. The full suite reports 184/204 passing; all 20 failures are missing historical preview fixtures under `preview/archive/`. The independent IONIS CTV package rendered successfully and its 30.03-second output passed ffprobe. Academy and Cosentyx renders were denied and not retried. The 7.17.1 artifact is 691,301 bytes, and the current pointer and build identity agree.
+
+## D140 — [CTV/OTT] Exclude macOS artwork sidecars and bound render time
+
+**Evidence:** The Academy package's actual 30.03-second, 1920×1080 CTV video probes successfully, but its ZIP also contains 212-byte AppleDouble PNG files under `__MACOSX`. A render reproduction showed FFmpeg opening these files as artwork inputs through the layer-ID suffix lookup and producing no output for more than five minutes. Package discovery had excluded metadata only from video validation, not from raster asset resolution. Neither the browser requests nor renderer subprocesses had a deadline, so this state could persist indefinitely.
+
+**Decision:** Exclude every `__MACOSX` path and `._` file from recursive package discovery before resolving any raster or video asset. Keep valid package videos and malformed-video validation unchanged. Bound renderer health checks to 15 seconds and each CTV/OTT render to 10 minutes; propagate cancellation to subprocesses on timeout or client disconnect. Return HTTP 504 and a visible UI error on render timeout rather than leaving the loading state active. This remains a global package rule, not an Academy-specific workaround.
+
+**Versioning:** Apply the host and renderer behavior to the user-confirmed current build 7.17.1. The standalone preview artifact and `preview/current-preview.ts` remain unchanged.
+
+**Validation:** Focused CTV/OTT tests pass 22/22, including AppleDouble asset discovery, valid video plus sidecars, malformed real video, timeout handling, and child-process cancellation. TypeScript, ESLint, production build, and `git diff --check` pass; ESLint reports 13 existing warnings and the build retains its large-chunk advisory. The full suite reports 188/208 passing; all 20 failures are `ENOENT` errors for historical preview fixtures absent from `preview/archive/`. The fixed renderer successfully produced Academy and IONIS CTV outputs; both passed ffprobe at 1920×1080 H.264, 29.97 fps, and 30.03 seconds.
+
+## D141 — [Dotter] Match production card geometry across sizes and identify package-feed mismatches (2026-12-02)
+
+- The current 7.17.1 preview applies normalized Dotter offers across detected artboards. Retailer logos are fitted to the production reference scale, cards retain a 10px minimum vertical gap, CTA text stays on one line with 1.2 line-height, and compact mobile Fit previews expose whole rows while keeping overflow scrollable. This is a generic component rule; it does not depend on a creative, package, or tab label.
+- The production 970×546 expandable Buy Online tab was inspected directly. Its retailer logo images render at 90×30px. The corresponding local preview renders them at 89.6×29.9px. Production cards use a 10px row gap, and the list viewport shows five full cards plus the beginning of the next card. Desktop preserves that partial next row; compact mobile Fit view clips to complete rows.
+- The user-provided `dotter-Vivarin.zip` contains a bundled `dotterFeed.json` with six Reese’s products; its first product has ten retailer SKUs. The artwork and production showcase are Vivarin. The package’s separate `data.json` is map POI data. The preview selects the bundled feed as package data, so this content mismatch originates in the downloaded package feed; upload the matching Vivarin JSON to inspect live Vivarin offers. Do not add product-name-specific renderer behavior to compensate for package data.
+
+**Versioning:** Apply to the user-confirmed current build 7.17.1. No build number or current-preview pointer change.
+
+**Validation:** Compared the production showcase with the local preview at 970×546 and inspected all eight detected sizes in the local preview. Verified 89.6×29.9px local retailer logos against production’s 90×30px, whole-card rows in compact mobile Fit, and single-line CTA text. The current artifact’s production build and inline-script syntax check passed; no tests were run in this review.
+
+## D142 — [Dotter] Correct token edge cases and compact preview sizing (2026-12-03)
+
+**Evidence:** The user-provided `vivarin_en_us.json` follows the documented Dotter schema and contains one product with six retailer offers. The current normalizer converted a null rating to numeric zero, used `formattedWasPrice` as the current price when `formattedPrice` was absent, and ignored the documented legacy product `imageUrl` field. A product with no usable retailer offers also left the authored retailer placeholders visible. Compact Fit behavior was selected from the authored artboard width, so a full-width artboard displayed in a narrow preview pane did not receive compact row sizing.
+
+**Decision:** Normalize null ratings/review counts as absent, use only `formattedPrice` for the current price, support legacy `imageUrl`, and hide retailer placeholders when a product has no usable offers. Base compact Fit sizing on the rendered stage width. Keep the behavior generic across feeds and artboards; do not special-case Vivarin or package identifiers.
+
+**Versioning:** Generate patch build 7.17.2 from the user-confirmed 7.17.1 source and update `preview/current-preview.ts`.
+
+**Validation:** Five focused Dotter regressions pass, including normalization of the supplied Vivarin JSON and layer-target detection in both supplied packages. Current-preview pointer checks, TypeScript, ESLint, production build, inline-script syntax, and `git diff --check` pass. ESLint reports 13 existing warnings; the build retains the existing large-chunk advisory. The full suite reports 193/213 passing; all 20 failures are `ENOENT` errors for historical preview fixtures missing under `preview/archive/`. Browser rendering with the supplied files remains unverified because the local browser file picker did not expose a usable file-selection action in this session.
+
+## D143 — [Dotter] Preserve token text styling and render dynamic ratings (2026-12-03)
+
+**Evidence:** In the user-provided production converter source, `VDXContainer.invalidate()` retains the authored HTML and `injectTemplateValues()` substitutes tokens within that markup. The two supplied production HTML captures use nested paragraph/span styling, a `$reviewCount$` token followed by literal suffix text, hidden styling for missing retailer values, and an SVG rating whose fill responds to the numeric `--rating`. The supplied desktop Expandable package has a 970×546 artboard, a 280×66 retailer card, a rating group, and five static star layers. In the 7.17.2 preview, `setDotterText()` replaced the entire text node and discarded those authored paragraph/span runs; the rating mapping did not include star layers and did not update a rating graphic.
+
+**Decision:** Preserve and update token-bearing spans in place so authored typography and literal suffixes remain intact; hide empty dynamic fields. Detect the rating group’s star layers generically and overlay a five-star graphic whose filled width follows the offer rating, hiding both static stars and missing ratings. Source colors from the authored star styling with the demonstrated production gold as a fallback. Keep the renderer behavior generic across Dotter artboards and feeds.
+
+**Versioning:** Patch build 7.17.3 based on 7.17.2. Promote the standalone preview and `preview/current-preview.ts`; retain 7.17.2 and 7.17.1 as immediate comparison builds.
+
+**Validation:** Focused Dotter tests pass 7/7, verifying styled token spans and suffixes, missing-field visibility, five-star rating wiring, the 970×546 desktop Expandable target, and package detection across `dotter-Vivarin.zip`, `vivarian_map.zip`, and `navigation_prototype_demo.zip`. The full suite reports 195/215 passing; all 20 failures are `ENOENT` errors for historical preview fixtures absent from `preview/archive/`. TypeScript and production build pass; lint reports 0 errors and 13 existing warnings, and the build retains its existing large-chunk advisory. Inline-script syntax and `git diff --check` pass. The preview’s browser rendering with the supplied production package remains visually unverified because the session’s local browser file-selection flow did not load the provided files.
+
+## D144 — [Dotter] Match production retailer container structure and clipping frame (2026-12-03)
+
+**Evidence:** The user-provided production container HTML places the retailer list inside a named `retailers` root, then `.vdx-size-full.vdx-scrollable.dotter-retailers-wrapper`, then `.dotter-retailers` with `display:flex`, `flex-wrap:wrap`, and a 10px gap. Six 280×66 retailer cards use `left:7px;top:5.625px`; CTA nodes carry `data-event="onRetailerCtaClick"` and SKU detail metadata. The rating element is 80×14 and contains the production 500×100 SVG mask; its SVG height is 100%, preserving its 70×14 intrinsic ratio. In the supplied desktop Expandable export, `retailers` layer 101594 is 295×429, while its direct `frame` child 101596 is 294×405 and directly encloses the retailer template. The 7.17.3 implementation selected the larger parent group, mounted a grid at stage level with an extreme z-index, and stretched a different rating SVG to the full 80px container.
+
+**Decision:** Prefer a direct `frame` child that tightly contains the retailer templates as the clipping viewport. Mount production-named scroll and flex wrappers inside that frame, derive card positions from the frame/template geometry, and remove source templates from the visible DOM while the data list is active (restoring them when the dynamic list is cleared). Match the production rating polygon, mask, sizing, text field names, and CTA event metadata. Do not hardcode package identifiers or stage coordinates.
+
+**Versioning:** Patch build 7.17.4 based on 7.17.3. Promote the standalone preview and current pointer; retain 7.17.3 and 7.17.2 as immediate comparisons.
+
+**Validation:** Focused Dotter and current-pointer tests pass 17/17. They check the 970×546 target, its direct 294×405 frame and 280×66 card frame, styled tokens, the production SVG contract, promoted retailer root, nested scroll/flex structure, source restoration, CTA event metadata, the supplied Vivarin token, and three sample archives. TypeScript and production build pass; lint has 0 errors and 13 existing warnings, and the build retains its large-chunk advisory. Four inline scripts parse and `git diff --check` passes. The full suite reports 196/216 passing; the 20 failures are missing historical preview files under `preview/archive/`. Browser-level visual parity remains unverified in this session.

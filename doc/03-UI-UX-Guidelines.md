@@ -1,9 +1,9 @@
 # 03 — UI/UX Guidelines — Turbo Export Preview
 
-> **Current release: 7.16.21** — `preview/turbo-preview-7.16.21.html`. An oversized teaser-logo finding is a warning when every applicable first-view total is below 500,000 bytes; otherwise it remains an error.
+> **Current release: 7.17.1** — `preview/turbo-preview-7.17.1.html`. Mobile-expandable logo backgrounds retain their shifted branch position; CTV/OTT render timeouts transition to an actionable error instead of an indefinite loading state (D139–D140).
 
-**Doc version:** 1.9.23
-**Reflects build:** `preview/turbo-preview-7.16.21.html` @ **v7.16.21** (current); historical baselines are described below.
+**Doc version:** 1.9.25
+**Reflects build:** `preview/turbo-preview-7.17.1.html` @ **v7.17.1** (current); historical baselines are described below.
 **Last updated:** 2026-12-01
 **Status:** ⚠️ Reconstructed baseline — see `04-Decisions-Log.md` § D000.
 
@@ -82,13 +82,14 @@ Keep every available teaser card inside one max-width gallery parent centered in
 
 ## 5. Controls (redesigned in v7.6.0)
 
-- **View mode** (`.view-mode`): a segmented pair of buttons, **Compare** and **Preview**, replacing the pre-7.6.0 single stateful "Compare: Off" / "Compare: On" toggle. Each button is one-directional (click Compare to enter Compare mode, click Preview to leave it); `aria-pressed` is kept in sync on both. Functionally equivalent to the old toggle, but is now two controls rather than one — update any future accessibility audit accordingly (see §7's existing chip-keyboard-operability gap, which the segmented buttons do not share, but which is worth re-verifying given the structural change).
+- **View mode** (`.view-mode`): a segmented pair of buttons, **Compare** and **Single view**, replacing the pre-7.6.0 single stateful "Compare: Off" / "Compare: On" toggle. Each button is one-directional (click Compare to enter Compare mode, click Single view to leave it); `aria-pressed` is kept in sync on both.
+- **Circular playback in Compare** (v7.17.0): every ad-size control starts paused. Playing one size gives it exclusive progress/autoplay ownership; playing another transfers ownership and pauses the former size. This selection is independent of the Compare audio selection. Single view retains its prior playback behavior (D138).
 - **Size selector** (`.selector-trigger` / `.size-popover`): size selection moved from an always-visible chip row into a dropdown popover, opened via a trigger button showing a live summary (`"Choose size"` / a single size name in Preview mode / an `N sizes` count in Compare mode). Inside the popover: **Preview mode** — radio-style single-select chips, selecting one closes the popover and re-renders immediately. **Compare mode** — checkbox-style multi-select chips (same `.chip`/`.chip-dot` visual language as before, D-series unchanged), plus an **"All sizes" / "Clear all"** segmented button at the bottom of the popover (this is the same reversible action described for the pre-7.6.0 "all sizes toggle" — see the note below).
 - **All sizes toggle**: an `aria-pressed` segmented button, not passive status text. Selecting all sizes from a partial state, or clearing to none from a fully-selected state, remains the two supported actions; selecting all from Preview mode switches into Compare mode and includes every available size. Its container is inside the size popover.
 - **Content nav** (`.content-nav`): tab buttons (`#tabButtons`) and slide buttons (`#slideButtons`) remain segmented-button rows, now grouped together with a **next-tab arrow control** (`#nextTabBtn`) that cycles to the following tab without opening any menu — new in v7.6.0, hidden automatically when fewer than two tabs exist.
 - **Kerning/text-sync review** (`#kerningRow` / `#kerningDetailsBtn` / `#kerningPanel`): an always-available baseline disclosure, shown whenever the package has at least one Optical-kerning risk or the rendered state has a genuine measurement failure. The visible "Review text (N)" count includes both categories and opens a labeled region listing them. `?textQA=1` adds the separately labeled full every-state audit; it is not required for the baseline control, panel, or in-canvas markers (D042).
 - **Mobile-instream scale** (v7.7.0): focused Preview mode adds a Fit/1× segmented pair inside the `mobile-instream` card label. Fit is the default and shows the full-resolution 970×546 source through a production-matched 485×273 presentation viewport; 1× removes that presentation scale. The control never appears in Compare mode (D043).
-- **Mobile-expandable scale** (v7.9.10+): focused `428x622` Preview adds a Fit/1× segmented pair inside the card label. Fit is the default and presents the authored stage through the production 375×622 responsive host; 1× shows the original 428px source view. This control changes presentation geometry only—the selected tab/slide remains the same. In Fit, qualifying full-width-video sibling branches follow D068's single branch-level vertical delta.
+- **Mobile-expandable scale** (v7.9.10+): focused `428x622` Preview adds a Fit/1× segmented pair inside the card label. Fit is the default and presents the authored stage through the production 375×622 responsive host; 1× shows the original 428px source view. This control changes presentation geometry only—the selected tab/slide remains the same. In Fit, qualifying full-width-video sibling branches follow D068's single branch-level vertical delta, including groups positioned from child-derived background bounds (D139).
 - **Segmented buttons** (view mode, tab/slide/theme, all-sizes): flat rectangular buttons, `--surface-raised` fill + shadow when active (previously flat `--accent` fill) — reused identically across every control row; keep this one component rather than inventing new button styles per control.
 
 ### QA outbound CTA click test (7.13.0; `buttonN`/logo roles in 7.13.10)

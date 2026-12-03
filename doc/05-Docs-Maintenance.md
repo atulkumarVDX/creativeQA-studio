@@ -1,13 +1,13 @@
 # 05 — Docs Maintenance — Turbo Export Preview
 
-> **Current release: 7.16.21** — `preview/turbo-preview-7.16.21.html`. Oversized teaser logos are warnings when every applicable first-view total is below 500,000 bytes, and errors otherwise.
+> **Current release: 7.17.1** — `preview/turbo-preview-7.17.1.html`. Mobile sibling-flow positioning, CTV/OTT macOS metadata filtering, and bounded render deadlines are recorded in D139–D140.
 
-> **Current release note:** QA Studio points to patch 7.16.21, based on 7.16.20. First-view totals use a strict 500,000-byte threshold and include selected images plus teaser logos; video and poster are excluded, and fonts/CSS/JS are reported separately. An oversized teaser logo is a warning only when every applicable per-size total is below the threshold. Desktop Expandable sizes reuse the resolved `970x546` first-tab image set. Totals remain static estimates, not network measurements.
+> **Current release note:** QA Studio points to PATCH 7.17.1, based on 7.17.0. Child-derived mobile group positions keep the single sibling video-flow delta. CTV/OTT discovery ignores `__MACOSX` entries and `._` sidecars across assets, preserves real-video validation, and terminates stalled render operations after 10 minutes (D139–D140).
 
 > **7.11.0-feedback note:** the user explicitly selected this named feature-build label and confirmed 7.10.3 as its source. QA Studio's host-level feedback bundle contract is documented in `19-Feedback-Debug-Bundle.md`; the embedded renderer is otherwise unchanged from that confirmed source.
 
-**Doc version:** 1.9.23
-**Reflects build:** `preview/turbo-preview-7.16.21.html` @ **v7.16.21** (current); historical baselines are described below.
+**Doc version:** 1.9.25
+**Reflects build:** `preview/turbo-preview-7.17.1.html` @ **v7.17.1** (current); historical baselines are described below.
 **Last updated:** 2026-12-01
 **Status:** ⚠️ Reconstructed baseline — see `04-Decisions-Log.md` § D000. This doc defines the maintenance process going forward; it did not exist previously in a recoverable form.
 
@@ -48,7 +48,9 @@ When one release bundles more than one change type, use the highest required inc
 
 | File | Line | Version | Notes |
 |---|---|---|---|
-| `preview/turbo-preview-7.16.21.html` | Turbo Preview Artifact | **7.16.21** | Current patch: oversized teaser-logo findings are warnings only when every applicable first-view total is below 500,000 bytes (D137). |
+| `preview/turbo-preview-7.17.1.html` | Turbo Preview Artifact | **7.17.1** | Current PATCH: child-derived mobile group tops retain the sibling video-flow delta, and CTV/OTT video discovery excludes macOS metadata sidecars (D139). |
+| `preview/turbo-preview-7.17.0.html` | Turbo Preview Artifact | **7.17.0** | Retained MINOR: Compare circular progress and autoplay are paused by default and owned by one selected ad size; Single view remains unchanged (D138). |
+| `preview/turbo-preview-7.16.21.html` | Turbo Preview Artifact | **7.16.21** | Retained patch: oversized teaser-logo findings are warnings only when every applicable first-view total is below 500,000 bytes (D137). |
 | `preview/turbo-preview-7.16.20.html` | Turbo Preview Artifact | **7.16.20** | Retained patch: first-view totals include selected images plus teaser logos; video, poster, fonts, and CSS/JS are excluded (D136). |
 | `preview/turbo-preview-7.16.19.html` | Turbo Preview Artifact | **7.16.19** | Retained patch: per-size first-view summaries and direct inventory filter; original poster-inclusive calculation is superseded by D136. |
 | `preview/turbo-preview-7.16.18.html` | Turbo Preview Artifact | **7.16.18** | Retained patch: package videos receive duration metadata and size findings report exact byte limits (D134). |

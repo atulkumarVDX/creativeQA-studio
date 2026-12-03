@@ -51,3 +51,32 @@ test("CTV/OTT host service reports renderer API errors and connection guidance",
     globalThis.fetch = originalFetch;
   }
 });
+
+test("CTV/OTT host service aborts a render that exceeds ten minutes", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (callback, delay, ...args) => originalSetTimeout(
+    callback,
+    delay === 10 * 60 * 1000 ? 0 : delay,
+    ...args,
+  );
+  globalThis.fetch = async (input, init) => {
+    if (String(input).endsWith("/health")) return new Response("{}", { status: 200 });
+    return new Promise((_, reject) => {
+      const signal = init.signal;
+      const rejectOnAbort = () => reject(signal.reason);
+      if (signal.aborted) rejectOnAbort();
+      else signal.addEventListener("abort", rejectOnAbort, { once: true });
+    });
+  };
+
+  try {
+    await assert.rejects(
+      renderCtvOttVideos(new File(["zip"], "campaign.zip"), ["ctv"]),
+      /did not finish within 10 minutes/,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});

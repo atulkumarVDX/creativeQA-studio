@@ -1,11 +1,11 @@
 # 02 — Technical Specification — Turbo Export Preview
 
-> **Current release: 7.16.21** — `preview/turbo-preview-7.16.21.html`. Oversized teaser-logo findings are warnings only when every applicable first-view total is below 500,000 bytes.
+> **Current release: 7.17.1** — `preview/turbo-preview-7.17.1.html`. Child-derived group positioning retains the single mobile video-flow delta; CTV/OTT file discovery excludes macOS metadata and render operations have bounded deadlines (D139–D140).
 
 > **Current CTV/OTT exception (7.11.16):** This reconstructed core spec primarily describes the banner/main-unit preview line and its historical baseline. The separate local FFmpeg CTV/OTT renderer, including package media rules, animation, glass, QR grouping, service API and output profile, is specified in [CTV/OTT Consolidated Spec](CTV-OTT-Consolidated-Spec.md). Excluding CTV/OTT artboards from the in-page banner renderer does not mean they are unavailable in QA Studio.
 
-**Doc version:** 1.9.23
-**Reflects build:** `preview/turbo-preview-7.16.21.html` @ **v7.16.21** (current); historical baselines are described below.
+**Doc version:** 1.9.25
+**Reflects build:** `preview/turbo-preview-7.17.1.html` @ **v7.17.1** (current); historical baselines are described below.
 **Last updated:** 2026-12-01
 **Status:** ⚠️ Reconstructed baseline — see `04-Decisions-Log.md` § D000.
 
@@ -27,12 +27,12 @@ The current workspace contains the QA Studio web app, its embedded self-containe
 - The host owns package review, QA sections, and the iframe integration; the current renderer is read through `preview/current-preview.ts`.
 - ZIP analysis and CTV/OTT rendering use the app's browser modules and companion local service, as described in the README and CTV/OTT specification.
 
-### 2.2 Turbo Preview Artifact — self-contained single-file HTML — **v7.16.21 current source**
+### 2.2 Turbo Preview Artifact — self-contained single-file HTML — **v7.17.1 current source**
 
 - Built to run as a Claude artifact / any static host: everything (engine, UI, styling) is inlined in one `.html` file plus a CDN `<script>` for JSZip.
 - Ingests a **`.zip`** of the whole export package (via drag-drop or file picker), unzips in-browser with JSZip, and resolves every asset filename to an in-memory `Blob` URL through `CSM_PREVIEW.setAssetResolver()` — nothing is uploaded anywhere.
 - Dark/light theme toggle, sticky size/tab/slide control panel, Compare mode (all available sizes), Compare-card registration marks, always-on text-risk disclosure (§4.5), and a focused mobile-instream Fit/1× control (§4.7).
-- `preview/turbo-preview-7.16.21.html` is the **current source** and declares `PREVIEW_BUILD = "7.16.21"`. It carries 7.16.20 forward with only the build identity updated; the first-view calculation and conditional teaser-logo severity are implemented in the QA Studio host.
+- `preview/turbo-preview-7.17.1.html` is the **current source** and declares `PREVIEW_BUILD = "7.17.1"`. It carries 7.17.0 forward with the mobile group-positioning correction and CTV/OTT macOS-sidecar exclusion (D139); Compare playback and Single-view behavior remain unchanged.
 - QA Studio imports only `preview/current-preview.ts`. That pointer statically imports the confirmed current HTML and owns its version/path metadata. Superseded builds remain directly under `preview/` or in `preview/archive/`, as recorded in `18-Preview-Build-Inventory.md`; neither location is imported by the app.
 - v7.7.0 combines PATCH-level regression corrections (D041/D042) with the backward-compatible mobile-instream scale capability (D043), so the release uses a MINOR increment per `05-Docs-Maintenance.md` §2.
 
@@ -156,7 +156,7 @@ Chrome-only change; no effect on §3/§4.1–§4.4. See `03-UI-UX-Guidelines.md`
 
 Focused Preview renders the authored `428x622` mobile-expandable stage through a `375×622` clipped host. Ordinary design leaves remain center-pinned and shift by half the 53px width delta. Circular controls select a left, center or right anchor from their authored position, so a centered indicator stays aligned with a centered contained video while edge controls retain their authored edge gaps. Full-width video contracts proportionally to 375px; contained video keeps its authored size and remains center-pinned.
 
-The ISI frame is a responsive exception: it fills the 375px host at x=0 and its inner content retains vertical scrolling. Full-width video also changes the vertical flow of its owning production tab. After the video is resized, the renderer computes `round(responsiveVideoHeight - authoredVideoHeight)` and applies that delta once to every direct sibling branch of the video. Descendants retain their coordinates relative to the shifted branch, so copy, CTA, disclosure, background and control clusters move together. The video branch itself and unrelated structures are not shifted. The renderer must never select individual leaves by comparing their tops with the shortened video boundary.
+The ISI frame is a responsive exception: it fills the 375px host at x=0 and its inner content retains vertical scrolling. Full-width video also changes the vertical flow of its owning production tab. After the video is resized, the renderer computes `round(responsiveVideoHeight - authoredVideoHeight)` and applies that delta once to every direct sibling branch of the video. Descendants retain their coordinates relative to the shifted branch, so copy, CTA, disclosure, background and control clusters move together. A group whose top is replaced by child-derived background bounds must apply the same delta to that replacement top before rebasing it to its parent; do not offset the child asset separately. The video branch itself and unrelated structures are not shifted. The renderer must never select individual leaves by comparing their tops with the shortened video boundary.
 
 Preview-mode tab and slide controls are derived only from the selected artboard, preventing controls for unavailable states. Compare mode deliberately aggregates the included artboards. Text synchronization matches the supplied production `vdx-container-turbo.js` 3.13.12-0 candidate basis: paragraph padding-left plus padding-right plus text-indent, with the most-negative text-indent retained.
 
@@ -281,7 +281,9 @@ Within circularBar, use the indicator's AGMStrokeStyleInfo for width, enabled st
 
 Playback is allowed only for a currently presented video while Main Unit is active, its browser document is visible, and browser focus is active. The host relays browser focus through `tqa:browser-focus`; it combines its own focus/blur state with document visibility, deferring blur checks so focus moving into the preview iframe or another app control does not count as leaving the browser. When the document becomes visible, the host defers its focus check until browser focus restoration has settled; this prevents a transient false focus reading from leaving playback gated off. If the user returns to the browser while another app section is selected, the video remains paused until Main Unit is selected.
 
-Compare mode adds a renderer-owned forced mute gate. It applies to existing, restored, and newly painted video surfaces before playback proceeds; its sound button cannot override the gate. Returning to focused Preview releases the gate and restores the reviewer's prior sound preference.
+Compare mode adds a renderer-owned forced mute gate. It applies to existing, restored, and newly painted video surfaces before playback proceeds; its sound button cannot override the gate. Returning to Single view releases the gate and restores the reviewer's prior sound preference.
+
+Compare circular playback is separately size-exclusive. Every size starts paused; activating one size's circular control selects its progress clock and autoplay, and activating another size transfers that owner. The active Compare owner may advance the shared slide selection, while other sizes' clocks and circular-control-associated videos remain paused. Videos without a matching circular control retain their existing behavior. Playback ownership does not change D103's independent audio-size selection. Entering Single view restores each controlled video's pre-Compare play intent and the existing automatic image-timer behavior.
 
 Compare state belongs to the workspace renderer, while asset painting belongs to the shared renderer API. The paint function must not read workspace-local state directly; `renderStage()` applies the mute gate before it paints or activates video surfaces.
 
@@ -317,4 +319,4 @@ The shared `lib/preview-progress.js` clock is embedded by `node scripts/structur
 
 Only selected live supported gallery slides with a visible enabled circular indicator acquire clocks. Hotspot popups, category home states and scan/capture stages do not. Image clocks require multiple slides; video progress can run for a single slide. Circular controls toggle the image timer or the actual video independently of audio. Main Unit/browser inactivity suspends progress via the existing shared media activity gate, without counting hidden time. Creative-tab/app suspension retains image elapsed time and pause intent; manual slide navigation resets gallery progress. Video position continues to use the video cache.
 
-Completion advances to the next slide and wraps through existing gallery navigation. Videos in multi-slide galleries use native ended events (loop=false); videos without automatic gallery advance keep looping. In synchronized multi-size preview, only the first selected artboard that presents circular progress can advance the shared slide selection. Other sizes display their own media progress; pending animation clocks are retired before a render, preventing duplicate completion/navigation or detached background timers.
+Completion advances to the next slide and wraps through existing gallery navigation. Videos in multi-slide galleries use native ended events (loop=false); videos without automatic gallery advance keep looping. In Single view, the first selected artboard that presents circular progress advances the shared slide selection. In Compare, the currently selected playback owner can advance it; all other sizes remain paused. Pending animation clocks are retired before a render, preventing duplicate completion/navigation or detached background timers.
