@@ -193,7 +193,7 @@ export default function Home() {
         token: BRIDGE_TOKEN,
         config: packageData.mapPreviewConfig,
       }, "*");
-      const prepared = preparePackageReview(packageData, file.name, file.size);
+      const prepared = await preparePackageReview(packageData, file.name, file.size);
       const { summary: analyzed, ctvOttFormats: detectedCtvOttFormats, teaserMedia: nextMedia, teaserLayouts: nextLayouts, teaserLayoutUrls: nextLayoutUrls, needsTeaserGeneration: needsGeneration } = prepared;
       teaserWorkflow.applyPreparedPackage({
         media: nextMedia,

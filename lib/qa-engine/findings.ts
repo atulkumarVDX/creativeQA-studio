@@ -14,6 +14,8 @@ function findingGuidance(ruleId: string, title: string, message: string) {
   if (ruleId === "copy.replacement-character") return { category: "Text encoding", suggestedFix: "In Photoshop, replace the black diamond/question-mark symbol with the intended character (for example, •), then export the ZIP again and reopen it in Turbo QA." };
   if (ruleId === "copy.spacing") return { category: "Copy", suggestedFix: "Check the spacing in Photoshop and remove extra spaces or tabs if they are not intentional." };
   if (ruleId === "copy.line-end-spacing") return { category: "Copy", suggestedFix: "In Photoshop, keep the spaces if they help align the line. Otherwise remove the trailing spaces and re-export." };
+  if (ruleId === "copy.spelling") return { category: "Spelling", suggestedFix: "Correct the word in Photoshop and re-export. If it is approved brand or product copy, add it to BRAND_TERMS in config/spell-check.ts so it is not flagged again." };
+  if (ruleId === "copy.spelling-language") return { category: "Spelling", suggestedFix: "Proofread this copy manually. Spell check currently covers US English only." };
   if (ruleId.includes("placeholder")) return { category: "Copy", suggestedFix: "Replace this with approved copy, or confirm that the placeholder is intentional." };
   if (ruleId === "turbo.master-required") return { category: "Package setup", suggestedFix: "Restore the Master artboard from the approved template, then re-export the package." };
   if (ruleId === "turbo.artboards-required") return { category: "Package setup", suggestedFix: "Add at least one supported ad size artboard, then re-export the package." };
@@ -31,6 +33,8 @@ function findingReason(ruleId: string, message: string) {
   if (ruleId === "copy.replacement-character") return "The export contains U+FFFD, the Unicode replacement character. This means the original glyph was lost in the text data and may render as a black diamond with a question mark.";
   if (ruleId === "copy.spacing") return "The text contains repeated spaces, a tab, or repeated non-breaking spaces.";
   if (ruleId === "copy.line-end-spacing") return "Photoshop exported whitespace before a line ending. This may be intentional layout padding, so it is a low-priority review note.";
+  if (ruleId === "copy.spelling") return "The word is not in the US English dictionary or the custom brand term list. Spell check runs in the browser; acronyms, words with internal capitals, URLs and words with digits are skipped.";
+  if (ruleId === "copy.spelling-language") return "Most distinct words in the copy are unknown to the US English dictionary, which usually means another language rather than many typos.";
   if (ruleId === "copy.default-placeholder") return "The text matches a common placeholder phrase, such as “Headline goes here” or “Button text.”";
   if (ruleId === "typography.trademark-superscript") return "The ® or ™ mark is not set to Superscript or raised in its Photoshop text style.";
   if (ruleId === "typography.optical-kerning") return "Photoshop Optical kerning is applied here; browsers may space these letters differently.";

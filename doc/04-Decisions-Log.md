@@ -1419,3 +1419,24 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 **Versioning:** Included in patch build 7.17.9, as chosen by the user. The preview HTML is unchanged.
 
 **Validation:** `tests/structure/ctv-ott-host-service.test.mjs` adds three tests (the second format is not requested until the first completes; a failure skips the remaining formats; cancellation aborts the in-flight request and skips the rest). The first two fail against the previous parallel client; the cancellation test hangs on it and is bounded by a 5 s timeout. `tests/structure/ctv-ott.test.mjs` asserts the workflow passes the signal and cancels on package change.
+
+## D153 — [QA engine] Spell check copy in the browser with a brand term list (2026-12-04)
+
+**Request:** Wishlist item 3 in `doc/creativeQA.txt` ("Proofread for spelling mistakes"). Spell check must run locally in the browser and accept brand terms.
+
+**Decision:**
+- Use Hunspell data through `nspell` (MIT) with the `dictionary-en` 4.0.0 US English files (MIT and BSD, from SCOWL), vendored in `vendor/dictionary-en-4.0.0` because the package only exposes a Node loader. The files load as a lazy chunk (about 550 KB, parsed in under 0.1 s in Node), so copy never leaves the browser and the main bundle does not grow.
+- The custom dictionary is `BRAND_TERMS` in `config/spell-check.ts`, matched without case.
+- One finding per distinct word, not per layer, so copy repeated across sizes is reported once. Details are in the Technical Spec, section 7.2.
+- Spell check is advisory: a dictionary load failure logs a warning and the rest of the review continues.
+
+**Unconfirmed first guesses, to validate on real packages:**
+- US English only. British spellings such as "colour" are flagged.
+- Severity split: a word with suggestions is a warning, one without is an info note.
+- Acronym limit of five letters; longer all-caps words are checked.
+- Language guard at 30% unknown of at least 20 distinct words.
+- The starting brand terms (VDX, Instream, Showcase) are placeholders for the approved list.
+
+**Not done yet:** an "Add to dictionary" action in Findings that stores reviewer-approved words; a per-package or per-client term list; other languages.
+
+**Validation:** `tests/qa-engine-spelling.test.mjs` (7 tests) runs the real dictionary over typos, correct pharma and retail copy, acronyms, brand casing, URLs, numbers, hyphenated compounds, Spanish copy and hidden layers. `tests/structure/package-workflow.test.mjs` covers passing the speller and continuing without it. A synthetic ZIP opened in the built app showed the three expected Spelling findings. Not yet run on the sample packages on the owner's Mac.

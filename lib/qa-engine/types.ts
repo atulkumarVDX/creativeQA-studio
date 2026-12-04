@@ -54,3 +54,9 @@ export type ZipAsset = {
   compressedSize?: number;
   uncompressedSize?: number;
 };
+
+/** Dictionary lookups used by the spell check rule (an nspell instance fits). */
+export type Speller = {
+  correct(word: string): boolean;
+  suggest(word: string): string[];
+};

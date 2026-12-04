@@ -4,7 +4,8 @@ import { makeFinding } from "@/lib/qa-engine/findings";
 import { analyzeTextFindings, getText, normalizeLayerText } from "@/lib/qa-engine/text-analysis";
 import { analyzeConsistencyFindings } from "@/lib/qa-engine/consistency-analysis";
 import { analyzePackageAssets } from "@/lib/qa-engine/asset-analysis";
-import type { Layer, LayerContext, ZipAsset } from "@/lib/qa-engine/types";
+import { analyzeSpelling } from "@/lib/qa-engine/spell-check";
+import type { Layer, LayerContext, Speller, ZipAsset } from "@/lib/qa-engine/types";
 
 export { formatBytes } from "@/lib/qa-engine/format";
 
@@ -85,7 +86,12 @@ function ctaImageRole(name: unknown) {
   return String(name ?? "").split(/\s+\+\s+/, 1)[0].trim().replace(/ 2x(?:l)?$/i, "");
 }
 
-export function analyzePackage(data: PackageExportData, zipAssets: ZipAsset[], sourceFile: string, packageSizeBytes?: number): PackageSummary {
+export type AnalyzeOptions = {
+  /** Enables the spell check rule. Without it, no spelling findings are made. */
+  speller?: Speller;
+};
+
+export function analyzePackage(data: PackageExportData, zipAssets: ZipAsset[], sourceFile: string, packageSizeBytes?: number, options: AnalyzeOptions = {}): PackageSummary {
   const layers: Layer[] = Array.isArray(data.rawLayers) ? data.rawLayers : [];
   const fontsData: PackageFont[] = Array.isArray(data.fonts) ? data.fonts as PackageFont[] : [];
   const customAssets: PackageCustomAsset[] = Array.isArray(data.customAssets) ? data.customAssets as PackageCustomAsset[] : [];
@@ -183,6 +189,7 @@ export function analyzePackage(data: PackageExportData, zipAssets: ZipAsset[], s
 
   const textContexts = contexts.filter(context => getText(context.layer));
   findings.push(...analyzeTextFindings(textContexts, byId, isCtaGroup));
+  if (options.speller) findings.push(...analyzeSpelling(textContexts, options.speller));
 
   const tabNames = new Set(contexts.map(context => context.tab).filter(Boolean));
   const slideNames = new Set(contexts.map(context => context.slide).filter(Boolean));

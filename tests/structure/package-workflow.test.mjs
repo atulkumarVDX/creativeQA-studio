@@ -18,7 +18,10 @@ function loadWorkflow(dependencies) {
   return compiledModule.exports.preparePackageReview;
 }
 
-test("package review preparation coordinates analysis, format detection, and teaser preparation", () => {
+const speller = { correct: () => true, suggest: () => [] };
+const spellerModule = { loadSpeller: async () => speller };
+
+test("package review preparation coordinates analysis, format detection, and teaser preparation", async () => {
   const calls = [];
   const packageData = {
     exportData: { rawLayers: [], document: { artboards: [] } },
@@ -31,6 +34,7 @@ test("package review preparation coordinates analysis, format detection, and tea
   const teaserLayouts = { "300x250": { creative: { width: 300, height: 250 } } };
   const workflow = loadWorkflow({
     "@/lib/qa-engine": { analyzePackage(...args) { calls.push(["analyze", ...args]); return summary; } },
+    "@/lib/qa-engine/load-speller": spellerModule,
     "@/features/ctv-ott/detect-package-formats": { detectCtvOttFormats(data) { calls.push(["detect", data]); return ["ctv"]; } },
     "@/features/teasers/package-preparation": {
       createTeaserMedia(bytes) { calls.push(["media", bytes]); return teaserMedia; },
@@ -38,7 +42,7 @@ test("package review preparation coordinates analysis, format detection, and tea
     },
   });
 
-  const result = workflow(packageData, "campaign.zip", 1200);
+  const result = await workflow(packageData, "campaign.zip", 1200);
   assert.deepEqual(result, {
     summary,
     ctvOttFormats: ["ctv"],
@@ -48,18 +52,36 @@ test("package review preparation coordinates analysis, format detection, and tea
     needsTeaserGeneration: true,
   });
   assert.deepEqual(calls.map(([name]) => name), ["analyze", "detect", "media", "layouts"]);
-  assert.deepEqual(calls[0].slice(1), [packageData.exportData, packageData.assets, "campaign.zip", 1200]);
+  assert.deepEqual(calls[0].slice(1), [packageData.exportData, packageData.assets, "campaign.zip", 1200, { speller }]);
 });
 
-test("package review does not request generated teaser frames when they are not needed", () => {
+test("package review continues without spell check when the dictionary fails to load", async t => {
+  t.mock.method(console, "warn", () => {});
+  const calls = [];
   const workflow = loadWorkflow({
-    "@/lib/qa-engine": { analyzePackage: () => ({ artboards: ["300x250"] }) },
+    "@/lib/qa-engine": { analyzePackage(...args) { calls.push(args); return { artboards: [] }; } },
+    "@/lib/qa-engine/load-speller": { loadSpeller: async () => { throw new Error("chunk failed"); } },
     "@/features/ctv-ott/detect-package-formats": { detectCtvOttFormats: () => [] },
     "@/features/teasers/package-preparation": {
       createTeaserMedia: () => ({}),
       createTeaserPackageLayouts: () => ({ layouts: {}, urls: [] }),
     },
   });
-  const result = workflow({ exportData: {}, assets: [], teaserBytes: { instreamVideo: null }, packageFiles: [] }, "campaign.zip", 0);
+  const result = await workflow({ exportData: {}, assets: [], teaserBytes: { instreamVideo: null }, packageFiles: [] }, "campaign.zip", 0);
+  assert.deepEqual(result.summary, { artboards: [] });
+  assert.deepEqual(calls[0][4], { speller: undefined });
+});
+
+test("package review does not request generated teaser frames when they are not needed", async () => {
+  const workflow = loadWorkflow({
+    "@/lib/qa-engine": { analyzePackage: () => ({ artboards: ["300x250"] }) },
+    "@/lib/qa-engine/load-speller": spellerModule,
+    "@/features/ctv-ott/detect-package-formats": { detectCtvOttFormats: () => [] },
+    "@/features/teasers/package-preparation": {
+      createTeaserMedia: () => ({}),
+      createTeaserPackageLayouts: () => ({ layouts: {}, urls: [] }),
+    },
+  });
+  const result = await workflow({ exportData: {}, assets: [], teaserBytes: { instreamVideo: null }, packageFiles: [] }, "campaign.zip", 0);
   assert.equal(result.needsTeaserGeneration, false);
 });
