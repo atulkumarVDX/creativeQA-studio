@@ -1321,7 +1321,7 @@ Validation and remaining limitations are recorded with the 7.15.10 build invento
 **Evidence (code, 7.17.7):** D140's cancellation relies on the renderer staying alive. The renderer had no signal handlers, so SIGTERM or SIGINT, the terminal closing, or a crash ended Node without stopping its subprocesses. `preview-stack.mjs` exited 250 ms after signalling its children, did not handle SIGHUP, and did not wait. Locally nothing bounded concurrency: Nginx's `limit_conn 2` applies only when hosted. D140 also filtered only macOS sidecars, so any other undecodable image would still spin for the full 10 minutes.
 
 **Decision:** Make subprocess lifetime a renderer-wide invariant rather than a per-package rule.
-- `scripts/run-process.mjs` runs and tracks every subprocess. Abort sends SIGTERM and escalates to SIGKILL after 3 s, and a call settles only after the child exits.
+- `scripts/run-process.mjs` runs and tracks every subprocess. Abort sends SIGTERM and escalates to SIGKILL after 3 s, and a call settles only after the child exits. *(Superseded in 7.17.9 by D150: stopping is immediate.)*
 - `scripts/render-process-supervisor.mjs` stops tracked children on SIGINT, SIGTERM or SIGHUP, and force-stops them synchronously on any other exit.
 - `scripts/render-orphan-sweep.mjs` runs at startup. It stops parentless FFmpeg/ffprobe/unzip processes that reference renderer temp folders, and removes those folders after 30 minutes.
 - `scripts/render-input-preflight.mjs` decodes each distinct raster input once and returns HTTP 422 naming every unreadable file.
@@ -1345,3 +1345,77 @@ No rule is keyed to a package, layer or filename; the AppleDouble case is a regr
 - Output parity: the IONIS render differs from the 7.17.7 renderer by 56.85 dB average PSNR. Two 7.17.7 runs differ from each other by 56.84 dB, so encoding is non-deterministic and output is unchanged within that variance.
 
 **Not verified:** Docker/systemd deployment, and closing a real Terminal window (SIGHUP was exercised by signal, not by closing a window).
+
+## D150 — [CTV/OTT] Bound each render's CPU use (2026-12-04)
+
+**Evidence (confirmed):** A reviewer's Activity Monitor showed one `ffmpeg` at 655% CPU during a CTV/OTT render. After a first 7.17.9 iteration, a render of `ipsen_new.psd.zip` (OTT, 261 s source) still showed 829%. On a 10-thread Apple Silicon Mac (4 performance + 6 efficiency cores), the 7.17.8 renderer peaked at 529–926% across four sample packages.
+
+**Root causes (measured):**
+- FFmpeg was started with no thread options, so the decoder of every input, the filter graph and libx264 each sized themselves to all cores (88 threads mid-render).
+- Still artwork was opened with `-loop 1`, which re-reads and re-decodes each PNG on every output frame (about 7,800 decodes per layer for a 261 s OTT render), followed by its per-frame conversions.
+- libx264 `-preset medium` accounted for about 70% of the work on alphaD-bullets OTT (237 of 331 CPU-s).
+- A thread budget is not a hard ceiling. FFmpeg 8 runs every stage in its own threads, so the real load is several times the per-stage budget. On ipsen OTT: 5 threads → ~870% peak, 2 → ~490%, 1 → ~320%.
+
+**Decision:**
+- `scripts/render-still-inputs.mjs` opens each still once and loops it in the filter graph (`loop=loop=-1:size=1,fps=<rate>,trim=duration=<length>`), rewriting every `[n:v]` reference (split when referenced more than once). The rest of the graph is unchanged.
+- libx264 encodes with `-preset faster` instead of `medium`, approved by the user. Codec, bitrate, pixel format and audio are unchanged.
+- `scripts/render-resource-limits.mjs`: `TURBO_RENDER_THREADS` (default **a quarter of the logical CPU threads**, minimum 1) is applied as `-filter_threads`, `-filter_complex_threads`, `-threads` before every input, and libx264 `-threads`. A first iteration used half the cores; it still peaked near 870% and was lowered.
+- `scripts/run-process.mjs` accepts `niceness`. The renderer starts every subprocess at `TURBO_RENDER_NICENESS` (default 10, range 0–19), so the browser and desktop are scheduled first.
+- While rendering, the CTV/OTT page says the render can take a few minutes and leaves the machine usable.
+
+No rule is keyed to a package, layer or file. ipsen_new is a regression fixture only.
+
+**Rejected (measured):**
+- Overlaying the scaled peel video at its position instead of padding it to a transparent full frame saved CPU but changed the picture (14–37 dB vs current).
+- Ending faded assets when they become invisible saved about 10% but needs per-role visibility rules; not adopted.
+- macOS `taskpolicy -c utility`/`background` stretched renders to 2–4× without lowering mean load.
+- `-preset veryfast` saved slightly more than `faster` but measurably lowered PSNR (56.9 vs 58.7 dB).
+
+**Output parity:** With the encoder replaced by `framemd5`, the old and new graphs produce identical hashes for every frame of IONIS CTV (900), academySports CTV (900), ipsen_new OTT (7,811) and Cosentyx_DTC OTT (1,350). Preset `faster` vs `medium`, PSNR/SSIM against a lossless render: Cosentyx OTT 54.2 dB / 0.99806 vs 54.0 dB / 0.99801; academySports CTV 52.4 dB / 0.99718 vs 52.2 dB / 0.99707.
+
+**Result (10-thread Mac, default budget of 2 threads):**
+
+| Package (source length) | 7.17.8 time / CPU work / peak | 7.17.9 time / CPU work / mean / peak |
+|---|---|---|
+| ipsen_new OTT (261 s) | 81 s / 587 CPU-s / 891% ¹ | 105 s / 411 CPU-s / 392% / 474% |
+| alphaD-bullets OTT (91 s) | 39 s / 305 CPU-s / 912% | 58 s / 207 CPU-s / 351% / 412% |
+| IONIS_tryngolza CTV (30 s) | 44 s / 187 CPU-s / 529% | 70 s / 146 CPU-s / 207% / 254% |
+| academySports-retail CTV (30 s) | 52 s / 230 CPU-s / 578% | 66 s / 150 CPU-s / 226% / 269% |
+
+¹ Measured with the first 7.17.9 iteration (half-core budget and `faster`); it is a lower bound for 7.17.8.
+
+Peaks fall by about half, total CPU work by 22–35%, and renders take 1.3–1.6× longer. The longest allowed source (270 s) is estimated at under 2 min on this Mac, inside the 10-minute deadline. Measurements on this machine vary by about ±10% between runs and rise when it is warm; an interleaved A/B on ipsen OTT gave −15% CPU work and −17% time for the still-loop change alone.
+
+**Versioning:** Patch build 7.17.9 based on 7.17.8, as chosen by the user. The HTML changes only in `PREVIEW_BUILD`; `preview/current-preview.ts` points to 7.17.9.
+
+**Validation:**
+- `tests/structure/ctv-ott-render-resources.test.mjs` (8 tests) covers budget defaults and parsing, the FFmpeg arguments, priority errors, a real child that reports its own niceness, renderer wiring including the `faster` preset, and the installed FFmpeg accepting the arguments.
+- `tests/structure/ctv-ott-still-inputs.test.mjs` (6 tests) covers the input arguments, the graph rewrite (split, `[1:v]` vs `[12:v]`, video untouched, unused stills), renderer wiring, and real FFmpeg producing identical frame hashes for `-loop 1` and the filter loop through a fade.
+- `npm test`: 256 tests, 236 pass, 20 fail. The same 20 tests fail on 7.17.8 (layout, gallery, text, screenshot and standalone-embed suites).
+- `npm run typecheck` and `npm run build` pass. ESLint on the changed files reports only the existing `screen3TaglineIndex` warning.
+
+**Cancellation regression and fix (confirmed, approved by the user):** After the still-loop change, a cancelled render kept FFmpeg encoding until the D149 force-kill. On SIGTERM FFmpeg closes its inputs and drains the filter graph, and `loop=loop=-1` keeps producing frames until `trim` ends them. Measured on the live renderer with IONIS CTV, FFmpeg exited 3.07 s after the client disconnected, at about 210% CPU, and held the render slot meanwhile. In isolation the demuxer loop stopped 0.24 s after SIGTERM, and the filter loop was still running at 15 s. Completed renders left no process.
+- `scripts/render-process-supervisor.mjs` now stops children immediately with SIGKILL (`DEFAULT_KILL_GRACE_MS = 0`) on cancellation, deadline, stall and renderer shutdown. Every renderer subprocess writes only to a temp folder that is deleted afterwards, so a graceful stop gains nothing. A positive grace period is still supported. This changes the D149 rule of SIGTERM followed by SIGKILL after 3 s.
+- Rejected: reverting the still loop, which would lose the CPU saving, and repeating SIGTERM until FFmpeg's hard exit, which is fragile.
+- `tests/structure/ctv-ott-still-inputs.test.mjs` adds a real FFmpeg test: a looped-still render must stop within 1 s of cancellation. With the D149 supervisor it fails ("FFmpeg ran 3006 ms after cancellation").
+
+**Operational note:** The renderer loads its code once. A running instance keeps its old behaviour until restarted. `/health` reports the build, and the startup log prints the render budget.
+
+**Not verified:** Docker/systemd deployment; the rendering message in a live browser session (the page needs a package upload); battery power draw (`powermetrics` needs administrator rights); laptops other than this Mac.
+
+## D151 — [CTV/OTT] Render a package's formats one at a time (2026-12-04)
+
+**Evidence (confirmed):** In 7.17.9 a package with both CTV and OTT artboards (`pharma_otc_template9`, "CTV + OTT ready") failed immediately with "OTT render failed: Another CTV/OTT preview is already rendering." No FFmpeg process was running and `/health` was healthy.
+
+**Root cause (confirmed in code):** `features/ctv-ott/render-package.ts` posted every detected format at once (`Promise.all`). Since 7.17.8 (D149) the local renderer admits one render (`TURBO_MAX_CONCURRENT_RENDERS`, default 1), so the second request received HTTP 429 and the client then aborted the first. Every two-format package failed locally from 7.17.8 on; the D149/D150 samples each had a single format. A related gap: replacing a package did not cancel its render, so the next package could also be refused while the old render held the slot.
+
+**Decision:**
+- The client renders formats sequentially (CTV, then OTT). Each format has its own 10-minute deadline, as the spec already stated ("each render"). The first failure stops the remaining formats; the result stays all-or-nothing.
+- `renderCtvOttVideos` accepts a cancellation signal. `useCtvOttWorkflow` cancels the in-flight render when a package is replaced, re-rendered or the view unmounts; the renderer already stops FFmpeg when the client disconnects (D149). A cancelled render shows no error.
+- The renderer limit is unchanged. Raising the local default to 2 was rejected: two parallel encodes would double the load D150 bounds. On hosts (limit 2) one user no longer occupies both slots.
+
+Trade-off: a two-format package takes roughly the sum of both render times instead of the longer one.
+
+**Versioning:** Included in patch build 7.17.9, as chosen by the user. The preview HTML is unchanged.
+
+**Validation:** `tests/structure/ctv-ott-host-service.test.mjs` adds three tests (the second format is not requested until the first completes; a failure skips the remaining formats; cancellation aborts the in-flight request and skips the rest). The first two fail against the previous parallel client; the cancellation test hangs on it and is bounded by a 5 s timeout. `tests/structure/ctv-ott.test.mjs` asserts the workflow passes the signal and cancels on package change.

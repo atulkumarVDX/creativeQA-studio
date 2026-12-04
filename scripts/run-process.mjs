@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { basename } from "node:path";
 import { appendBoundedOutput } from "./process-output.mjs";
 import { DEFAULT_KILL_GRACE_MS, terminateChild } from "./render-process-supervisor.mjs";
+import { lowerProcessPriority } from "./render-resource-limits.mjs";
 
 function abortError(signal, command) {
   return signal.reason instanceof Error ? signal.reason : new Error(`${basename(command)} was cancelled.`);
@@ -10,12 +11,14 @@ function abortError(signal, command) {
 /**
  * Run a subprocess without a shell and settle only after it has exited.
  *
- * - `signal` aborts the child (SIGTERM, then SIGKILL after `killGraceMs`).
+ * - `signal` stops the child: immediately by default, or SIGTERM then SIGKILL
+ *   after `killGraceMs` when that is positive.
  * - `registry` tracks the child so renderer shutdown can stop it.
  * - `onStdout` streams stdout to a consumer instead of buffering it.
+ * - `niceness` lowers the child's scheduling priority (0 leaves it unchanged).
  */
 export function runProcess(command, args, options = {}) {
-  const { signal, registry, onStdout, killGraceMs = DEFAULT_KILL_GRACE_MS, ...spawnOptions } = options;
+  const { signal, registry, onStdout, niceness = 0, killGraceMs = DEFAULT_KILL_GRACE_MS, ...spawnOptions } = options;
   return new Promise((resolveRun, rejectRun) => {
     if (signal?.aborted) {
       rejectRun(abortError(signal, command));
@@ -23,6 +26,7 @@ export function runProcess(command, args, options = {}) {
     }
     const child = spawn(command, args, { ...spawnOptions, shell: false });
     registry?.add(child);
+    lowerProcessPriority(child.pid, niceness);
     let stdout = "";
     let stderr = "";
     let settled = false;

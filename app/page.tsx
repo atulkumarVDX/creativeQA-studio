@@ -371,7 +371,7 @@ export default function Home() {
 
           {activeTab === "ctvOtt" && <div role="tabpanel" className="workspace-content ctv-ott-page">
             <section className="page-title"><span className="eyebrow">TEASER PREVIEW</span><h1>{ctvOttViewLabel(ctvOttWorkflow.formats)}</h1><p>Automatically generated from the detected package theme.</p></section>
-            {ctvOttWorkflow.status === "rendering" && <section className="ctv-ott-state" role="status"><LoaderCircle className="spin" /><strong>Generating CTV/OTT teaser preview…</strong></section>}
+            {ctvOttWorkflow.status === "rendering" && <section className="ctv-ott-state" role="status"><LoaderCircle className="spin" /><div><strong>Generating CTV/OTT teaser preview…</strong><span>This can take a few minutes. Rendering uses part of your CPU, so you can keep working meanwhile.</span></div></section>}
             {ctvOttWorkflow.status === "error" && <section className="ctv-ott-state error" role="alert"><CircleAlert /><div><strong>CTV/OTT preview unavailable</strong><span>{ctvOttWorkflow.error}</span></div></section>}
             {ctvOttWorkflow.status === "missing" && <section className="ctv-ott-state error" role="alert"><CircleAlert /><div><strong>CTV/OTT assets missing</strong><span>{ctvOttWorkflow.error}</span></div></section>}
             {ctvOttWorkflow.status === "ready" && <div className="ctv-ott-video-grid">{ctvOttWorkflow.formats.map(format => <article key={format} className="ctv-ott-video-card"><h2>{format.toUpperCase()} preview</h2><video src={ctvOttWorkflow.videos[format]} controls autoPlay muted loop playsInline controlsList="nodownload" aria-label={`${format.toUpperCase()} teaser preview`} /></article>)}</div>}

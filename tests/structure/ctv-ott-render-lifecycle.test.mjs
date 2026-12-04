@@ -276,7 +276,8 @@ test("preflight uses a single-frame decode that fails on decoder errors", () => 
 });
 
 test("the renderer wires every safeguard into its render and server lifecycle", () => {
-  assert.match(renderer, /return runProcess\(command, args, \{ \.\.\.options, registry: childProcesses \}\)/);
+  // The registry follows the caller's options so no call can opt out of tracking.
+  assert.match(renderer, /return runProcess\(command, args, \{ (?:\w+: \w+, )?\.\.\.options, registry: childProcesses \}\)/);
   assert.match(renderer, /await verifyImageInputs\(inputs\.slice\(1\), \{ run, signal \}\);\s*const args = \["-hide_banner", "-nostdin", "-nostats", "-progress", "pipe:1"/);
   assert.match(renderer, /createProgressWatchdog\(\{ stallMs: RENDER_STALL_MS, onStall: error => stallController\.abort\(error\) \}\)/);
   assert.match(renderer, /const releaseSlot = renderSlots\.tryAcquire\(\);\s*if \(!releaseSlot\) \{[\s\S]*?jsonResponse\(response, 429/);

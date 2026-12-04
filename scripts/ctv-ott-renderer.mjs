@@ -3,7 +3,7 @@
 import { createServer } from "node:http";
 import { createReadStream, existsSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createFeedbackService } from "./feedback-service.mjs";
@@ -12,7 +12,9 @@ import { verifyImageInputs } from "./render-input-preflight.mjs";
 import { sweepOrphanedRenders } from "./render-orphan-sweep.mjs";
 import { createChildRegistry, installShutdownHandlers } from "./render-process-supervisor.mjs";
 import { createProgressWatchdog, DEFAULT_STALL_MS } from "./render-progress-watchdog.mjs";
+import { ffmpegThreadArgs, parseRenderNiceness, parseRenderThreads } from "./render-resource-limits.mjs";
 import { createRenderSlots, parseMaxConcurrentRenders } from "./render-slots.mjs";
+import { loopStillInputs, stillInputArgs } from "./render-still-inputs.mjs";
 import { runProcess } from "./run-process.mjs";
 
 const BUILD_DIR = dirname(fileURLToPath(import.meta.url));
@@ -31,6 +33,9 @@ const PORT = Number(process.env.TURBO_PREVIEW_PORT || 4177);
 const MAX_PACKAGE_BYTES = 600 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 const FPS = "30000/1001";
+// libx264 speed/compression trade-off at the fixed 15 Mbps profile. `faster`
+// needs about 43% less CPU than `medium` with no visible loss (D150).
+const ENCODER_PRESET = "faster";
 const MAX_DURATION = 270;
 const RENDER_TIMEOUT_MS = 10 * 60 * 1000;
 const RENDER_STALL_MS = DEFAULT_STALL_MS;
@@ -38,6 +43,10 @@ const RENDER_STALL_MS = DEFAULT_STALL_MS;
 const STALE_RENDER_FOLDER_MS = 3 * RENDER_TIMEOUT_MS;
 const renderSlots = createRenderSlots(parseMaxConcurrentRenders(process.env.TURBO_MAX_CONCURRENT_RENDERS));
 const childProcesses = createChildRegistry();
+// Per-render CPU budget (D150): FFmpeg threads and subprocess niceness.
+const RENDER_THREADS = parseRenderThreads(process.env.TURBO_RENDER_THREADS);
+const RENDER_NICENESS = parseRenderNiceness(process.env.TURBO_RENDER_NICENESS);
+const FFMPEG_THREADS = ffmpegThreadArgs(RENDER_THREADS);
 
 // The QR panel is authored as a 1280x720 Lottie subcomposition. Its absolute
 // placement in the final CTV frame comes from export.json; these values define
@@ -107,9 +116,10 @@ function qrMappedEase(sizeFraction, sizeHandles, positionHandles) {
   }).join("+")})`;
 }
 
-// Every renderer subprocess is tracked so shutdown can stop it.
+// Every renderer subprocess is tracked so shutdown can stop it, and runs at
+// reduced priority so renders yield to the reviewer's browser and desktop.
 function run(command, args, options = {}) {
-  return runProcess(command, args, { ...options, registry: childProcesses });
+  return runProcess(command, args, { niceness: RENDER_NICENESS, ...options, registry: childProcesses });
 }
 
 async function commandExists(command) {
@@ -830,17 +840,17 @@ async function renderPackage(zipPath, format, outputPath, { signal: requestSigna
     if (duration > MAX_DURATION) throw new Error(`Source video exceeds the ${MAX_DURATION}-second CTV/OTT limit. Escalate to the AdEx team.`);
     const inputs = ffmpegInputs(model);
     await verifyImageInputs(inputs.slice(1), { run, signal });
-    const args = ["-hide_banner", "-nostdin", "-nostats", "-progress", "pipe:1", "-y", "-i", inputs[0].file];
-    for (const input of inputs.slice(1)) {
-      args.push("-loop", "1", "-framerate", FPS, "-t", String(duration), "-i", input.file);
-    }
+    const args = ["-hide_banner", "-nostdin", "-nostats", "-progress", "pipe:1", "-y", ...FFMPEG_THREADS.global, ...FFMPEG_THREADS.decoder, "-i", inputs[0].file];
+    for (const input of inputs.slice(1)) args.push(...stillInputArgs(input.file, FFMPEG_THREADS.decoder));
+    const stillIndexes = inputs.map((input, index) => (input.kind === "image" ? index : -1)).filter(index => index > 0);
     args.push(
-      "-filter_complex", buildFilter(model, inputs, duration),
+      "-filter_complex", loopStillInputs(buildFilter(model, inputs, duration), stillIndexes, { frameRate: FPS, duration }),
       "-map", "[outv]",
       "-map", "0:a?",
       "-t", String(duration),
       "-c:v", "libx264",
-      "-preset", "medium",
+      ...FFMPEG_THREADS.encoder,
+      "-preset", ENCODER_PRESET,
       "-b:v", "15M",
       "-minrate", "15M",
       "-maxrate", "15M",
@@ -979,6 +989,7 @@ async function startServer() {
   installShutdownHandlers({ registry: childProcesses, server });
   server.listen(PORT, HOST, () => {
     console.log(`Turbo Preview ${previewVersion}: http://${HOST}:${PORT}/`);
+    console.log(`Render budget: ${RENDER_THREADS} of ${availableParallelism()} CPU threads, niceness ${RENDER_NICENESS}.`);
     console.log("Press Ctrl+C to stop the local renderer.");
   });
 }

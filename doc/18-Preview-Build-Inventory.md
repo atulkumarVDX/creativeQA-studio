@@ -7,7 +7,7 @@ The current CTV/OTT design and technical contract is [CTV/OTT Consolidated Spec]
 
 ## Runtime and archive policy
 
-QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.17.8`) and its two immediate comparison builds (`7.17.7`, `7.17.6`). `7.17.5` is still in `preview/` pending approval to archive it; 7.17.4 and all older HTML builds are stored under `preview/archive/`. Regression tests may read historical files directly from that archive; app code must not import the archive.
+QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.17.9`) and its two immediate comparison builds (`7.17.8`, `7.17.7`). `7.17.6` and `7.17.5` are still in `preview/` pending approval to archive them; 7.17.4 and all older HTML builds are stored under `preview/archive/`. Regression tests may read historical files directly from that archive; app code must not import the archive.
 
 “Unique” below means the complete HTML has a content hash not shared by another inventoried build after normalizing only the `const PREVIEW_BUILD = "…"` declaration. It is a byte-level implementation distinction, not a claim that every difference is behaviorally meaningful.
 
@@ -15,7 +15,8 @@ QA Studio imports only the source named by `preview/current-preview.ts`. The act
 
 | Filename | Bytes | Declared build | Location | Role |
 |---|---:|---:|---|---|
-| `turbo-preview-7.17.8.html` | 745,294 | 7.17.8 | `preview/` | Current PATCH. Carries 7.17.7 forward with only `PREVIEW_BUILD` updated; the companion renderer stops its subprocesses on every shutdown path, sweeps orphaned renders at startup, decodes artwork before encoding, stops stalled encodes and bounds concurrent renders (D149). |
+| `turbo-preview-7.17.9.html` | 745,294 | 7.17.9 | `preview/` | Current PATCH. Carries 7.17.8 forward with only `PREVIEW_BUILD` updated; the companion renderer decodes still artwork once instead of every frame (frame-identical output), caps FFmpeg threads per stage (`TURBO_RENDER_THREADS`, default a quarter of the CPU threads), runs its subprocesses at lower priority (`TURBO_RENDER_NICENESS`, default 10), and encodes with libx264 preset `faster` instead of `medium` (D150). The app renders a package's CTV and OTT formats one after the other and cancels a replaced package's render, fixing the HTTP 429 failure of two-format packages introduced with the 7.17.8 render limit (D151). Cancelled renders stop their subprocesses immediately (SIGKILL) instead of after a 3 s grace that FFmpeg spent encoding (D150). |
+| `turbo-preview-7.17.8.html` | 745,294 | 7.17.8 | `preview/` | Retained PATCH. Carries 7.17.7 forward with only `PREVIEW_BUILD` updated; the companion renderer stops its subprocesses on every shutdown path, sweeps orphaned renders at startup, decodes artwork before encoding, stops stalled encodes and bounds concurrent renders (D149). |
 | `turbo-preview-7.17.7.html` | 745,294 | 7.17.7 | `preview/` | Retained PATCH. Carries 7.17.6 forward; the Dotter scroll rail sits 7px outside the retailer list and fades after scrolling, per the standard Dotter publish config (D147). |
 | `turbo-preview-7.17.6.html` | 744,434 | 7.17.6 | `preview/` | Retained PATCH. Carries 7.17.5 forward; single-product Dotter galleries hide navigation, retailer lists fill their frame, and the production scroll rail replaces the native scrollbar (D146). |
 | `turbo-preview-7.17.5.html` | 741,340 | 7.17.5 | `preview/` | Retained PATCH. Carries 7.17.4 forward; Dotter layout stays stable before and after feed data (D145). |
@@ -130,7 +131,7 @@ The groups above were compared across the full file after normalizing only the b
 
 ## Cleanup disposition
 
-- **Runtime and quick-comparison retained:** `preview/turbo-preview-7.17.7.html`, `preview/turbo-preview-7.17.6.html`, `preview/turbo-preview-7.17.5.html`, and `preview/current-preview.ts`. The pointer selects 7.17.7.
+- **Runtime and quick-comparison retained:** `preview/turbo-preview-7.17.9.html`, `preview/turbo-preview-7.17.8.html`, `preview/turbo-preview-7.17.7.html`, and `preview/current-preview.ts`. The pointer selects 7.17.9. `preview/turbo-preview-7.17.6.html` and `preview/turbo-preview-7.17.5.html` are outside the comparison window and await a cleanup decision.
 - **Archived after cleanup review (2026-12-03, after 7.17.7):** Builds 7.17.3 and 7.17.4 were moved to `preview/archive/` with user approval, not deleted. They were outside the comparison window and had no runtime or test imports.
 - **Archived after cleanup review (2026-12-03):** Builds (7.16.19, 7.16.20, 7.16.21, 7.17.0, 7.17.1, 7.17.2) were moved to `preview/archive/` with user approval, not deleted. They had no runtime or test imports. 7.16.19–7.16.21 have identical HTML to 7.16.15–7.16.18 after normalizing `PREVIEW_BUILD`.
 - **Archived after cleanup review:** `preview/turbo-preview-7.16.14.html` through `preview/turbo-preview-7.16.18.html` are now under `preview/archive/`.

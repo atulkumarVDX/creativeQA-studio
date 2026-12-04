@@ -80,3 +80,87 @@ test("CTV/OTT host service aborts a render that exceeds ten minutes", async () =
     globalThis.setTimeout = originalSetTimeout;
   }
 });
+
+function deferred() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+function abortable(signal, settle) {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason);
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    settle.then(resolve);
+  });
+}
+
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+
+test("CTV/OTT host service renders formats one after the other, never in parallel", async () => {
+  // The renderer admits one render at a time (D149); a parallel second request is refused with 429.
+  const originalFetch = globalThis.fetch;
+  const originalCreateObjectURL = URL.createObjectURL;
+  const renders = [];
+  globalThis.fetch = async (input, init) => {
+    if (String(input).endsWith("/health")) return new Response("{}", { status: 200 });
+    const gate = deferred();
+    renders.push({ url: String(input), gate });
+    return abortable(init.signal, gate.promise.then(() => new Response(new Blob(["mp4"]), { status: 200 })));
+  };
+  URL.createObjectURL = () => "blob:ctv-ott-test";
+
+  try {
+    const result = renderCtvOttVideos(new File(["zip"], "campaign.zip"), ["ctv", "ott"]);
+    await tick();
+    assert.deepEqual(renders.map(render => render.url), ["/api/ctv-ott/render?format=ctv"]);
+    renders[0].gate.resolve();
+    await tick();
+    await tick();
+    assert.deepEqual(renders.map(render => render.url), ["/api/ctv-ott/render?format=ctv", "/api/ctv-ott/render?format=ott"]);
+    renders[1].gate.resolve();
+    assert.deepEqual(Object.keys(await result), ["ctv", "ott"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    URL.createObjectURL = originalCreateObjectURL;
+  }
+});
+
+test("CTV/OTT host service stops the remaining formats after one fails", async () => {
+  const originalFetch = globalThis.fetch;
+  const requested = [];
+  globalThis.fetch = async input => {
+    if (String(input).endsWith("/health")) return new Response("{}", { status: 200 });
+    requested.push(String(input));
+    return Response.json({ error: "No visible CTV artboard." }, { status: 422 });
+  };
+
+  try {
+    await assert.rejects(renderCtvOttVideos(new File(["zip"], "campaign.zip"), ["ctv", "ott"]), /CTV render failed/);
+    assert.deepEqual(requested, ["/api/ctv-ott/render?format=ctv"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("cancelling a CTV/OTT render aborts the in-flight request and skips the remaining formats", { timeout: 5_000 }, async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (input, init) => {
+    if (String(input).endsWith("/health")) return new Response("{}", { status: 200 });
+    requests.push({ url: String(input), signal: init.signal });
+    return abortable(init.signal, new Promise(() => {}));
+  };
+
+  try {
+    const cancel = new AbortController();
+    const result = renderCtvOttVideos(new File(["zip"], "campaign.zip"), ["ctv", "ott"], cancel.signal);
+    await tick();
+    cancel.abort(new Error("Package replaced."));
+    await assert.rejects(result, /Package replaced\./);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].signal.aborted, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

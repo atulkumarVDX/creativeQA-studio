@@ -13,6 +13,14 @@ export function useCtvOttWorkflow({ generationRequestRef }: CtvOttWorkflowOption
   const [status, setStatus] = useState<CtvOttStatus>("idle");
   const [error, setError] = useState("");
   const objectUrlsRef = useRef<string[]>([]);
+  // The renderer runs one render at a time, so a superseded package's render is
+  // cancelled rather than left to block the next one.
+  const renderAbortRef = useRef<AbortController | null>(null);
+
+  const cancelRender = () => {
+    renderAbortRef.current?.abort();
+    renderAbortRef.current = null;
+  };
 
   const clearVideos = () => {
     objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
@@ -21,6 +29,7 @@ export function useCtvOttWorkflow({ generationRequestRef }: CtvOttWorkflowOption
   };
 
   const beginPackage = () => {
+    cancelRender();
     clearVideos();
     setFormats([]);
     setStatus("idle");
@@ -28,6 +37,7 @@ export function useCtvOttWorkflow({ generationRequestRef }: CtvOttWorkflowOption
   };
 
   const renderPackage = async (file: File, nextFormats: CtvOttFormat[], requestId: string) => {
+    cancelRender();
     clearVideos();
     setFormats(nextFormats);
     setError("");
@@ -38,8 +48,10 @@ export function useCtvOttWorkflow({ generationRequestRef }: CtvOttWorkflowOption
     }
 
     setStatus("rendering");
+    const controller = new AbortController();
+    renderAbortRef.current = controller;
     try {
-      const nextVideos = await renderCtvOttVideos(file, nextFormats);
+      const nextVideos = await renderCtvOttVideos(file, nextFormats, controller.signal);
       if (requestId !== generationRequestRef.current) {
         Object.values(nextVideos).forEach(url => { if (url) URL.revokeObjectURL(url); });
         return;
@@ -48,7 +60,7 @@ export function useCtvOttWorkflow({ generationRequestRef }: CtvOttWorkflowOption
       setVideos(nextVideos);
       setStatus("ready");
     } catch (cause) {
-      if (requestId !== generationRequestRef.current) return;
+      if (requestId !== generationRequestRef.current || controller.signal.aborted) return;
       setStatus("error");
       setError(ctvOttRenderErrorMessage(cause));
     }
@@ -60,6 +72,7 @@ export function useCtvOttWorkflow({ generationRequestRef }: CtvOttWorkflowOption
   };
 
   useEffect(() => () => {
+    renderAbortRef.current?.abort();
     objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
   }, []);
 

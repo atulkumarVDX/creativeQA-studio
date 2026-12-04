@@ -1,18 +1,32 @@
 // Owns the lifecycle of renderer subprocesses (FFmpeg, ffprobe, unzip).
-// A child must never outlive the renderer: aborts escalate from SIGTERM to
-// SIGKILL, and every shutdown path stops whatever is still tracked.
+// A child must never outlive the renderer: aborts stop it, and every shutdown
+// path stops whatever is still tracked.
+//
+// Stopping is immediate (SIGKILL) by default. A cancelled render's output is
+// always discarded, so a graceful stop gains nothing, and FFmpeg does not stop
+// promptly on SIGTERM: it drains its filter graph first, and a looped still
+// (`loop=loop=-1`, D150) keeps that graph producing frames until the render's
+// full length (D150, 7.17.9). A positive grace period is still supported.
 
-export const DEFAULT_KILL_GRACE_MS = 3000;
+export const DEFAULT_KILL_GRACE_MS = 0;
 const SHUTDOWN_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
 
 function isRunning(child) {
   return child.exitCode === null && child.signalCode === null;
 }
 
-/** Ask a child to stop, then force it after `graceMs`. Resolves once it has exited. */
+/**
+ * Stop a child and resolve once it has exited. With `graceMs` > 0 it is asked
+ * to stop (SIGTERM) and forced after the grace period; otherwise it is killed.
+ */
 export function terminateChild(child, { graceMs = DEFAULT_KILL_GRACE_MS } = {}) {
   if (!isRunning(child)) return Promise.resolve();
   return new Promise(resolveExit => {
+    if (graceMs <= 0) {
+      child.once("exit", () => resolveExit());
+      child.kill("SIGKILL");
+      return;
+    }
     const force = setTimeout(() => {
       if (isRunning(child)) child.kill("SIGKILL");
     }, graceMs);
