@@ -4,6 +4,7 @@ import { makeFinding } from "@/lib/qa-engine/findings";
 import { analyzeTextFindings, getText, normalizeLayerText } from "@/lib/qa-engine/text-analysis";
 import { analyzeConsistencyFindings } from "@/lib/qa-engine/consistency-analysis";
 import { analyzePackageAssets } from "@/lib/qa-engine/asset-analysis";
+import { analyzeImageDistortion } from "@/lib/qa-engine/image-distortion-analysis";
 import type { Layer, LayerContext, ZipAsset } from "@/lib/qa-engine/types";
 
 export { formatBytes } from "@/lib/qa-engine/format";
@@ -33,6 +34,21 @@ export type Finding = {
   category: string;
   suggestedFix: string;
   reason: string;
+  /** Same value on every size that shows this one problem; used to merge them. */
+  issueKey?: string;
+  /** What most sizes show versus what this size shows. */
+  comparison?: { expected: string; actual: string; expectedSizes: string[] };
+};
+
+export type ConsistencyCell = "match" | "differs" | "missing";
+
+/** One tab's cross-size comparison: only elements that differ get a row. */
+export type ConsistencyTab = {
+  tab: string;
+  sizes: string[];
+  separateDesignSizes: string[];
+  rows: { id: string; label: string; kind: "copy" | "cta" | "slides"; cells: Record<string, ConsistencyCell>; ruleIds: string[] }[];
+  matchedCount: number;
 };
 
 export type AssetRecord = {
@@ -68,6 +84,7 @@ export type PackageSummary = {
   colors: { hex: string; count: number }[];
   videos: { name: string; path: string; size: number }[];
   findings: Finding[];
+  consistency: ConsistencyTab[];
   assets: AssetRecord[];
   firstViews: { artboard: string; totalBytes: number; status: "over-limit" | "review" }[];
 };
@@ -227,11 +244,8 @@ export function analyzePackage(data: PackageExportData, zipAssets: ZipAsset[], s
   };
   layers.forEach(visitColors);
 
-  findings.push(...analyzeConsistencyFindings(
-    contexts,
-    textContexts,
-    artboardLayers.map(layer => normalizeLayerText(layer.name)),
-  ));
+  const consistency = analyzeConsistencyFindings(contexts, artboardLayers.map(layer => normalizeLayerText(layer.name)));
+  findings.push(...consistency.findings, ...analyzeImageDistortion(contexts));
 
   const assetAnalysis = analyzePackageAssets({ layers, contexts, customAssets, fontsData, artboardLayers, zipAssets, packageSizeBytes });
   findings.push(...assetAnalysis.findings);
@@ -263,6 +277,7 @@ export function analyzePackage(data: PackageExportData, zipAssets: ZipAsset[], s
     colors: [...colorCounts].map(([hex, count]) => ({ hex, count })).sort((a, b) => b.count - a.count).slice(0, 8),
     videos,
     findings,
+    consistency: consistency.matrix,
     assets,
     firstViews,
   };

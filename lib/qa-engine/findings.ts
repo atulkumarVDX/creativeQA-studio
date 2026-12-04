@@ -3,8 +3,13 @@ import type { Finding } from "@/lib/qa-engine";
 type FindingDraft = Omit<Finding, "id" | "category" | "suggestedFix" | "reason">;
 
 function findingGuidance(ruleId: string, title: string, message: string) {
+  if (ruleId === "assets.image-stretched") return { category: "Assets", suggestedFix: "In Photoshop, check this image at this size. If it looks squashed or stretched, rescale it with the proportions locked (hold Shift), or crop it instead. Solid shapes and plain backgrounds can be ignored." };
   if (ruleId.startsWith("assets.")) return { category: "Assets", suggestedFix: "Add the missing file to the package, then reopen the ZIP and check the preview." };
-  if (ruleId.startsWith("consistency.")) return { category: "Consistency", suggestedFix: "Compare this size with the others in the same tab. Add or update the element if the difference is not intentional." };
+  if (ruleId === "consistency.copy-variant") return { category: "Cross-size copy", suggestedFix: "Check which wording is approved, then correct the sizes that differ in Photoshop and re-export. If the difference is intentional, mark it Intentional." };
+  if (ruleId === "consistency.copy-format") return { category: "Cross-size copy", suggestedFix: "Match capitals, punctuation and symbols (such as ® or ™) to the approved copy on every size, then re-export." };
+  if (ruleId === "consistency.copy-missing") return { category: "Cross-size copy", suggestedFix: "Add the copy to this size if it should be there. If this size leaves it out on purpose (for example, a small banner), mark it Intentional." };
+  if (["consistency.font", "consistency.color", "consistency.caps", "consistency.trademark"].includes(ruleId)) return { category: "Cross-size typography", suggestedFix: "In Photoshop, apply the same character style as the other sizes, then re-export." };
+  if (ruleId.startsWith("consistency.")) return { category: "Cross-size layout", suggestedFix: "Compare this size with the others in the same tab. Change it if the difference is not intentional." };
   if (ruleId.includes("optical-kerning")) return { category: "Typography", suggestedFix: "In Photoshop, change the text to Metrics kerning. Check the preview and adjust the spacing if needed." };
   if (ruleId.includes("trademark")) return { category: "Typography", suggestedFix: "In Photoshop, use Superscript or adjust the mark to match the approved design, then check it at the final display size." };
   if (ruleId === "structure.cta-ignored-image") return { category: "Assets", suggestedFix: "In Photoshop, name button artwork background. If this is the label, restore the lettering as a text layer inside the button group. Re-export and check the published button." };
@@ -23,7 +28,18 @@ function findingGuidance(ruleId: string, title: string, message: string) {
 function findingReason(ruleId: string, message: string) {
   if (ruleId === "turbo.master-required") return "No artboard named Master was found in the package.";
   if (ruleId === "turbo.artboards-required") return "No artboard name matched a supported creative size, such as 300x250, or mobile-instream.";
+  if (ruleId === "assets.image-stretched") return "Photoshop placed this image with its width and height scaled by different amounts, so it may look squashed or stretched. Template controls and thin lines are ignored.";
   if (ruleId.startsWith("assets.")) return "The creative refers to this file, but the file was not found in the package.";
+  if (ruleId === "consistency.copy-variant") return "Copy on this size closely matches copy used on most sizes in this tab, but some words or numbers are different. Matching uses the text itself, not layer names.";
+  if (ruleId === "consistency.copy-format") return "The words match the other sizes, but capitals, punctuation or symbols differ.";
+  if (ruleId === "consistency.copy-missing") return "This copy appears on at least half of the sizes in this tab and was not found on this one, even when split across text layers.";
+  if (ruleId === "consistency.font") return "The same copy uses a different font on this size than on most sizes.";
+  if (ruleId === "consistency.color") return "The same copy uses a visibly different text colour on this size than on most sizes.";
+  if (ruleId === "consistency.caps") return "The same copy uses a different All Caps or Small Caps setting than on most sizes.";
+  if (ruleId === "consistency.trademark") return "The ® or ™ mark is raised on most sizes but not on this one, or the other way round.";
+  if (ruleId === "consistency.slide-order") return "Copy that appears on slides in the same order on other sizes appears in a different order on this size. Splitting copy across more slides is not flagged.";
+  if (ruleId === "consistency.slide-count") return "This size has a different number of slides from most sizes. This is common for small sizes and is shown for information only.";
+  if (ruleId === "consistency.separate-design") return "Most copy on this size in this tab is not shared with other sizes, so a line-by-line comparison would only produce noise.";
   if (ruleId === "structure.cta-ignored-image") return "The PSD export guide (CTA Button, page 6) keeps text, frame, and background layers inside a button. This direct image or Smart Object has another role name and is ignored. Assets Generator and retina suffixes are accounted for.";
   if (ruleId === "rendering.cta-mobile-label-review") return "This is paragraph text directly inside a Mobile Instream button. That setup matched a published label omission with a reported point-text repair. It is a review signal, not proof of disappearance; paragraph-text buttons can work in production.";
   if (ruleId === "rendering.shift-enter-soft-return") return "A paragraph with Space After follows a Shift+Enter break, so production may add an unintended gap between these lines.";
@@ -34,8 +50,6 @@ function findingReason(ruleId: string, message: string) {
   if (ruleId === "copy.default-placeholder") return "The text matches a common placeholder phrase, such as “Headline goes here” or “Button text.”";
   if (ruleId === "typography.trademark-superscript") return "The ® or ™ mark is not set to Superscript or raised in its Photoshop text style.";
   if (ruleId === "typography.optical-kerning") return "Photoshop Optical kerning is applied here; browsers may space these letters differently.";
-  if (ruleId === "consistency.element-presence") return "This size has fewer matching elements than the most common pattern across sizes in this tab.";
-  if (ruleId === "consistency.copy-presence") return "This copy appears on most sizes in this tab, but was not found on this one.";
   return message;
 }
 
