@@ -1445,7 +1445,7 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 
 **Addendum, grammar and punctuation (2026-12-04, requested by the owner):**
 - No mature grammar checker runs in the browser for French, Spanish, Catalan, German, Dutch or Arabic; LanguageTool needs a Java server. Harper does English in the browser. Measured on typical ad copy it caught "Their going" (they're), "The the" and a space before a comma, and stayed quiet on "SHOP NOW", "Find a dealer near you" and "Free shipping on orders over $50".
-- Decision: Harper for English grammar, loaded in the background; our own punctuation rules for all seven languages. Whether to add a self-hosted LanguageTool server for the other languages is open with the owner.
+- Decision: Harper for English grammar, loaded in the background; our own punctuation rules for all seven languages. The owner decided on 2026-12-04: punctuation rules only for the other languages for now, and a self-hosted LanguageTool server (next to the CTV/OTT renderer) goes on the backlog.
 - Harper is 20 MB (8.5 MB compressed) and has one wasm file per page load; the first review appeared in 0.44 s and grammar findings followed at 1.2 s on a local server. Real networks will be slower, especially without compression.
 - Guesses to validate: the reported Harper kinds and disabled rules; French spacing as an info note; the Spanish opening-mark rule.
 - Validation: `tests/qa-engine/punctuation-grammar.test.mjs` (7 tests, real Harper and dictionaries). Full suite: 280 tests, the same 20 pre-existing failures.
