@@ -1,13 +1,13 @@
 # Preview Build Inventory
 
 **Runtime pointer:** `preview/current-preview.ts`
-**Inventory date:** 2026-12-04
+**Inventory date:** 2026-12-05
 
 The current CTV/OTT design and technical contract is [CTV/OTT Consolidated Spec](CTV-OTT-Consolidated-Spec.md). Version numbers below identify both the embedded HTML and companion renderer; an HTML-only comparison cannot establish motion parity.
 
 ## Runtime and archive policy
 
-QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.19.0`) and the comparison builds `7.17.9`, `7.17.8` and `7.17.7`. 7.17.6 and all older HTML builds are stored under `preview/archive/`. Regression tests read the current build through `tests/helpers/current-preview.mjs`, not archived files (D153); archived builds are kept for manual comparison only.
+QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.19.0`) and the comparison builds `7.17.9`, `7.17.8` and `7.17.7`. 7.16.14 through 7.17.6 are stored under `preview/archive/`; older HTML builds were removed in commit `42d40d4` and remain in Git history. Regression tests read the current build through `tests/helpers/current-preview.mjs`, not archived files (D153); archived builds are kept for manual comparison only.
 
 “Unique” below means the complete HTML has a content hash not shared by another inventoried build after normalizing only the `const PREVIEW_BUILD = "…"` declaration. It is a byte-level implementation distinction, not a claim that every difference is behaviorally meaningful.
 
@@ -34,89 +34,89 @@ QA Studio imports only the source named by `preview/current-preview.ts`. The act
 | `turbo-preview-7.16.16.html` | 685,968 | 7.16.16 | `preview/archive/` | Archived patch. Defers visible-tab focus checks until browser focus restoration settles, preventing playback from remaining gated off (D132). |
 | `turbo-preview-7.16.15.html` | 685,968 | 7.16.15 | `preview/archive/` | Archived patch. Replaces direct host playback access and top-document focus inspection with token-checked playback/focus messages; carries the renderer forward with the shared lifecycle change (D131). |
 | `turbo-preview-7.16.14.html` | 686,959 | 7.16.14 | `preview/archive/` | Archived patch. Removes wildcard renderer CORS headers and validates render request origins; carries 7.16.13 forward with only the build identity updated (D130). |
-| `turbo-preview-7.16.13.html` | 686,959 | 7.16.13 | `preview/archive/` | Archived patch. Carries 7.16.12 forward; host CTV/OTT workflow state is isolated in `features/ctv-ott/use-ctv-ott-workflow.ts` (D129). |
-| `turbo-preview-7.16.12.html` | 686,959 | 7.16.12 | `preview/archive/` | Archived patch. Carries 7.16.11 forward; host teaser lifecycle is isolated in `features/teasers/use-teaser-workflow.ts` (D128). |
-| `turbo-preview-7.16.11.html` | 686,959 | 7.16.11 | `preview/archive/` | Historical patch. Carries 7.16.10 forward with only the build identity updated; host Overview, Findings, and Assets presentation is extracted into typed feature components (D127). |
-| `turbo-preview-7.16.10.html` | 686,959 | 7.16.10 | `preview/archive/` | Historical patch. Carries 7.16.9 forward with only the build identity updated; renderer startup now loads project `.env.local` settings even when launched directly. |
-| `turbo-preview-7.16.9.html` | 686,958 | 7.16.9 | `preview/archive/` | Historical patch. Carries 7.16.8 forward with only the build identity updated; feedback endpoints are separated into `scripts/feedback-service.mjs`, with behavior unchanged. |
-| `turbo-preview-7.16.8.html` | 686,958 | 7.16.8 | `preview/archive/` | Historical patch. Carries 7.16.7 forward with only the build identity updated; the companion renderer now bounds captured subprocess stderr. |
-| `turbo-preview-7.16.7.html` | 686,958 | 7.16.7 | `preview/archive/` | Historical patch. Carries the 7.16.6 renderer forward with only the build identity updated; host map bridge generation is separated from general document assembly. |
-| `turbo-preview-7.16.6.html` | 686,958 | 7.16.6 | `preview/archive/` | Historical patch. Carries the 7.16.5 renderer forward with only the build identity updated; host findings and asset review calculations are in a pure view-model module. |
-| `turbo-preview-7.16.5.html` | 686,958 | 7.16.5 | `preview/archive/` | Historical patch. Carries the 7.16.4 renderer forward with only the build identity updated; host analyzer logic is split into text, consistency, asset, and finding modules. |
-| `turbo-preview-7.16.4.html` | 686,958 | 7.16.4 | `preview/archive/` | Historical patch. Carries 7.16.3 renderer forward with only the build identity updated; host package types and the 600 MB limit are shared. |
-| `turbo-preview-7.16.3.html` | 686,958 | 7.16.3 | `preview/archive/` | Historical patch. Carries the 7.16.2 embedded renderer forward; host map popup placement accounts for popup width and rendered pin height. |
-| `turbo-preview-7.16.2.html` | 686,958 | 7.16.2 | `preview/archive/` | Historical patch. Teaser assets are extracted only after Teasers is opened (D117). |
-| `turbo-preview-7.16.1.html` | 686,958 | 7.16.1 | `preview/archive/` | Historical patch. QA Studio retains ZIP metadata and `export.json`; Preview owns expanded package assets (D116). |
-| `turbo-preview-7.16.0.html` | 686,958 | 7.16.0 | `preview/archive/` | Historical Set 2 minor baseline; see D107–D115. |
-| `turbo-preview-7.15.10.html` | 686,959 | 7.15.10 | `preview/` | Retained patch. Carries the 7.15.9 renderer forward with updated build identity; host map setup uses `L.mapbox.styleLayer` for Streets v11 and resolves each location map's data feed (D106). |
-| `turbo-preview-7.15.9.html` | 686,958 | 7.15.9 | `preview/` | Retained predecessor. Carries the 7.15.8 renderer forward with updated build identity; Mapbox tile failure handling is implemented in the QA Studio host. |
-| `turbo-preview-7.15.8.html` | 686,958 | 7.15.8 | `preview/` | Retained patch. Carries 7.15.7 renderer forward with updated build identity; duration tolerance is implemented in the QA Studio host (D105). |
-| `turbo-preview-7.15.7.html` | 686,958 | 7.15.7 | `preview/` | Retained patch. Centers all teaser cards in one parent and places lower sizes in D104 order. |
-| `turbo-preview-7.15.6.html` | 686,958 | 7.15.6 | `preview/` | Retained patch. Compare audio is available for one selected ad size; all other sizes remain muted. |
-| `turbo-preview-7.15.5.html` | 681,401 | 7.15.5 | `preview/` | Retained patch. Adds creative-wide video/package limits and AdEx escalation guidance. |
-| `turbo-preview-7.15.4.html` | 681,401 | 7.15.4 | `preview/` | Retained patch. Inherits 7.15.3 renderer; Teasers follow Main Unit artboard order in a responsive bento layout. |
-| `turbo-preview-7.15.3.html` | 681,401 | 7.15.3 | `preview/` | Current patch. Promotes creative destinations, groups review metrics, and exempts `video_ctvott.mp4` from the 2.5 MB rule (D101). |
-| `turbo-preview-7.15.2.html` | 681,401 | 7.15.2 | `preview/` | Retained patch. Hides the technical workspace completion label while retaining package checks and Findings (D100). |
-| `turbo-preview-7.15.1.html` | 681,401 | 7.15.1 | `preview/` | Retained patch. CTAs counts Desktop Expandable (`970x546`) CTA instances across tabs and slides; repeated groups in other sizes are excluded (D099). |
-| `turbo-preview-7.15.0.html` | 681,401 | 7.15.0 | `preview/` | Retained MINOR release. Starts Main Unit in muted Compare with all sizes selected and names focused mode Single view (D098). |
-| `turbo-preview-7.14.3.html` | 681,424 | 7.14.3 | `preview/` | Retained predecessor. Keeps Compare mute at workspace scope so Main Unit packages load normally (D097). |
-| `turbo-preview-7.14.2.html` | 681,424 | 7.14.2 | `preview/` | Retained predecessor. Forces Compare-mode videos to mute while preserving the reviewer’s focused-Preview audio preference (D096). |
-| `turbo-preview-7.14.1.html` | 680,777 | 7.14.1 | `preview/` | Retained predecessor. Keeps Teasers and CTV/OTT as distinct overview routes, makes Package Size open Assets, and validates documented CTV/OTT videos (D095). |
-| `turbo-preview-7.14.0.html` | 680,779 | 7.14.0 | `preview/` | Retained predecessor. Based on confirmed 7.13.12; embedded renderer behavior is unchanged (D094). |
-| `turbo-preview-7.13.12.html` | 680,780 | 7.13.12 | `preview/` | Retained previous release. Automatically selects feedback evidence, downloads the bundle locally, and links to manual Box upload; embedded renderer differs from 7.13.11 only by build identity (D093). |
-| `turbo-preview-7.13.11.html` | 680,780 | 7.13.11 | `preview/` | Retained prior release. Adds progressive package-evidence levels in the QA Studio feedback host; embedded renderer differs from 7.13.10 only by build identity (D092). |
-| `turbo-preview-7.13.10.html` | 679,914 | 7.13.10 | `preview/` | Retained prior release. Honors numbered `buttonN` CTA groups with one direct frame and documented `button-clientLogo` groups; generic decorative logos and map image buttons remain static (D091). |
-| `turbo-preview-7.13.9.html` | 678,828 | 7.13.9 | `preview/` | Retained prior release. Centered playback glyphs, video-duration circular progress and 3-second default image autoplay (D090). |
-| `turbo-preview-7.13.8.html` | 670,940 | 7.13.8 | `preview/` | Retained unchanged. Circular video play/pause, bottom-right sound overlay and sound retention on gallery wrap (D089). |
-| `turbo-preview-7.13.7.html` | 665,498 | 7.13.7 | `preview/` | Retained unchanged. One authored circular progress glyph per selected content/component, preventing overlapping play/audio templates (D088). Inherits media lifecycle D087. |
-| `turbo-preview-7.13.6.html` | 663,549 | 7.13.6 | `preview/` | Retained unchanged. Includes explicit progress visibility, authored circular control geometry and media lifecycle work (D083–D087). |
-| `turbo-preview-7.13.5.html` | 644,031 | 7.13.5 | `preview/` | Previous release retained. CategoryGallery opens on its authored home cover and normalizes controller/render state to hide home tiles when a category slide is selected (D082). |
-| `turbo-preview-7.13.4.html` | 642,319 | 7.13.4 | `preview/` | Retained predecessor. CategoryGallery uses separate category and nested slide navigation (D081); retains export-derived gallery dot radii. |
-| `turbo-preview-7.13.3.html` | 632,725 | 7.13.3 | `preview/` | Retained predecessor. Dot radii derive from exported path bounds and corner radii, including the active 50% circle geometry (D080); retains QA-only CTA click behavior. |
-| `turbo-preview-7.13.2.html` | 631,615 | 7.13.2 | `preview/` | Retained predecessor. Uses export-driven active/normal shapes and sizes; superseded for circle geometry by 7.13.3 (D079). |
-| `turbo-preview-7.13.1.html` | 631,875 | 7.13.1 | `preview/` | Retained patch. Added CSS circle overrides for active/normal indicators; superseded by export-driven geometry in 7.13.2. |
-| `turbo-preview-7.13.0.html` | 631,536 | 7.13.0 | `preview/` | Retained predecessor. Adds QA-only click/Enter behavior on recognized text CTAs; no package mutation or tracking (D077). |
-| `turbo-preview-7.12.6.html` | 629,844 | 7.12.6 | `preview/` | Retained predecessor source for 7.13.0, including component-support updates. |
-| `turbo-preview-7.12.5.html` | 620,409 | 7.12.5 | `preview/` | Retained prior build. Adds manual previous/next gallery arrow controls and directional slide-in transitions; no autoplay or circular progress interaction. |
-| `turbo-preview-7.12.4.html` | 611,740 | 7.12.4 | `preview/` | Retained prior build and local-service health baseline. Production-aligned Leaflet/Mapbox location-map rendering is provided by the QA Studio host. |
-| `turbo-preview-7.12.3.html` | 611,740 | 7.12.3 | `preview/` | Retained prior build. Direct Box feedback submission is provided by the QA Studio host and service. |
-| `turbo-preview-7.11.2.html` through `turbo-preview-7.11.15.html` | Varies | Matching filename/build | `preview/` | Retained patch history, not app imports. The companion renderer changed across patches; do not infer behavior from HTML hashes alone. |
+| `turbo-preview-7.16.13.html` | 686,959 | 7.16.13 | Removed in `42d40d4` | Archived patch. Carries 7.16.12 forward; host CTV/OTT workflow state is isolated in `features/ctv-ott/use-ctv-ott-workflow.ts` (D129). |
+| `turbo-preview-7.16.12.html` | 686,959 | 7.16.12 | Removed in `42d40d4` | Archived patch. Carries 7.16.11 forward; host teaser lifecycle is isolated in `features/teasers/use-teaser-workflow.ts` (D128). |
+| `turbo-preview-7.16.11.html` | 686,959 | 7.16.11 | Removed in `42d40d4` | Historical patch. Carries 7.16.10 forward with only the build identity updated; host Overview, Findings, and Assets presentation is extracted into typed feature components (D127). |
+| `turbo-preview-7.16.10.html` | 686,959 | 7.16.10 | Removed in `42d40d4` | Historical patch. Carries 7.16.9 forward with only the build identity updated; renderer startup now loads project `.env.local` settings even when launched directly. |
+| `turbo-preview-7.16.9.html` | 686,958 | 7.16.9 | Removed in `42d40d4` | Historical patch. Carries 7.16.8 forward with only the build identity updated; feedback endpoints are separated into `scripts/feedback-service.mjs`, with behavior unchanged. |
+| `turbo-preview-7.16.8.html` | 686,958 | 7.16.8 | Removed in `42d40d4` | Historical patch. Carries 7.16.7 forward with only the build identity updated; the companion renderer now bounds captured subprocess stderr. |
+| `turbo-preview-7.16.7.html` | 686,958 | 7.16.7 | Removed in `42d40d4` | Historical patch. Carries the 7.16.6 renderer forward with only the build identity updated; host map bridge generation is separated from general document assembly. |
+| `turbo-preview-7.16.6.html` | 686,958 | 7.16.6 | Removed in `42d40d4` | Historical patch. Carries the 7.16.5 renderer forward with only the build identity updated; host findings and asset review calculations are in a pure view-model module. |
+| `turbo-preview-7.16.5.html` | 686,958 | 7.16.5 | Removed in `42d40d4` | Historical patch. Carries the 7.16.4 renderer forward with only the build identity updated; host analyzer logic is split into text, consistency, asset, and finding modules. |
+| `turbo-preview-7.16.4.html` | 686,958 | 7.16.4 | Removed in `42d40d4` | Historical patch. Carries 7.16.3 renderer forward with only the build identity updated; host package types and the 600 MB limit are shared. |
+| `turbo-preview-7.16.3.html` | 686,958 | 7.16.3 | Removed in `42d40d4` | Historical patch. Carries the 7.16.2 embedded renderer forward; host map popup placement accounts for popup width and rendered pin height. |
+| `turbo-preview-7.16.2.html` | 686,958 | 7.16.2 | Removed in `42d40d4` | Historical patch. Teaser assets are extracted only after Teasers is opened (D117). |
+| `turbo-preview-7.16.1.html` | 686,958 | 7.16.1 | Removed in `42d40d4` | Historical patch. QA Studio retains ZIP metadata and `export.json`; Preview owns expanded package assets (D116). |
+| `turbo-preview-7.16.0.html` | 686,958 | 7.16.0 | Removed in `42d40d4` | Historical Set 2 minor baseline; see D107–D115. |
+| `turbo-preview-7.15.10.html` | 686,959 | 7.15.10 | Removed in `42d40d4` | Retained patch. Carries the 7.15.9 renderer forward with updated build identity; host map setup uses `L.mapbox.styleLayer` for Streets v11 and resolves each location map's data feed (D106). |
+| `turbo-preview-7.15.9.html` | 686,958 | 7.15.9 | Removed in `42d40d4` | Retained predecessor. Carries the 7.15.8 renderer forward with updated build identity; Mapbox tile failure handling is implemented in the QA Studio host. |
+| `turbo-preview-7.15.8.html` | 686,958 | 7.15.8 | Removed in `42d40d4` | Retained patch. Carries 7.15.7 renderer forward with updated build identity; duration tolerance is implemented in the QA Studio host (D105). |
+| `turbo-preview-7.15.7.html` | 686,958 | 7.15.7 | Removed in `42d40d4` | Retained patch. Centers all teaser cards in one parent and places lower sizes in D104 order. |
+| `turbo-preview-7.15.6.html` | 686,958 | 7.15.6 | Removed in `42d40d4` | Retained patch. Compare audio is available for one selected ad size; all other sizes remain muted. |
+| `turbo-preview-7.15.5.html` | 681,401 | 7.15.5 | Removed in `42d40d4` | Retained patch. Adds creative-wide video/package limits and AdEx escalation guidance. |
+| `turbo-preview-7.15.4.html` | 681,401 | 7.15.4 | Removed in `42d40d4` | Retained patch. Inherits 7.15.3 renderer; Teasers follow Main Unit artboard order in a responsive bento layout. |
+| `turbo-preview-7.15.3.html` | 681,401 | 7.15.3 | Removed in `42d40d4` | Current patch. Promotes creative destinations, groups review metrics, and exempts `video_ctvott.mp4` from the 2.5 MB rule (D101). |
+| `turbo-preview-7.15.2.html` | 681,401 | 7.15.2 | Removed in `42d40d4` | Retained patch. Hides the technical workspace completion label while retaining package checks and Findings (D100). |
+| `turbo-preview-7.15.1.html` | 681,401 | 7.15.1 | Removed in `42d40d4` | Retained patch. CTAs counts Desktop Expandable (`970x546`) CTA instances across tabs and slides; repeated groups in other sizes are excluded (D099). |
+| `turbo-preview-7.15.0.html` | 681,401 | 7.15.0 | Removed in `42d40d4` | Retained MINOR release. Starts Main Unit in muted Compare with all sizes selected and names focused mode Single view (D098). |
+| `turbo-preview-7.14.3.html` | 681,424 | 7.14.3 | Removed in `42d40d4` | Retained predecessor. Keeps Compare mute at workspace scope so Main Unit packages load normally (D097). |
+| `turbo-preview-7.14.2.html` | 681,424 | 7.14.2 | Removed in `42d40d4` | Retained predecessor. Forces Compare-mode videos to mute while preserving the reviewer’s focused-Preview audio preference (D096). |
+| `turbo-preview-7.14.1.html` | 680,777 | 7.14.1 | Removed in `42d40d4` | Retained predecessor. Keeps Teasers and CTV/OTT as distinct overview routes, makes Package Size open Assets, and validates documented CTV/OTT videos (D095). |
+| `turbo-preview-7.14.0.html` | 680,779 | 7.14.0 | Removed in `42d40d4` | Retained predecessor. Based on confirmed 7.13.12; embedded renderer behavior is unchanged (D094). |
+| `turbo-preview-7.13.12.html` | 680,780 | 7.13.12 | Removed in `42d40d4` | Retained previous release. Automatically selects feedback evidence, downloads the bundle locally, and links to manual Box upload; embedded renderer differs from 7.13.11 only by build identity (D093). |
+| `turbo-preview-7.13.11.html` | 680,780 | 7.13.11 | Removed in `42d40d4` | Retained prior release. Adds progressive package-evidence levels in the QA Studio feedback host; embedded renderer differs from 7.13.10 only by build identity (D092). |
+| `turbo-preview-7.13.10.html` | 679,914 | 7.13.10 | Removed in `42d40d4` | Retained prior release. Honors numbered `buttonN` CTA groups with one direct frame and documented `button-clientLogo` groups; generic decorative logos and map image buttons remain static (D091). |
+| `turbo-preview-7.13.9.html` | 678,828 | 7.13.9 | Removed in `42d40d4` | Retained prior release. Centered playback glyphs, video-duration circular progress and 3-second default image autoplay (D090). |
+| `turbo-preview-7.13.8.html` | 670,940 | 7.13.8 | Removed in `42d40d4` | Retained unchanged. Circular video play/pause, bottom-right sound overlay and sound retention on gallery wrap (D089). |
+| `turbo-preview-7.13.7.html` | 665,498 | 7.13.7 | Removed in `42d40d4` | Retained unchanged. One authored circular progress glyph per selected content/component, preventing overlapping play/audio templates (D088). Inherits media lifecycle D087. |
+| `turbo-preview-7.13.6.html` | 663,549 | 7.13.6 | Removed in `42d40d4` | Retained unchanged. Includes explicit progress visibility, authored circular control geometry and media lifecycle work (D083–D087). |
+| `turbo-preview-7.13.5.html` | 644,031 | 7.13.5 | Removed in `42d40d4` | Previous release retained. CategoryGallery opens on its authored home cover and normalizes controller/render state to hide home tiles when a category slide is selected (D082). |
+| `turbo-preview-7.13.4.html` | 642,319 | 7.13.4 | Removed in `42d40d4` | Retained predecessor. CategoryGallery uses separate category and nested slide navigation (D081); retains export-derived gallery dot radii. |
+| `turbo-preview-7.13.3.html` | 632,725 | 7.13.3 | Removed in `42d40d4` | Retained predecessor. Dot radii derive from exported path bounds and corner radii, including the active 50% circle geometry (D080); retains QA-only CTA click behavior. |
+| `turbo-preview-7.13.2.html` | 631,615 | 7.13.2 | Removed in `42d40d4` | Retained predecessor. Uses export-driven active/normal shapes and sizes; superseded for circle geometry by 7.13.3 (D079). |
+| `turbo-preview-7.13.1.html` | 631,875 | 7.13.1 | Removed in `42d40d4` | Retained patch. Added CSS circle overrides for active/normal indicators; superseded by export-driven geometry in 7.13.2. |
+| `turbo-preview-7.13.0.html` | 631,536 | 7.13.0 | Removed in `42d40d4` | Retained predecessor. Adds QA-only click/Enter behavior on recognized text CTAs; no package mutation or tracking (D077). |
+| `turbo-preview-7.12.6.html` | 629,844 | 7.12.6 | Removed in `42d40d4` | Retained predecessor source for 7.13.0, including component-support updates. |
+| `turbo-preview-7.12.5.html` | 620,409 | 7.12.5 | Removed in `42d40d4` | Retained prior build. Adds manual previous/next gallery arrow controls and directional slide-in transitions; no autoplay or circular progress interaction. |
+| `turbo-preview-7.12.4.html` | 611,740 | 7.12.4 | Removed in `42d40d4` | Retained prior build and local-service health baseline. Production-aligned Leaflet/Mapbox location-map rendering is provided by the QA Studio host. |
+| `turbo-preview-7.12.3.html` | 611,740 | 7.12.3 | Removed in `42d40d4` | Retained prior build. Direct Box feedback submission is provided by the QA Studio host and service. |
+| `turbo-preview-7.11.2.html` through `turbo-preview-7.11.15.html` | Varies | Matching filename/build | Removed in `42d40d4` | Retained patch history, not app imports. The companion renderer changed across patches; do not infer behavior from HTML hashes alone. |
 
 ## Historical inventory snapshot (originally recorded through 7.11.2)
 
 | Filename | Bytes | Declared build | Location | Unique implementation | Tests / scripts / documentation references |
 |---|---:|---:|---|---|---|
-| `turbo-preview-7.11.2.html` | 609,425 | 7.11.2 | `preview/` | Same embedded preview as 7.11.1 after normalizing build identity; historical CTV/OTT companion renderer | Historical build, no longer the current pointer |
-| `turbo-preview-7.11.1.html` | 609,425 | 7.11.1 | `preview/archive/` | Same embedded preview as 7.11.0-feedback after normalizing build identity; prior CTV renderer baseline | Historical build |
-| `turbo-preview-7.11.0-feedback.html` | 609,434 | 7.11.0-feedback | `preview/archive/` | Same renderer implementation as 7.11.1 after normalizing build identity; feedback capability is provided by QA Studio host | Historical feedback release; doc 19 |
-| `turbo-preview-7.7.0.html` | 312,353 | 7.7.0 | `preview/archive/` | Yes | Historical 7.7.0 baseline described by core docs; no direct path reader |
-| `turbo-preview-7.7.1.html` | 319,627 | 7.7.1 | `preview/archive/` | Yes | Preserved release; no direct path reader |
-| `turbo-preview-7_7_1_3.html` | 350,344 | 7.7.1 | `preview/archive/` | Yes | `doc/02-Technical-Spec.md`, `04-Decisions-Log.md`, `05-Docs-Maintenance.md`, `08-Screenshot-Capture-Tool.md`, `09-Screenshot-Capture-Analysis.md` |
-| `turbo-preview-7.8.0.html` | 457,044 | 7.8.0 | `preview/archive/` | Yes | Docs 02, 07, 09, 10, 11; `scripts/structure/embed*.mjs`; render-tree and validator tests |
-| `turbo-preview-7.8.1.html` | 463,693 | 7.8.1 | `preview/archive/` | No; same as 7.8.2 except `PREVIEW_BUILD` | Docs 11, 12; `scripts/structure/smoke-render-fix.mjs`; `tests/structure/render-tree-fix.test.mjs` |
-| `turbo-preview-7.8.2.html` | 463,693 | 7.8.2 | `preview/archive/` | No; same as 7.8.1 except `PREVIEW_BUILD` | `doc/04-Decisions-Log.md` |
-| `turbo-preview-7.8.3.html` | 480,931 | 7.8.3 | `preview/archive/` | Yes | `doc/04-Decisions-Log.md`, `doc/08-Screenshot-Capture-Tool.md` |
-| `turbo-preview-7.8.4.html` | 494,921 | 7.8.4 | `preview/archive/` | No; same as 7.8.5 except `PREVIEW_BUILD` | Docs 04, 05, 08, 14 |
-| `turbo-preview-7.8.5.html` | 494,921 | 7.8.5 | `preview/archive/` | No; same as 7.8.4 except `PREVIEW_BUILD` | No direct references |
-| `turbo-preview-7.8.6.html` | 495,701 | 7.8.6 | `preview/archive/` | Yes | `tests/structure/render-tree-fix.test.mjs` |
-| `turbo-preview-7.8.14.html` | 501,992 | 7.8.14 | `preview/archive/` | Yes | No direct filename/path reference |
-| `turbo-preview-7.8.15.html` | 501,880 | 7.8.15 | `preview/archive/` | No; same as 7.8.16 except `PREVIEW_BUILD` | `doc/04-Decisions-Log.md`, `doc/16-CTA-Warning-Investigation.md` |
-| `turbo-preview-7.8.16.html` | 501,880 | 7.8.16 | `preview/archive/` | No; same as 7.8.15 except `PREVIEW_BUILD` | `doc/17-CTA-QA-Correction-Plan.md` |
-| `turbo-preview-7.8.17.html` | 503,845 | 7.8.17 | `preview/archive/` | No; same as 7.8.18 except `PREVIEW_BUILD` | No direct filename/path reference |
-| `turbo-preview-7.8.18.html` | 503,845 | 7.8.18 | `preview/archive/` | No; same as 7.8.17 except `PREVIEW_BUILD` | No direct references |
-| `turbo-preview-7.8.19.html` | 507,066 | 7.8.19 | `preview/archive/` | Yes | Doc 17; `tests/screenshot/*`; render-tree-fix and superscript tests |
-| `turbo-preview-7.9.0.html` | 584,202 | 7.9.0 | `preview/archive/` | Yes | Preserved release; no direct references |
-| `turbo-preview-7.9.1.html` | 599,842 | 7.9.1 | `preview/archive/` | Yes | Preserved release; no direct references |
-| `turbo-preview-7.9.2.html` | 600,672 | 7.9.1 | `preview/archive/` | Yes | Preserved filename/tag mismatch; no direct references |
-| `turbo-preview-7.9.3.html` | 600,691 | 7.9.1 | `preview/archive/` | Yes | Preserved filename/tag mismatch; no direct references |
-| `turbo-preview-7.9.4.html` | 605,698 | 7.9.1 | `preview/archive/` | Yes | Preserved filename/tag mismatch; no direct references |
-| `turbo-preview-7.9.5.html` | 607,239 | 7.9.1 | `preview/archive/` | Yes | Preserved filename/tag mismatch; no direct references |
-| `turbo-preview-7.9.6.html` | 607,268 | 7.9.1 | `preview/archive/` | Yes | `tests/layout/layout-audit.test.mjs`; preserved filename/tag mismatch |
-| `turbo-preview-7.9.7.html` | 607,576 | 7.9.7 | `preview/archive/` | No; same as 7.9.8 except `PREVIEW_BUILD` | Paragraph-bounds and render-tree-fix tests |
-| `turbo-preview-7.9.8.html` | 607,576 | 7.9.8 | `preview/archive/` | No; same as 7.9.7 except `PREVIEW_BUILD` | Paragraph-bounds and ordinary-radius tests |
-| `turbo-preview-7.9.9.html` | 607,566 | 7.9.9 | `preview/archive/` | Yes | `doc/05-Docs-Maintenance.md`, ordinary-radius test, `scripts/verify-shape-radius-parity.mjs` |
-| `turbo-preview-7.9.10.html` | 607,596 | 7.9.10 | `preview/archive/` | Yes | `doc/05-Docs-Maintenance.md` |
-| `turbo-preview-7.9.11.html` | 608,896 | 7.9.11 | `preview/` | Yes | `preview/current-preview.ts`; core docs; fixed-viewport, responsive and text-presentation tests |
+| `turbo-preview-7.11.2.html` | 609,425 | 7.11.2 | Removed in `42d40d4` | Same embedded preview as 7.11.1 after normalizing build identity; historical CTV/OTT companion renderer | Historical build, no longer the current pointer |
+| `turbo-preview-7.11.1.html` | 609,425 | 7.11.1 | Removed in `42d40d4` | Same embedded preview as 7.11.0-feedback after normalizing build identity; prior CTV renderer baseline | Historical build |
+| `turbo-preview-7.11.0-feedback.html` | 609,434 | 7.11.0-feedback | Removed in `42d40d4` | Same renderer implementation as 7.11.1 after normalizing build identity; feedback capability is provided by QA Studio host | Historical feedback release; doc 19 |
+| `turbo-preview-7.7.0.html` | 312,353 | 7.7.0 | Removed in `42d40d4` | Yes | Historical 7.7.0 baseline described by core docs; no direct path reader |
+| `turbo-preview-7.7.1.html` | 319,627 | 7.7.1 | Removed in `42d40d4` | Yes | Preserved release; no direct path reader |
+| `turbo-preview-7_7_1_3.html` | 350,344 | 7.7.1 | Removed in `42d40d4` | Yes | `doc/02-Technical-Spec.md`, `04-Decisions-Log.md`, `05-Docs-Maintenance.md`, `08-Screenshot-Capture-Tool.md`, `09-Screenshot-Capture-Analysis.md` |
+| `turbo-preview-7.8.0.html` | 457,044 | 7.8.0 | Removed in `42d40d4` | Yes | Docs 02, 07, 09, 10, 11; `scripts/structure/embed*.mjs`; render-tree and validator tests |
+| `turbo-preview-7.8.1.html` | 463,693 | 7.8.1 | Removed in `42d40d4` | No; same as 7.8.2 except `PREVIEW_BUILD` | Docs 11, 12; `scripts/structure/smoke-render-fix.mjs`; `tests/structure/render-tree-fix.test.mjs` |
+| `turbo-preview-7.8.2.html` | 463,693 | 7.8.2 | Removed in `42d40d4` | No; same as 7.8.1 except `PREVIEW_BUILD` | `doc/04-Decisions-Log.md` |
+| `turbo-preview-7.8.3.html` | 480,931 | 7.8.3 | Removed in `42d40d4` | Yes | `doc/04-Decisions-Log.md`, `doc/08-Screenshot-Capture-Tool.md` |
+| `turbo-preview-7.8.4.html` | 494,921 | 7.8.4 | Removed in `42d40d4` | No; same as 7.8.5 except `PREVIEW_BUILD` | Docs 04, 05, 08, 14 |
+| `turbo-preview-7.8.5.html` | 494,921 | 7.8.5 | Removed in `42d40d4` | No; same as 7.8.4 except `PREVIEW_BUILD` | No direct references |
+| `turbo-preview-7.8.6.html` | 495,701 | 7.8.6 | Removed in `42d40d4` | Yes | `tests/structure/render-tree-fix.test.mjs` |
+| `turbo-preview-7.8.14.html` | 501,992 | 7.8.14 | Removed in `42d40d4` | Yes | No direct filename/path reference |
+| `turbo-preview-7.8.15.html` | 501,880 | 7.8.15 | Removed in `42d40d4` | No; same as 7.8.16 except `PREVIEW_BUILD` | `doc/04-Decisions-Log.md`, `doc/16-CTA-Warning-Investigation.md` |
+| `turbo-preview-7.8.16.html` | 501,880 | 7.8.16 | Removed in `42d40d4` | No; same as 7.8.15 except `PREVIEW_BUILD` | `doc/17-CTA-QA-Correction-Plan.md` |
+| `turbo-preview-7.8.17.html` | 503,845 | 7.8.17 | Removed in `42d40d4` | No; same as 7.8.18 except `PREVIEW_BUILD` | No direct filename/path reference |
+| `turbo-preview-7.8.18.html` | 503,845 | 7.8.18 | Removed in `42d40d4` | No; same as 7.8.17 except `PREVIEW_BUILD` | No direct references |
+| `turbo-preview-7.8.19.html` | 507,066 | 7.8.19 | Removed in `42d40d4` | Yes | Doc 17; `tests/screenshot/*`; render-tree-fix and superscript tests |
+| `turbo-preview-7.9.0.html` | 584,202 | 7.9.0 | Removed in `42d40d4` | Yes | Preserved release; no direct references |
+| `turbo-preview-7.9.1.html` | 599,842 | 7.9.1 | Removed in `42d40d4` | Yes | Preserved release; no direct references |
+| `turbo-preview-7.9.2.html` | 600,672 | 7.9.1 | Removed in `42d40d4` | Yes | Preserved filename/tag mismatch; no direct references |
+| `turbo-preview-7.9.3.html` | 600,691 | 7.9.1 | Removed in `42d40d4` | Yes | Preserved filename/tag mismatch; no direct references |
+| `turbo-preview-7.9.4.html` | 605,698 | 7.9.1 | Removed in `42d40d4` | Yes | Preserved filename/tag mismatch; no direct references |
+| `turbo-preview-7.9.5.html` | 607,239 | 7.9.1 | Removed in `42d40d4` | Yes | Preserved filename/tag mismatch; no direct references |
+| `turbo-preview-7.9.6.html` | 607,268 | 7.9.1 | Removed in `42d40d4` | Yes | `tests/layout/layout-audit.test.mjs`; preserved filename/tag mismatch |
+| `turbo-preview-7.9.7.html` | 607,576 | 7.9.7 | Removed in `42d40d4` | No; same as 7.9.8 except `PREVIEW_BUILD` | Paragraph-bounds and render-tree-fix tests |
+| `turbo-preview-7.9.8.html` | 607,576 | 7.9.8 | Removed in `42d40d4` | No; same as 7.9.7 except `PREVIEW_BUILD` | Paragraph-bounds and ordinary-radius tests |
+| `turbo-preview-7.9.9.html` | 607,566 | 7.9.9 | Removed in `42d40d4` | Yes | `doc/05-Docs-Maintenance.md`, ordinary-radius test, `scripts/verify-shape-radius-parity.mjs` |
+| `turbo-preview-7.9.10.html` | 607,596 | 7.9.10 | Removed in `42d40d4` | Yes | `doc/05-Docs-Maintenance.md` |
+| `turbo-preview-7.9.11.html` | 608,896 | 7.9.11 | Removed in `42d40d4` | Yes | `preview/current-preview.ts`; core docs; fixed-viewport, responsive and text-presentation tests |
 
 ## Exact `PREVIEW_BUILD`-only duplicate groups
 
@@ -132,17 +132,17 @@ The groups above were compared across the full file after normalizing only the b
 
 ## Cleanup disposition
 
-- **Runtime and quick-comparison retained:** `preview/turbo-preview-7.17.9.html`, `preview/turbo-preview-7.17.8.html`, `preview/turbo-preview-7.17.7.html`, and `preview/current-preview.ts`. The pointer selects 7.17.9.
+- **Runtime and quick-comparison retained:** `preview/turbo-preview-7.17.9.html`, `preview/turbo-preview-7.17.8.html`, `preview/turbo-preview-7.17.7.html`, and `preview/current-preview.ts`. The pointer selects 7.19.0, which is also retained in `preview/`.
 - **Archived after cleanup review (2026-12-04, after 7.17.9):** Builds 7.17.5 and 7.17.6 were moved to `preview/archive/` with user approval, not deleted. They were outside the comparison window and had no runtime or test imports.
 - **Archived after cleanup review (2026-12-03, after 7.17.7):** Builds 7.17.3 and 7.17.4 were moved to `preview/archive/` with user approval, not deleted. They were outside the comparison window and had no runtime or test imports.
 - **Archived after cleanup review (2026-12-03):** Builds (7.16.19, 7.16.20, 7.16.21, 7.17.0, 7.17.1, 7.17.2) were moved to `preview/archive/` with user approval, not deleted. They had no runtime or test imports. 7.16.19–7.16.21 have identical HTML to 7.16.15–7.16.18 after normalizing `PREVIEW_BUILD`.
 - **Archived after cleanup review:** `preview/turbo-preview-7.16.14.html` through `preview/turbo-preview-7.16.18.html` are now under `preview/archive/`.
-- **Cleanup review (2026-11-29):** `preview/archive/turbo-preview-7.16.13.html` and `preview/archive/turbo-preview-7.16.12.html` are outside the current two-predecessor window and have no direct code or test imports. Builds 7.16.12, 7.16.13, and 7.16.14 have identical HTML after normalizing `PREVIEW_BUILD`; 7.16.12/13 were archived with approval, not deleted, and 7.16.14 was archived in a later review. Their version history remains documented.
-- **Older patch files:** 7.17.6 and earlier builds are stored under `preview/archive/` and are not runtime imports.
-- **Archived:** historical releases, including the preserved 7.11.1 baseline.
-- **Removed:** none.
-- **Retained duplicate baselines:** 7.8.1/7.8.2, 7.8.15/7.8.16, and 7.9.7/7.9.8 remain because documentation or regression tests distinguish their release identities.
-- **Deletion candidates requiring explicit approval:** `preview/archive/turbo-preview-7.8.5.html` and `preview/archive/turbo-preview-7.8.18.html`. Each has no direct reference and duplicates the preceding build except for `PREVIEW_BUILD`. They remain archived until approval is granted.
+- **Cleanup review (2026-11-29):** `preview/archive/turbo-preview-7.16.13.html` and `preview/archive/turbo-preview-7.16.12.html` are outside the current two-predecessor window and have no direct code or test imports. Builds 7.16.12, 7.16.13, and 7.16.14 have identical HTML after normalizing `PREVIEW_BUILD`; 7.16.12/13 were archived with approval and later removed in `42d40d4`; 7.16.14 was archived in a later review. Their version history remains documented.
+- **Older patch files:** 7.16.14–7.17.6 are stored under `preview/archive/` and are not runtime imports; earlier builds were removed in `42d40d4`.
+- **Archived:** 7.16.14 through 7.17.6 under `preview/archive/`.
+- **Removed (2026-12-01, commit `42d40d4` "Cleanup of Archive and recent preview builds"):** every HTML build older than 7.16.14 was deleted from `preview/` and `preview/archive/`, including the 7.11.1 baseline, the duplicate baselines and the deletion candidates listed below. Rows marked "Removed in `42d40d4`" in the tables above are kept as version history; the files can be restored from Git history if needed. The same commit moved 7.16.14–7.16.18 to `preview/archive/`.
+- **Duplicate baselines (removed in `42d40d4`):** 7.8.1/7.8.2, 7.8.15/7.8.16 and 7.9.7/7.9.8 were previously retained to distinguish release identities. Current regression tests read only the current build (D153).
+- **Former deletion candidates:** `turbo-preview-7.8.5.html` and `turbo-preview-7.8.18.html` were removed in `42d40d4`. No deletion candidates are pending.
 
 ## Historical production bundle comparison (7.9.11 pointer change)
 
