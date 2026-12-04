@@ -1452,7 +1452,7 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 **User review (2026-12-04):** all four expectation changes approved. The circular control stays play/pause on every slide, with sound as a separate speaker button (D089); the user confirmed in the browser that it works as expected. This is an app-specific behaviour of the Main Unit compare view, so it is not required to match production. Paragraph `spaceBefore`/`spaceAfter`, indent-inclusive text sync and removal of version-identity checks are approved as listed.
 
 **Open (needs owner decision, tests left failing on purpose):**
-- `validator.test.mjs` "offline HTML embeds the current registry": `doc/layer-structure/rules.json` changed on 2026-11-10 (`98e5db0`); the preview still embeds the older wording of one component exception note. Wording only.
+- Resolved 2026-12-04 (user-approved): `validator.test.mjs` "offline HTML embeds the current registry". `doc/layer-structure/rules.json` changed on 2026-11-10 (`98e5db0`) but the preview still embedded the older wording of one component exception note. Only the `STRUCTURE_REGISTRY` line of `turbo-preview-7.19.0.html` was replaced from `rules.json`; the embedded checker code was already identical. `scripts/structure/embed.mjs` was not used: it targets the deleted 7.8.0 archive file and also rewrites the checker code.
 - `render-tree.test.mjs` "embeds renderer implementation exactly" and `render-tree-fix.test.mjs` "fix version embeds its own engine": `scripts/structure/render-tree.js` (last changed `dfda803`, 2026-09-15) and the renderer inside the preview have diverged in both directions. Which copy is the source of truth needs deciding before either is synced.
 
-**Validation:** full suite 355 tests, 349 pass, 3 fail (the open items above), 3 skipped. Before: 264 tests, 21 failing.
+**Validation:** full suite 355 tests, 350 pass, 2 fail (the open render-tree item above), 3 skipped. Before: 264 tests, 21 failing.
