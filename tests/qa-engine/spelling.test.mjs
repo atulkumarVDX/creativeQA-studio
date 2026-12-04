@@ -20,7 +20,7 @@ const { extractWords } = loadModule("@/lib/qa-engine/spell-check");
 const { detectPackageLanguages, dictionariesFor } = loadModule("@/lib/qa-engine/spell-language");
 
 // The same Hunspell engine and dictionary files the browser loads.
-const ALL = ["en-US", "en-GB", "fr", "es", "es-MX", "ca", "de", "nl", "ar"];
+const ALL = ["en-US", "en-GB", "fr", "es", "es-MX", "ca", "nl", "ar"];
 const spellers = Object.fromEntries(await Promise.all(ALL.map(async id => {
   const read = file => readFileSync(`vendor/dictionaries/${id}/${file}`, "utf8");
   const hunspell = await createHunspellFromStrings(read("index.aff"), read("index.dic"));
@@ -86,12 +86,11 @@ test("copy that mixes US and British spelling gets one variant finding for the m
   assert.match(findings[0].message, /Most of the copy uses US spelling/);
 });
 
-test("French, Spanish, Catalan, German, Dutch and Arabic copy is checked in its own language", () => {
+test("French, Spanish, Catalan, Dutch and Arabic copy is checked in its own language", () => {
   const cases = {
     fr: ["Découvrez notre nouvelle collection d'été avec des réductions incroyables", "colection"],
     es: ["Descubre nuestra nueva colección de verano con descuentos increíbles para ti", "descuetos"],
     ca: ["Descobreix la nostra nova col·lecció d'estiu amb descomptes increïbles", "descomtes"],
-    de: ["Entdecken Sie jetzt unsere neue Sommerkollektion mit unglaublichen Rabatten und Versandkosten", "Rabbaten"],
     nl: ["Ontdek nu onze nieuwe zomercollectie met ongelooflijke kortingen en gratis verzending", "kortigen"],
     ar: ["اكتشف مجموعتنا الجديدة مع خصومات مذهلة وشحن مجاني", "مجموعتنتا"],
   };
@@ -104,6 +103,15 @@ test("French, Spanish, Catalan, German, Dutch and Arabic copy is checked in its 
 
 test("English words inside foreign-language copy are accepted", () => {
   assert.deepEqual(words(spelling(["Découvrez notre nouvelle collection pour vous. Shop now"])), []);
+});
+
+test("German copy is not spell checked for now and gets one note", () => {
+  const findings = spelling([
+    "Entdecken Sie jetzt unsere neue Sommerkollektion mit unglaublichen Rabatten",
+    "Bestellen Sie heute und sparen Sie bei allen Lieferungen nach Hause",
+    "Kostenloser Versand für alle Bestellungen über fünfzig Euro",
+  ]);
+  assert.deepEqual(findings.map(finding => finding.ruleId), ["copy.spelling-language"]);
 });
 
 test("copy in a language without a dictionary produces one note instead of a flood of findings", () => {

@@ -12,7 +12,6 @@ const DICTIONARY_FILES: Record<DictionaryId, () => Promise<[RawModule, RawModule
   es: () => Promise.all([import("@/vendor/dictionaries/es/index.aff?raw"), import("@/vendor/dictionaries/es/index.dic?raw")]),
   "es-MX": () => Promise.all([import("@/vendor/dictionaries/es-MX/index.aff?raw"), import("@/vendor/dictionaries/es-MX/index.dic?raw")]),
   ca: () => Promise.all([import("@/vendor/dictionaries/ca/index.aff?raw"), import("@/vendor/dictionaries/ca/index.dic?raw")]),
-  de: () => Promise.all([import("@/vendor/dictionaries/de/index.aff?raw"), import("@/vendor/dictionaries/de/index.dic?raw")]),
   nl: () => Promise.all([import("@/vendor/dictionaries/nl/index.aff?raw"), import("@/vendor/dictionaries/nl/index.dic?raw")]),
   ar: () => Promise.all([import("@/vendor/dictionaries/ar/index.aff?raw"), import("@/vendor/dictionaries/ar/index.dic?raw")]),
 };

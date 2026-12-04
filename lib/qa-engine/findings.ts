@@ -19,7 +19,7 @@ function findingGuidance(ruleId: string, title: string, message: string) {
   if (ruleId === "copy.punctuation-french-spacing") return { category: "Punctuation", suggestedFix: "If the market's house style follows French typography, add a non-breaking space before the mark in Photoshop and re-export." };
   if (ruleId.startsWith("copy.punctuation")) return { category: "Punctuation", suggestedFix: "Fix the punctuation in Photoshop and re-export, unless it is an intentional stylistic choice." };
   if (ruleId === "copy.grammar") return { category: "Grammar", suggestedFix: "Check the sentence and correct it in Photoshop if the suggestion is right, then re-export. Short ad copy is sometimes ungrammatical on purpose." };
-  if (ruleId === "copy.spelling-language") return { category: "Spelling", suggestedFix: "Proofread this copy manually. Spell check covers English, French, Spanish, Catalan, German, Dutch and Arabic." };
+  if (ruleId === "copy.spelling-language") return { category: "Spelling", suggestedFix: "Proofread this copy manually. Spell check covers English, French, Spanish, Catalan, Dutch and Arabic." };
   if (ruleId.includes("placeholder")) return { category: "Copy", suggestedFix: "Replace this with approved copy, or confirm that the placeholder is intentional." };
   if (ruleId === "turbo.master-required") return { category: "Package setup", suggestedFix: "Restore the Master artboard from the approved template, then re-export the package." };
   if (ruleId === "turbo.artboards-required") return { category: "Package setup", suggestedFix: "Add at least one supported ad size artboard, then re-export the package." };

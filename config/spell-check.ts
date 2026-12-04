@@ -5,10 +5,13 @@
  */
 
 /** Hunspell dictionaries bundled under vendor/dictionaries/<id>. */
-export type DictionaryId = "en-US" | "en-GB" | "fr" | "es" | "es-MX" | "ca" | "de" | "nl" | "ar";
+export type DictionaryId = "en-US" | "en-GB" | "fr" | "es" | "es-MX" | "ca" | "nl" | "ar";
 
-/** Copy languages VDX creatives are produced in. */
-export type SpellLanguage = "en" | "fr" | "es" | "ca" | "de" | "nl" | "ar";
+/**
+ * Copy languages checked. German is left out for now (its only dictionary is
+ * GPL-only, D153); German copy gets the unsupported-language note.
+ */
+export type SpellLanguage = "en" | "fr" | "es" | "ca" | "nl" | "ar";
 
 export type SpellLanguageConfig = {
   label: string;
@@ -49,11 +52,6 @@ export const SPELL_LANGUAGES: Record<SpellLanguage, SpellLanguageConfig> = {
     label: "Catalan",
     dictionaries: ["ca"],
     markers: ["els", "amb", "nostra", "nostre", "ara", "més", "descobreix", "teu", "teva", "és", "aquí", "dels", "per", "i", "molt"],
-  },
-  de: {
-    label: "German",
-    dictionaries: ["de"],
-    markers: ["der", "die", "das", "und", "mit", "für", "sie", "ihr", "ihre", "jetzt", "mehr", "ein", "eine", "ist", "unsere", "zu", "den", "dem", "entdecken", "auf"],
   },
   nl: {
     label: "Dutch",
