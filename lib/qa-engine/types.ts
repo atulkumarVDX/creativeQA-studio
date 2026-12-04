@@ -1,3 +1,5 @@
+import type { DictionaryId } from "@/config/spell-check";
+
 type StyleValue = { _value?: string | number };
 type PhotoshopTextStyle = {
   autoKern?: StyleValue;
@@ -55,8 +57,11 @@ export type ZipAsset = {
   uncompressedSize?: number;
 };
 
-/** Dictionary lookups used by the spell check rule (an nspell instance fits). */
+/** Dictionary lookups used by the spell check rule. */
 export type Speller = {
   correct(word: string): boolean;
   suggest(word: string): string[];
 };
+
+/** Loaded spell check dictionaries, by dictionary id (see config/spell-check.ts). */
+export type SpellerSet = Partial<Record<DictionaryId, Speller>>;

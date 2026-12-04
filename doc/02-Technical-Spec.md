@@ -245,11 +245,16 @@ The browser host reads and prepares uploaded ZIP packages through `features/pack
 
 ### 7.2 Spell check (D153)
 
-`lib/qa-engine/spell-check.ts` checks the copy of every text layer that is not inside a `.`-prefixed layer. It runs in the browser against the bundled US English Hunspell dictionary (`vendor/dictionary-en-4.0.0`, SCOWL size 60) through `nspell`, plus the brand terms in `config/spell-check.ts`. `lib/qa-engine/load-speller.ts` loads the dictionary as a separate chunk once per page; `preparePackageReview` awaits it and passes it to `analyzePackage` as `options.speller`. Without a speller, `analyzePackage` makes no spelling findings, and a failed dictionary load does not block the review.
+Spell check runs in the browser with Hunspell compiled to WebAssembly (`hunspell-wasm`) and the dictionaries in `vendor/dictionaries/<id>`: en-US, en-GB, fr, es, es-MX, ca, de, nl and ar. `config/spell-check.ts` maps the copy languages to dictionaries; `config/spell-terms.ts` holds brand terms and one list per vertical.
 
-Skipped tokens: whitespace-delimited chunks that contain a digit, `@` or `#`, URLs and domains; single letters; all-caps words up to five letters (acronyms); words with an internal capital (iPhone, YouTube). Possessive `'s` and curly apostrophes are normalized, and a hyphenated word passes when every part is known.
+**Loading.** `preparePackageReview` reads every text layer, and `detectPackageLanguages` (`lib/qa-engine/spell-language.ts`) counts language marker words; Arabic is found by script. A language with at least two markers is loaded, and English always is. `lib/qa-engine/load-speller.ts` downloads only those dictionaries (one lazy chunk each), keeps them for later packages, and leaves out any that fail, so the review never blocks. `analyzePackage` receives them as `options.spellers`; without them it makes no spelling findings.
 
-Each distinct unknown word becomes one `copy.spelling` finding at its first occurrence, with the number of layers and sizes in the evidence. A word with dictionary suggestions is a warning (medium confidence); a word without any is an info note (low confidence), because it is usually a name. When more than 30% of at least 20 distinct words are unknown, a single `copy.spelling-language` note replaces the per-word findings.
+**Checking.** Each text layer is checked in the loaded language whose dictionaries accept most of its words. Arabic-script words always use the Arabic dictionary. A word passes when the layer's language accepts it, when English accepts it (English words are common in other-language creatives), or when a custom term list contains it. English accepts US and British spelling; Spanish accepts Spain and Mexico spelling. Skipped tokens: whitespace-delimited chunks with a digit, `@` or `#`, URLs and domains; single letters; acronyms (all caps up to five letters, plus an optional plural s); words with an internal capital. Possessive `'s`, curly apostrophes, elisions and the Catalan middle dot are handled, and a hyphenated word passes when every part is known.
+
+**Findings.**
+- `copy.spelling`: one per distinct unknown word at its first occurrence, with up to three suggestions and the layers and sizes in the evidence. It is a warning when a suggestion is within two edits, otherwise an info note, because such words are usually names (Spiriva only gets "Spiritual").
+- `copy.spelling-variant`: English layers that mix US-only and British-only words. The less frequent convention is reported.
+- `copy.spelling-language`: when more than 30% of at least 20 distinct words are unknown, one note replaces the per-word findings, since the copy is most likely in a language without a dictionary.
 
 ## 8. Open issues
 

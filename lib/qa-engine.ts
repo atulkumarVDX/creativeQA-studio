@@ -5,7 +5,7 @@ import { analyzeTextFindings, getText, normalizeLayerText } from "@/lib/qa-engin
 import { analyzeConsistencyFindings } from "@/lib/qa-engine/consistency-analysis";
 import { analyzePackageAssets } from "@/lib/qa-engine/asset-analysis";
 import { analyzeSpelling } from "@/lib/qa-engine/spell-check";
-import type { Layer, LayerContext, Speller, ZipAsset } from "@/lib/qa-engine/types";
+import type { Layer, LayerContext, SpellerSet, ZipAsset } from "@/lib/qa-engine/types";
 
 export { formatBytes } from "@/lib/qa-engine/format";
 
@@ -87,8 +87,8 @@ function ctaImageRole(name: unknown) {
 }
 
 export type AnalyzeOptions = {
-  /** Enables the spell check rule. Without it, no spelling findings are made. */
-  speller?: Speller;
+  /** Loaded dictionaries for the spell check rule. Without them, no spelling findings are made. */
+  spellers?: SpellerSet;
 };
 
 export function analyzePackage(data: PackageExportData, zipAssets: ZipAsset[], sourceFile: string, packageSizeBytes?: number, options: AnalyzeOptions = {}): PackageSummary {
@@ -189,7 +189,7 @@ export function analyzePackage(data: PackageExportData, zipAssets: ZipAsset[], s
 
   const textContexts = contexts.filter(context => getText(context.layer));
   findings.push(...analyzeTextFindings(textContexts, byId, isCtaGroup));
-  if (options.speller) findings.push(...analyzeSpelling(textContexts, options.speller));
+  if (options.spellers) findings.push(...analyzeSpelling(textContexts, options.spellers));
 
   const tabNames = new Set(contexts.map(context => context.tab).filter(Boolean));
   const slideNames = new Set(contexts.map(context => context.slide).filter(Boolean));

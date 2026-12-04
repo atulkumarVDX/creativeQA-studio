@@ -18,8 +18,9 @@ function loadWorkflow(dependencies) {
   return compiledModule.exports.preparePackageReview;
 }
 
-const speller = { correct: () => true, suggest: () => [] };
-const spellerModule = { loadSpeller: async () => speller };
+const spellers = { "en-US": { correct: () => true, suggest: () => [] } };
+const spellerModule = { loadSpellers: async () => ({ spellers, failed: [] }) };
+const languageModule = { detectPackageLanguages: () => ["en"], dictionariesFor: () => ["en-US"] };
 
 test("package review preparation coordinates analysis, format detection, and teaser preparation", async () => {
   const calls = [];
@@ -35,6 +36,7 @@ test("package review preparation coordinates analysis, format detection, and tea
   const workflow = loadWorkflow({
     "@/lib/qa-engine": { analyzePackage(...args) { calls.push(["analyze", ...args]); return summary; } },
     "@/lib/qa-engine/load-speller": spellerModule,
+    "@/lib/qa-engine/spell-language": languageModule,
     "@/features/ctv-ott/detect-package-formats": { detectCtvOttFormats(data) { calls.push(["detect", data]); return ["ctv"]; } },
     "@/features/teasers/package-preparation": {
       createTeaserMedia(bytes) { calls.push(["media", bytes]); return teaserMedia; },
@@ -52,30 +54,39 @@ test("package review preparation coordinates analysis, format detection, and tea
     needsTeaserGeneration: true,
   });
   assert.deepEqual(calls.map(([name]) => name), ["analyze", "detect", "media", "layouts"]);
-  assert.deepEqual(calls[0].slice(1), [packageData.exportData, packageData.assets, "campaign.zip", 1200, { speller }]);
+  assert.deepEqual(calls[0].slice(1), [packageData.exportData, packageData.assets, "campaign.zip", 1200, { spellers }]);
 });
 
-test("package review continues without spell check when the dictionary fails to load", async t => {
-  t.mock.method(console, "warn", () => {});
+test("package review loads the dictionaries for the detected languages and continues when one fails", async t => {
+  const warn = t.mock.method(console, "warn", () => {});
   const calls = [];
+  const requested = [];
   const workflow = loadWorkflow({
     "@/lib/qa-engine": { analyzePackage(...args) { calls.push(args); return { artboards: [] }; } },
-    "@/lib/qa-engine/load-speller": { loadSpeller: async () => { throw new Error("chunk failed"); } },
+    "@/lib/qa-engine/load-speller": { loadSpellers: async ids => { requested.push(ids); return { spellers: {}, failed: ["fr"] }; } },
+    "@/lib/qa-engine/spell-language": {
+      detectPackageLanguages: texts => (texts.includes("Découvrez notre collection") ? ["fr", "en"] : ["en"]),
+      dictionariesFor: languages => languages.map(language => (language === "en" ? "en-US" : language)),
+    },
     "@/features/ctv-ott/detect-package-formats": { detectCtvOttFormats: () => [] },
     "@/features/teasers/package-preparation": {
       createTeaserMedia: () => ({}),
       createTeaserPackageLayouts: () => ({ layouts: {}, urls: [] }),
     },
   });
-  const result = await workflow({ exportData: {}, assets: [], teaserBytes: { instreamVideo: null }, packageFiles: [] }, "campaign.zip", 0);
+  const exportData = { rawLayers: [{ layerID: 1, textKey: { textKey: "Découvrez notre collection" } }, { layerID: 2 }] };
+  const result = await workflow({ exportData, assets: [], teaserBytes: { instreamVideo: null }, packageFiles: [] }, "campaign.zip", 0);
   assert.deepEqual(result.summary, { artboards: [] });
-  assert.deepEqual(calls[0][4], { speller: undefined });
+  assert.deepEqual(requested, [["fr", "en-US"]]);
+  assert.deepEqual(calls[0][4], { spellers: {} });
+  assert.match(warn.mock.calls[0].arguments[0], /unavailable: fr/);
 });
 
 test("package review does not request generated teaser frames when they are not needed", async () => {
   const workflow = loadWorkflow({
     "@/lib/qa-engine": { analyzePackage: () => ({ artboards: ["300x250"] }) },
     "@/lib/qa-engine/load-speller": spellerModule,
+    "@/lib/qa-engine/spell-language": languageModule,
     "@/features/ctv-ott/detect-package-formats": { detectCtvOttFormats: () => [] },
     "@/features/teasers/package-preparation": {
       createTeaserMedia: () => ({}),

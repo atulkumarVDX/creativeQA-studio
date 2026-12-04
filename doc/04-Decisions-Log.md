@@ -1420,23 +1420,25 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 
 **Validation:** `tests/structure/ctv-ott-host-service.test.mjs` adds three tests (the second format is not requested until the first completes; a failure skips the remaining formats; cancellation aborts the in-flight request and skips the rest). The first two fail against the previous parallel client; the cancellation test hangs on it and is bounded by a 5 s timeout. `tests/structure/ctv-ott.test.mjs` asserts the workflow passes the signal and cancels on package change.
 
-## D153 — [QA engine] Spell check copy in the browser with a brand term list (2026-12-04)
+## D153 — [QA engine] Spell check copy in the browser in every copy language (2026-12-04)
 
-**Request:** Wishlist item 3 in `doc/creativeQA.txt` ("Proofread for spelling mistakes"). Spell check must run locally in the browser and accept brand terms.
+**Request:** Wishlist item 3 in `doc/creativeQA.txt` ("Proofread for spelling mistakes"). Spell check must run locally in the browser, accept brand terms, and cover the copy languages and markets the owner listed on 2026-12-04: English, French, Spanish (Spain, Mexico, Catalan), German, Dutch and Arabic; 73% of creatives are for the USA, about 16% for other English markets (UAE, NZ, ZA, AU, CA, UK, IN), and the rest for Spain, Austria, the Netherlands, Brazil, Saudi Arabia and France; 17 verticals.
+
+**Evidence (measured in Node, same engine and files as the browser):**
+- `nspell` (pure JavaScript Hunspell) was tried first. It could not load Catalan within 120 s, needed 3.6 s and 334 MB for French, and rejected German compounds such as "Sommerkollektion". It was replaced.
+- `hunspell-wasm` 0.3.0 (Hunspell in WebAssembly) loads each dictionary in 48–135 ms (Arabic 445 ms), accepts German compounds, and suggests "collection", "descomptes", "kortingen" and "مجموعتنا" for typical typos. In the built app a package with English, French, German and Arabic copy was ready in 1.6 s with all four languages downloaded.
 
 **Decision:**
-- Use Hunspell data through `nspell` (MIT) with the `dictionary-en` 4.0.0 US English files (MIT and BSD, from SCOWL), vendored in `vendor/dictionary-en-4.0.0` because the package only exposes a Node loader. The files load as a lazy chunk (about 550 KB, parsed in under 0.1 s in Node), so copy never leaves the browser and the main bundle does not grow.
-- The custom dictionary is `BRAND_TERMS` in `config/spell-check.ts`, matched without case.
-- One finding per distinct word, not per layer, so copy repeated across sizes is reported once. Details are in the Technical Spec, section 7.2.
-- Spell check is advisory: a dictionary load failure logs a warning and the rest of the review continues.
+- Dictionaries are vendored in `vendor/dictionaries` with their licenses, because `dictionary-*` packages only expose Node loaders and Arabic is not on npm (LibreOffice/Ayaspell). Each is a lazy chunk, so an English-only package downloads only en-US and en-GB (about 1.1 MB) plus the 0.8 MB engine, and the main bundle grows by about 7 KB.
+- Languages are detected from the copy, not chosen by the reviewer, because the package does not record its market.
+- English accepts US and British spelling, and a separate finding flags packages that mix the two. Strict checking against one market would need a market setting first.
+- Vertical term lists are always on, because the package does not record its vertical. Each list holds only industry words the dictionaries reject; brand names belong in `BRAND_TERMS`.
+- Details are in the Technical Spec, section 7.2.
 
-**Unconfirmed first guesses, to validate on real packages:**
-- US English only. British spellings such as "colour" are flagged.
-- Severity split: a word with suggestions is a warning, one without is an info note.
-- Acronym limit of five letters; longer all-caps words are checked.
-- Language guard at 30% unknown of at least 20 distinct words.
-- The starting brand terms (VDX, Instream, Showcase) are placeholders for the approved list.
+**Licenses:** engine MPL-1.1 option; en-US, en-GB MIT/BSD (SCOWL); fr MPL-2.0; es, es-MX MPL-1.1 option; ca LGPL-2.1 option; nl BSD-3-Clause; ar MPL-1.1 option. German (igerman98) is GPL-2.0 or GPL-3.0 only; it is loaded as data at runtime and shipped with its license, but this needs the owner's confirmation before release.
 
-**Not done yet:** an "Add to dictionary" action in Findings that stores reviewer-approved words; a per-package or per-client term list; other languages.
+**Unconfirmed first guesses, to validate on real packages:** the marker word lists and the two-marker threshold; accepting English words in other-language copy; the two-edit typo threshold; the five-letter acronym rule; the 30% language guard; the seed vertical terms and brand terms; NZ, IN and UAE English treated as British; Canadian copy may mix US and British on purpose and will get the variant finding. Brazil (Portuguese) has no dictionary and gets the language note.
 
-**Validation:** `tests/qa-engine-spelling.test.mjs` (7 tests) runs the real dictionary over typos, correct pharma and retail copy, acronyms, brand casing, URLs, numbers, hyphenated compounds, Spanish copy and hidden layers. `tests/structure/package-workflow.test.mjs` covers passing the speller and continuing without it. A synthetic ZIP opened in the built app showed the three expected Spelling findings. Not yet run on the sample packages on the owner's Mac.
+**Not done yet:** a market setting for strict US or British checking (en-AU, en-CA and en-ZA dictionaries exist but are not bundled); an "Add to dictionary" action in Findings; per-client brand lists; `dir="auto"` for Arabic text in finding cards.
+
+**Validation:** `tests/qa-engine/spelling.test.mjs` (12 tests) runs the real engine and dictionaries: typos and suggestions, correct English copy with acronyms, brand casing, URLs, numbers and compounds, term lists, British spelling, mixed US and British, a correct sentence and a typo in each of French, Spanish, Catalan, German, Dutch and Arabic, English inside French copy, Portuguese copy, hidden layers, and dictionary selection. `tests/structure/package-workflow.test.mjs` covers loading the detected dictionaries and continuing when one fails. Not yet run on the sample packages on the owner's Mac.
