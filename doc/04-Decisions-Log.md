@@ -1437,3 +1437,20 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 **Versioning:** Minor build 7.19.0 on its own branch (`feature/findings-v2`) from 7.17.9, as chosen by the user, so the parallel spellcheck 7.18.0 is not affected. The preview HTML carries 7.17.9 forward with only `PREVIEW_BUILD` updated. To be moved onto 7.18.0 and re-tested once 7.18.0 is merged.
 
 **Validation:** `tests/qa-engine.test.mjs` replaces the old presence test with eight cross-size tests (number difference as error, wording, formatting, missing vs split copy, font/colour, rounding and separate design, slide order vs split, stretched image vs template control). `tests/structure/issue-model.test.mjs` adds seven tests (merging, keys, severity, stable ids, filters, marks and progress, word diff). Sample packages after the change (issues: Must fix / Check / FYI): Cosentyx 0/5/19, IONIS 2/12/27 (both dosage mismatches), Natera 0/18/10, Academy Sports 0/4/6, Dotter-Vivarin 0/6/4, AlphaD 0/10/9, SPIRIVA 8/14/20, vivarian_map 0/9/9.
+
+## D153 — [Tests] Regression tests read the current preview build (2026-12-04)
+
+> Number provisional, like D152: renumber when this branch moves onto 7.18.0.
+
+**Evidence (confirmed):** Commit `42d40d4` (2026-12-01, "Cleanup of Archive and recent preview builds") deleted 105 files from `preview/archive/`, including the builds 17 test files opened by name (7.8.0–7.15.5). Those files failed before reaching most of their checks; at 7.17.9 the suite reported 264 tests, 21 failing. Even when they passed, they only proved each fix worked in a frozen old build, not in what ships.
+
+**Decision (user-approved, 2026-12-04):** tests read the build named by `preview/current-preview.ts` through `tests/helpers/current-preview.mjs`. Version-identity and old-versus-new diff checks were removed, because they describe a past release rather than current behaviour: `paragraph-text-bounds` ("corrected 7.9.8 restores 7.9.7", "identifies itself as 7.9.8"), `ordinary-shape-radii` ("7.9.9 changes only…"), `slide-progress-variants` (7.13.6 hash), `render-tree-fix` (7.8.6 and 7.9.7 build-number checks). Where the current build intentionally differs, the test now states current behaviour:
+- `slide-progress-variants`: the circular control is always play/pause, also on video slides; audio glyphs are never chosen; a gallery that exported only an audio glyph shows play/pause in that slot (D089).
+- `photoshop-text-presentation`: paragraph styles include `spaceBefore`/`spaceAfter` (paragraph spacing, 7.15.5); text-sync candidates include `paddingLeft + paddingRight + textIndent`, matching production `vdx-container-turbo.js` 3.13.12-0 (Technical Spec §4).
+- Test stand-ins updated for newer preview code only: `closest()` on the fake element (`ordinary-shape-radii`); `stageWrap`, `activeCategory` and `P.resetGalleryProgress` stubs (`gallery-interaction`; D077 click-out wiring); signature and loop-name drift in `mobile-expandable-responsive`.
+
+**Open (needs owner decision, tests left failing on purpose):**
+- `validator.test.mjs` "offline HTML embeds the current registry": `doc/layer-structure/rules.json` changed on 2026-11-10 (`98e5db0`); the preview still embeds the older wording of one component exception note. Wording only.
+- `render-tree.test.mjs` "embeds renderer implementation exactly" and `render-tree-fix.test.mjs` "fix version embeds its own engine": `scripts/structure/render-tree.js` (last changed `dfda803`, 2026-09-15) and the renderer inside the preview have diverged in both directions. Which copy is the source of truth needs deciding before either is synced.
+
+**Validation:** full suite 355 tests, 349 pass, 3 fail (the open items above), 3 skipped. Before: 264 tests, 21 failing.

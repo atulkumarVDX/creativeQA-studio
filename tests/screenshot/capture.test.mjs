@@ -4,10 +4,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 
 const require = createRequire(import.meta.url);
 const { parse } = require('@babel/parser');
-const html = readFileSync(new URL('../../preview/archive/turbo-preview-7.8.19.html', import.meta.url), 'utf8');
+const html = currentPreviewHtml();
 const latestPreviewName = readdirSync(new URL('../../preview/', import.meta.url))
   .filter(name => /^turbo-preview-\d+\.\d+\.\d+\.html$/.test(name))
   .sort((left, right) => right.localeCompare(left, undefined, { numeric: true }))[0];

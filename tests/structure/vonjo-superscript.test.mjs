@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 
-const preview = readFileSync("preview/archive/turbo-preview-7.8.19.html", "utf8");
+const preview = currentPreviewHtml();
 const start = preview.indexOf("function normalizeTextNewlines");
 const end = preview.indexOf("function getTextStyle", start);
 assert.ok(start >= 0 && end > start, "text range helpers must be present");

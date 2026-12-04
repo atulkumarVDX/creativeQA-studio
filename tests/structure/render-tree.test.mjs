@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 class Element {
   constructor() { this.style = {}; this.dataset = {}; this.children = []; this.className = ''; this.attributes = {}; this.classList = { add: (...names) => { this.className += ' ' + names.join(' '); } }; }
   appendChild(child) { this.children.push(child); child.parentElement = this; return child; }
@@ -108,5 +109,5 @@ test('source audit retains excluded/hidden nodes and terminates malformed ancest
   assert.ok(index.diagnostics.some(item => item.type === 'cycle'));
 });
 test('standalone preview embeds renderer implementation exactly', () => {
-  assert.ok(readFileSync('preview/archive/turbo-preview-7.8.0.html', 'utf8').includes(source));
+  assert.ok(currentPreviewHtml().includes(source));
 });

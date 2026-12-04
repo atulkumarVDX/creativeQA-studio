@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 
-const html = readFileSync('preview/archive/turbo-preview-7.13.7.html', 'utf8');
+const html = currentPreviewHtml();
 const script = html.match(/<script>\s*(const PREVIEW_BUILD[\s\S]*?)<\/script>/)[1];
 const context = vm.createContext({ window: {}, console: { log() {} } });
 vm.runInContext(script, context);
@@ -25,32 +25,35 @@ function fixture(offset = 0) {
   layers.push(videoLayer);
   return { layers, icons: [play, mute, unmute], play, mute, unmute, video: { layer: videoLayer, isVideo: true } };
 }
-const select = (items, layers, audio = true) => engine.selectCircularControlVariants(items, new Map(layers.map(layer => [layer.layerID, layer])), audio);
+const select = (items, layers) => engine.selectCircularControlVariants(items, new Map(layers.map(layer => [layer.layerID, layer])));
 
 test('image slide shows one play glyph even when all exported variants are enabled', () => {
   const f = fixture();
   assert.deepEqual([...select(f.icons, f.layers)], [f.play]);
   assert.equal(select(f.icons, f.layers)[0], f.play, 'retain authored geometry/style object');
 });
-test('video slide selects only its available audio-state glyph', () => {
+// D089 (7.13.8): playback and sound are separate controls. The circular control is
+// always play/pause, also on video slides; sound is a speaker button over the video.
+test('video slide keeps the play/pause glyph; audio glyphs are never the circular control', () => {
   const f = fixture();
-  assert.deepEqual([...select([...f.icons, f.video], f.layers)], [f.unmute, f.video]);
-  assert.deepEqual([...select([...f.icons, f.video], f.layers, false)], [f.mute, f.video]);
+  assert.deepEqual([...select([...f.icons, f.video], f.layers)], [f.play, f.video]);
 });
 test('a single authored play state stays unchanged, as in Tonmya', () => {
   const f = fixture();
   assert.deepEqual([...select([f.play], f.layers)], [f.play]);
 });
-test('missing variants fall back to one available authored glyph without inventing hidden artwork', () => {
+test('missing variants fall back to one authored glyph slot, shown as play/pause', () => {
   const f = fixture();
-  assert.deepEqual([...select([f.mute], f.layers)], [f.mute]);
-  assert.deepEqual([...select([f.play, f.mute, f.video], f.layers)], [f.mute, f.video]);
+  const [only] = select([f.mute], f.layers);
+  assert.equal(only.layer, f.mute.layer, 'reuses the authored artwork slot without inventing hidden artwork');
+  assert.equal(only.controlIcon, 'playicon');
+  assert.deepEqual([...select([f.play, f.mute, f.video], f.layers)], [f.play, f.video]);
   assert.deepEqual([...select([f.play, f.video], f.layers)], [f.play, f.video]);
 });
-test('a video in another component cannot switch this gallery to an audio glyph', () => {
+test('each gallery keeps its own play/pause control when another gallery has a video', () => {
   const a = fixture(), b = fixture(100);
   const result = select([...a.icons, ...b.icons, b.video], [...a.layers, ...b.layers]);
-  assert.deepEqual([...result], [a.play, b.unmute, b.video]);
+  assert.deepEqual([...result], [a.play, b.play, b.video]);
 });
 test('ring, frame and linear progress artwork are unchanged by glyph selection', () => {
   const f = fixture();
@@ -89,6 +92,3 @@ if (process.env.SLIDE_PROGRESS_PACKAGES_JSON) {
   }
 }
 
-test("7.13.7 preserves the retained 7.13.6 source exactly", () => {
-  assert.equal(createHash("sha256").update(readFileSync("preview/archive/turbo-preview-7.13.6.html")).digest("hex"), "9831985fba1bee88eaae72ceca35e90288d06a68fc023e8c07120748a55bd904");
-});

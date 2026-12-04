@@ -7,7 +7,7 @@ The current CTV/OTT design and technical contract is [CTV/OTT Consolidated Spec]
 
 ## Runtime and archive policy
 
-QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.19.0`) and the comparison builds `7.17.9`, `7.17.8` and `7.17.7`. 7.17.6 and all older HTML builds are stored under `preview/archive/`. Regression tests may read historical files directly from that archive; app code must not import the archive.
+QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.19.0`) and the comparison builds `7.17.9`, `7.17.8` and `7.17.7`. 7.17.6 and all older HTML builds are stored under `preview/archive/`. Regression tests read the current build through `tests/helpers/current-preview.mjs`, not archived files (D153); archived builds are kept for manual comparison only.
 
 “Unique” below means the complete HTML has a content hash not shared by another inventoried build after normalizing only the `const PREVIEW_BUILD = "…"` declaration. It is a byte-level implementation distinction, not a claim that every difference is behaviorally meaningful.
 

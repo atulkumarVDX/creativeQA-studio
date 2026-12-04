@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 
-const preview = readFileSync("preview/archive/turbo-preview-7.9.8.html", "utf8");
-const baseline = readFileSync("preview/archive/turbo-preview-7.9.7.html", "utf8");
+const preview = currentPreviewHtml();
 const start = preview.indexOf("function textBoundsOf");
 const end = preview.indexOf("const UNDERLINE_EPSILON_PX", start);
 assert.ok(start >= 0 && end > start, "paragraph text geometry helpers must be present");
@@ -85,11 +85,4 @@ test("centered copy uses its painted position and dimensions despite a much larg
   });
 });
 
-test("corrected 7.9.8 restores the entire 7.9.7 renderer, changing only its build identifier", () => {
-  const normalizeBuild = html => html.replace(/const PREVIEW_BUILD = "7\.9\.[78]";/, "const PREVIEW_BUILD = \"baseline\";");
-  assert.equal(normalizeBuild(preview), normalizeBuild(baseline));
-});
 
-test("patch build identifies itself as 7.9.8", () => {
-  assert.match(preview, /const PREVIEW_BUILD = "7\.9\.8"/);
-});

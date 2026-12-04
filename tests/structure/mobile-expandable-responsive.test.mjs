@@ -2,14 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 
-const preview = readFileSync("preview/archive/turbo-preview-7.9.11.html", "utf8");
+const preview = currentPreviewHtml();
 const start = preview.indexOf("function mobileExpandableSiblingFrame");
 const end = preview.indexOf("function buildArtboardEl", start);
 assert.ok(start >= 0 && end > start, "responsive positioning functions must be present");
 
 test("paintArtboard defines its mobile-expandable mode before painting video layers", () => {
-  const paintStart = preview.indexOf("paintArtboard: function (entry, activeTab, activeSlide)");
+  const paintStart = preview.indexOf("paintArtboard: function (entry, activeTab, activeSlide");
   assert.ok(paintStart >= 0, "paintArtboard must be present");
   const paintPrelude = preview.slice(paintStart, preview.indexOf("stageEl.querySelectorAll", paintStart));
   assert.match(paintPrelude, /const isMobileExpandable = model\.name\.toLowerCase\(\) === [\"']428x622[\"']/);
@@ -212,7 +213,7 @@ test("375px mobile-expandable view gives ISI a real responsive width", () => {
 test("preview controls use selected entries instead of exposing unavailable slides", () => {
   assert.match(preview, /function controlEntries\(\)/);
   assert.match(preview, /controlEntries\(\)\.forEach\(e => e\.model\.tabOrder/);
-  assert.match(preview, /controlEntries\(\)\.forEach\(e => \{[\s\S]*?tab\.gallery\.slideOrder/);
+  assert.match(preview, /controlEntries\(\)\.forEach\((?:e|entry) => \{[\s\S]*?tab\.gallery\.slideOrder/);
   assert.match(preview, /if \(!tabs\.includes\(activeTab\)\) activeTab = tabs\[0\] \|\| null/);
 });
 

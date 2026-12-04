@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 const source = readFileSync('scripts/structure/validator.js', 'utf8');
 const registry = JSON.parse(readFileSync('doc/layer-structure/rules.json', 'utf8'));
 const contracts = JSON.parse(readFileSync('doc/layer-structure/authoring-contracts.json', 'utf8'));
@@ -51,7 +52,7 @@ test('large scan yields progress and cancellation prevents final result', async 
   assert.equal(calls, 1);
 });
 test('offline HTML embeds the current registry and engine exactly', () => {
-  const html = readFileSync('preview/archive/turbo-preview-7.8.0.html', 'utf8');
+  const html = currentPreviewHtml();
   const embedded = html.match(/const STRUCTURE_REGISTRY = (.*);/)[1];
   assert.deepEqual(JSON.parse(embedded), registry);
   assert.deepEqual(JSON.parse(html.match(/const STRUCTURE_CONTRACTS = (.*);/)[1]), contracts);
