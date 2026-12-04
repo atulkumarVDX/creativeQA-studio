@@ -52,6 +52,7 @@ test("package review preparation coordinates analysis, format detection, and tea
     teaserLayouts,
     teaserLayoutUrls: ["blob:layout"],
     needsTeaserGeneration: true,
+    spellers,
   });
   assert.deepEqual(calls.map(([name]) => name), ["analyze", "detect", "media", "layouts"]);
   assert.deepEqual(calls[0].slice(1), [packageData.exportData, packageData.assets, "campaign.zip", 1200, { spellers }]);

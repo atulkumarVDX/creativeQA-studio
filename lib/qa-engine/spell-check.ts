@@ -1,8 +1,9 @@
 import type { Finding } from "@/lib/qa-engine";
 import type { LayerContext, Speller, SpellerSet } from "@/lib/qa-engine/types";
 import { makeFinding } from "@/lib/qa-engine/findings";
-import { getText, normalizeLayerText } from "@/lib/qa-engine/text-analysis";
-import { isArabicScript, languageSpeller, pickLayerLanguage } from "@/lib/qa-engine/spell-language";
+import { getText } from "@/lib/qa-engine/text-analysis";
+import { excerpt, locationOf, placesOf, quoteList, shortCopy } from "@/lib/qa-engine/copy-findings";
+import { isArabicScript, languageSpeller, textLanguage } from "@/lib/qa-engine/spell-language";
 import {
   MAX_ACRONYM_LENGTH,
   MAX_SPELLING_SUGGESTIONS,
@@ -87,40 +88,6 @@ export function editDistance(a: string, b: string) {
   return rows[x.length][y.length];
 }
 
-function excerpt(text: string, index: number, length: number) {
-  const start = Math.max(0, index - 42);
-  const end = Math.min(text.length, index + length + 42);
-  return {
-    prefix: (start > 0 ? "…" : "") + text.slice(start, index),
-    value: text.slice(index, index + length),
-    suffix: text.slice(index + length, end) + (end < text.length ? "…" : ""),
-  };
-}
-
-function locationOf(context: LayerContext) {
-  return {
-    artboard: context.artboard || undefined,
-    tab: context.tab || undefined,
-    slide: context.slide || undefined,
-    layerName: normalizeLayerText(context.layer.name) || "Untitled text layer",
-    layerId: context.layer.layerID,
-  };
-}
-
-function quoteList(values: string[]) {
-  return values.map(value => `“${value}”`).join(", ");
-}
-
-function shortCopy(text: string) {
-  return `“${text.slice(0, 100)}${text.length > 100 ? "…" : ""}”`;
-}
-
-function placesOf(occurrences: Occurrence[]) {
-  const layers = new Map(occurrences.map(item => [item.context.layer.layerID ?? item.context.layer, item.context]));
-  const sizes = [...new Set([...layers.values()].map(context => context.artboard).filter(Boolean))];
-  return `${layers.size} text layer${layers.size === 1 ? "" : "s"}${sizes.length ? ` across ${sizes.join(", ")}` : ""}`;
-}
-
 function addOccurrence(map: Map<string, Occurrence[]>, key: string, occurrence: Occurrence) {
   const list = map.get(key) ?? [];
   list.push(occurrence);
@@ -178,8 +145,7 @@ export function analyzeSpelling(textContexts: LayerContext[], spellers: SpellerS
     if (context.excluded) continue;
     const text = getText(context.layer);
     const words = extractWords(text);
-    const latinWords = words.filter(item => !isArabicScript(item.word)).map(item => plain(item.word));
-    const layerLanguage = pickLayerLanguage(latinWords, latin);
+    const layerLanguage = textLanguage(text, spellers);
     const layerSpeller = latin.find(item => item.language === layerLanguage)?.speller;
     for (const { word, index } of words) {
       const arabicWord = isArabicScript(word);

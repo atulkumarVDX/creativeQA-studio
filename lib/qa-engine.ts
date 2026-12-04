@@ -5,7 +5,10 @@ import { analyzeTextFindings, getText, normalizeLayerText } from "@/lib/qa-engin
 import { analyzeConsistencyFindings } from "@/lib/qa-engine/consistency-analysis";
 import { analyzePackageAssets } from "@/lib/qa-engine/asset-analysis";
 import { analyzeSpelling } from "@/lib/qa-engine/spell-check";
-import type { Layer, LayerContext, SpellerSet, ZipAsset } from "@/lib/qa-engine/types";
+import { analyzePunctuation, punctuationIssues } from "@/lib/qa-engine/punctuation-check";
+import { analyzeGrammar } from "@/lib/qa-engine/grammar-check";
+import { textLanguage } from "@/lib/qa-engine/spell-language";
+import type { GrammarResults, Layer, LayerContext, SpellerSet, ZipAsset } from "@/lib/qa-engine/types";
 
 export { formatBytes } from "@/lib/qa-engine/format";
 
@@ -87,8 +90,13 @@ function ctaImageRole(name: unknown) {
 }
 
 export type AnalyzeOptions = {
-  /** Loaded dictionaries for the spell check rule. Without them, no spelling findings are made. */
+  /**
+   * Loaded dictionaries. They enable spelling and punctuation checks (the
+   * dictionaries also tell each layer's language); without them neither runs.
+   */
   spellers?: SpellerSet;
+  /** English grammar results by layer text, computed before analysis. */
+  grammar?: GrammarResults;
 };
 
 export function analyzePackage(data: PackageExportData, zipAssets: ZipAsset[], sourceFile: string, packageSizeBytes?: number, options: AnalyzeOptions = {}): PackageSummary {
@@ -189,7 +197,16 @@ export function analyzePackage(data: PackageExportData, zipAssets: ZipAsset[], s
 
   const textContexts = contexts.filter(context => getText(context.layer));
   findings.push(...analyzeTextFindings(textContexts, byId, isCtaGroup));
-  if (options.spellers) findings.push(...analyzeSpelling(textContexts, options.spellers));
+  const { spellers, grammar } = options;
+  if (spellers) {
+    const languageOf = (text: string) => textLanguage(text, spellers);
+    findings.push(...analyzeSpelling(textContexts, spellers));
+    findings.push(...analyzePunctuation(textContexts, languageOf));
+    if (grammar) {
+      const covered = (text: string) => punctuationIssues(text, languageOf(text)).map(item => item.index);
+      findings.push(...analyzeGrammar(textContexts, grammar, covered));
+    }
+  }
 
   const tabNames = new Set(contexts.map(context => context.tab).filter(Boolean));
   const slideNames = new Set(contexts.map(context => context.slide).filter(Boolean));

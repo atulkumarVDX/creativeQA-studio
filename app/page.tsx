@@ -14,6 +14,7 @@ import { usePreviewMessages } from "@/features/preview-bridge/use-preview-messag
 import type { CtvOttFormat } from "@/features/ctv-ott/render-package";
 import { useCtvOttWorkflow } from "@/features/ctv-ott/use-ctv-ott-workflow";
 import { preparePackageReview } from "@/features/package-workflow/prepare-package-review";
+import { addGrammarReview } from "@/features/package-workflow/grammar-review";
 import { captureFeedbackPreview } from "@/features/feedback/capture-preview";
 import type { FeedbackPackageData } from "@/features/feedback/types";
 import { TeaserPreview } from "@/components/teaser-preview";
@@ -204,6 +205,10 @@ export default function Home() {
       });
       setSummary(analyzed);
       setStatus("ready"); setError("");
+      const requestKey = generationRequestRef.current;
+      void addGrammarReview(packageData, file.name, file.size, prepared.spellers).then(withGrammar => {
+        if (withGrammar && generationRequestRef.current === requestKey) setSummary(withGrammar);
+      });
       void loadPreviewFile(iframeRef.current, file, packageData.previewBuffer);
       void ctvOttWorkflow.renderPackage(file, detectedCtvOttFormats, generationRequestRef.current);
     } catch (cause) {

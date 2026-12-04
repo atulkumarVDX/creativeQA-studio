@@ -256,6 +256,12 @@ Spell check runs in the browser with Hunspell compiled to WebAssembly (`hunspell
 - `copy.spelling-variant`: English layers that mix US-only and British-only words. The less frequent convention is reported.
 - `copy.spelling-language`: when more than 30% of at least 20 distinct words are unknown, one note replaces the per-word findings, since the copy is most likely in a language without a dictionary.
 
+### 7.3 Punctuation and grammar (D153)
+
+**Punctuation** (`lib/qa-engine/punctuation-check.ts`) runs in every copy language whenever the dictionaries are loaded, because each layer's language comes from them (`textLanguage`). URLs, domains, handles and tokens with digits are masked first. Rules: `copy.punctuation-space-before` (a space before , . ; : ! ?; in French only before , and .), `copy.punctuation-space-after` (a mark followed directly by a letter, or "now.Shop"), `copy.punctuation-repeated` (!!, ??, ,,, two or four+ dots), `copy.punctuation-unbalanced` (( ), [ ], “ ”, « », odd straight quotes), `copy.punctuation-spanish-opening` (Spanish ? or ! without ¿ or ¡ in the sentence) and `copy.punctuation-french-spacing` (info: no space before ; : ! ? in French). The same issue in the same copy is reported once across sizes.
+
+**Grammar** is English only, with Harper (`harper.js`, Apache-2.0) compiled to WebAssembly and run in a Web Worker (`lib/qa-engine/load-grammar.ts`). It is about 20 MB (8.5 MB compressed), so it never delays the first review: `features/package-workflow/grammar-review.ts` lints each distinct English text after the review is on screen and re-runs `analyzePackage` with `options.grammar`; the page swaps in the new summary only if the same package is still open. Harper's spelling, spacing, sentence capitalization and long-sentence rules are off (`config/grammar-check.ts`), and only error-like kinds are reported (`copy.grammar`, or `copy.punctuation-grammar` for its punctuation kind). An issue at a position a punctuation rule already reports is skipped. A failure leaves the first review unchanged.
+
 ## 8. Open issues
 
 1. The current host page remains responsible for package/workspace state and remaining CTV/OTT and Preview composition. Overview, Findings, Assets, teaser lifecycle, and CTV/OTT lifecycle concerns now have feature boundaries (D127–D129); later extraction should target a cohesive responsibility and preserve shared navigation contracts.

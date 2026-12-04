@@ -80,3 +80,22 @@ export function pickLayerLanguage(words: string[], candidates: { language: Spell
   }
   return best.language;
 }
+
+/** Spellers for each loaded language that is written in Latin script. */
+export function latinLanguageSpellers(spellers: SpellerSet) {
+  return LANGUAGES
+    .filter(language => !SPELL_LANGUAGES[language].script)
+    .map(language => ({ language, speller: languageSpeller(language, spellers) }))
+    .filter((item): item is { language: SpellLanguage; speller: Speller } => Boolean(item.speller));
+}
+
+/**
+ * The language of one piece of copy: Arabic when Arabic letters outnumber
+ * Latin ones, otherwise the loaded language that fits its words best.
+ */
+export function textLanguage(text: string, spellers: SpellerSet): SpellLanguage {
+  const arabicLetters = (text.match(/[ء-ي]/g) ?? []).length;
+  const latinWords = text.match(LATIN_WORD) ?? [];
+  if (arabicLetters > latinWords.join("").length) return "ar";
+  return pickLayerLanguage(latinWords, latinLanguageSpellers(spellers));
+}

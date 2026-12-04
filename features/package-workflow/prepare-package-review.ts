@@ -16,6 +16,8 @@ export type PreparedPackageReview = {
   teaserLayouts: TeaserPackageLayouts;
   teaserLayoutUrls: string[];
   needsTeaserGeneration: boolean;
+  /** Loaded dictionaries, reused by the background grammar review. */
+  spellers: SpellerSet;
 };
 
 function copyTexts(exportData: PackageExportData) {
@@ -43,5 +45,5 @@ export async function preparePackageReview(packageData: PackageContents, fileNam
   const needsTeaserGeneration = summary.artboards.some(name => name.toLowerCase() === "mobile-instream")
     && !packageData.teaserBytes.instreamVideo;
 
-  return { summary, ctvOttFormats, teaserMedia, teaserLayouts, teaserLayoutUrls, needsTeaserGeneration };
+  return { summary, ctvOttFormats, teaserMedia, teaserLayouts, teaserLayoutUrls, needsTeaserGeneration, spellers };
 }

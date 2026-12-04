@@ -65,3 +65,17 @@ export type Speller = {
 
 /** Loaded spell check dictionaries, by dictionary id (see config/spell-check.ts). */
 export type SpellerSet = Partial<Record<DictionaryId, Speller>>;
+
+/** One grammar problem a grammar checker found in a piece of copy. */
+export type GrammarIssue = {
+  /** Position in the normalized layer text (UTF-16 offsets). */
+  start: number;
+  end: number;
+  /** The checker's category, such as Grammar, Agreement or Punctuation. */
+  kind: string;
+  message: string;
+  suggestions: string[];
+};
+
+/** Grammar issues by normalized layer text, as produced before analysis. */
+export type GrammarResults = ReadonlyMap<string, readonly GrammarIssue[]>;
