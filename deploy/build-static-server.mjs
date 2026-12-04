@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,17 +27,21 @@ try {
   const release = join(staging, `turbo-qa-studio-${version}`);
   await mkdir(join(release, "scripts"), { recursive: true });
   await mkdir(join(release, "preview"), { recursive: true });
-  await mkdir(join(release, "deploy/docker"), { recursive: true });
   await cp(join(root, "dist"), join(release, "dist"), { recursive: true });
-  await cp(join(root, "scripts/ctv-ott-renderer.mjs"), join(release, "scripts/ctv-ott-renderer.mjs"));
-  await cp(join(root, "scripts/box-feedback-upload.mjs"), join(release, "scripts/box-feedback-upload.mjs"));
+  // The renderer imports sibling modules; ship every top-level script so a
+  // new import cannot be left out of the release.
+  const scripts = (await readdir(join(root, "scripts"), { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".mjs"));
+  for (const entry of scripts) {
+    await cp(join(root, "scripts", entry.name), join(release, "scripts", entry.name));
+  }
   await cp(join(root, "preview", html), join(release, "preview", html));
   await cp(join(root, "preview/current-preview.ts"), join(release, "preview/current-preview.ts"));
   await cp(join(root, "deploy/README.md"), join(release, "DEPLOY.md"));
-  await cp(join(root, "deploy/nginx"), join(release, "nginx"), { recursive: true });
-  await cp(join(root, "deploy/turbo-qa-renderer.service"), join(release, "turbo-qa-renderer.service"));
-  await cp(join(root, "deploy/docker/renderer.Dockerfile"), join(release, "deploy/docker/renderer.Dockerfile"));
-  await cp(join(root, "deploy/docker/compose.yaml"), join(release, "deploy/docker/compose.yaml"));
+  await mkdir(join(release, "deploy"), { recursive: true });
+  for (const item of ["docker", "nginx", "turbo-qa-renderer.service"]) {
+    await cp(join(root, "deploy", item), join(release, "deploy", item), { recursive: true });
+  }
   await mkdir(dirname(archive), { recursive: true });
   const packed = spawnSync("tar", ["-czf", archive, "-C", staging, `turbo-qa-studio-${version}`], { stdio: "inherit" });
   if (packed.error) throw packed.error;

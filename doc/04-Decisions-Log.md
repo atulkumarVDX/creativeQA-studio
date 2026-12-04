@@ -1456,3 +1456,19 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 - `render-tree.test.mjs` "embeds renderer implementation exactly" and `render-tree-fix.test.mjs` "fix version embeds its own engine": `scripts/structure/render-tree.js` (last changed `dfda803`, 2026-09-15) and the renderer inside the preview have diverged in both directions. Which copy is the source of truth needs deciding before either is synced.
 
 **Validation:** full suite 355 tests, 350 pass, 2 fail (the open render-tree item above), 3 skipped. Before: 264 tests, 21 failing.
+
+## D154 — [Deployment] Serve the whole app from the company VM with Docker Compose (2026-12-04)
+
+> Number provisional, like D152/D153.
+
+**Evidence (confirmed):** The app was hosted as static files, which cannot run the CTV/OTT renderer, so server-side CTV/OTT rendering was unavailable there. The company VM `atulturboqavm` (Debian 12, 4 vCPU, 15 GB RAM, 50 GB disk, private address, Docker via `sudo docker`) was running only the renderer at 7.15.7. While packaging 7.19.0, `deploy/docker/renderer.Dockerfile` and `deploy/build-static-server.mjs` copied only `ctv-ott-renderer.mjs` and `box-feedback-upload.mjs`, but since 7.16.9/D149–D151 the renderer imports ten more sibling modules (`feedback-service.mjs`, `run-process.mjs`, `render-*.mjs`, …). A release built that way would fail at startup.
+
+**Decision (user-approved, 2026-12-04):**
+- Serve the app and the renderer from the VM as one HTTPS site: `deploy/docker/compose.yaml` adds an unprivileged Nginx container (`deploy/nginx/turbo-qa-docker.conf`) that serves `dist/` and proxies `/api/ctv-ott/*` to the renderer container. The renderer stays on host loopback. This replaces the previous recommendation that the app stay on its static host with only the renderer on the VM, which remains documented as an alternative.
+- Access: company network/VPN only, with no login in front of the app, so reviewers are never blocked. Sign-in will later be optional and only unlock account features (history, versions, tracking).
+- Enabled integrations: Notion feedback. Box upload and pilot-session tracking stay off (the pilot route returns 404).
+- The Dockerfile and release builder copy every top-level `scripts/*.mjs`, so a new renderer import cannot be left out.
+
+**Validation:** 7.19.0 release built; the renderer started from the extracted archive and `/health` reported `7.19.0`. Typecheck passes; test suite 356 tests, 354 pass, 2 fail (the open render-tree item in D153, unrelated).
+
+**Not verified:** the Nginx container and HTTPS routing (Docker Desktop could not start on the build Mac; first run is on the VM), CTV/OTT renders through the VM, and Notion feedback from the new origin. The current 7.15.7 release folder stays on the VM for rollback.
