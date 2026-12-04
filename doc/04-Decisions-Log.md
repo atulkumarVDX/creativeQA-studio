@@ -1,9 +1,9 @@
 # 04 — Decisions Log — Turbo Export Preview
 
-> **Current release: 7.17.4** — `preview/turbo-preview-7.17.4.html`. Mobile sibling-flow positioning, CTV/OTT video discovery, and Dotter feed normalization, production retailer structure, token text, and rating rendering corrections (D139–D144).
+> **Current release: 7.17.7** — `preview/turbo-preview-7.17.7.html`. The Dotter scroll rail uses the standard Dotter publish config: 7px outside the list, fading after scrolling (D147). Location-map pin, logo and CTA artwork keep their PSD layer size (D148). Dotter galleries with one product hide navigation, retailer lists fill their frame, and the native scrollbar is replaced by the production scroll rail (D146). Dotter layout stays stable before and after a feed (D145). Mobile sibling-flow positioning, CTV/OTT video discovery, and Dotter feed normalization, production retailer structure, token text, and rating rendering corrections (D139–D144).
 
-**Doc version:** 1.9.28
-**Reflects build:** `preview/turbo-preview-7.17.4.html` @ **v7.17.4** (current); historical baselines are described below.
+**Doc version:** 1.9.31
+**Reflects build:** `preview/turbo-preview-7.17.7.html` @ **v7.17.7** (current); historical baselines are described below.
 **Last updated:** 2026-12-03
 **Status:** ⚠️ Reconstructed from source-code comments and diffing three source files. No prior doc set was found in this workspace or project folder. This is a new baseline, not a recovered history — see the note at the bottom.
 
@@ -1267,3 +1267,155 @@ Validation and remaining limitations are recorded with the 7.15.10 build invento
 **Versioning:** Patch build 7.17.4 based on 7.17.3. Promote the standalone preview and current pointer; retain 7.17.3 and 7.17.2 as immediate comparisons.
 
 **Validation:** Focused Dotter and current-pointer tests pass 17/17. They check the 970×546 target, its direct 294×405 frame and 280×66 card frame, styled tokens, the production SVG contract, promoted retailer root, nested scroll/flex structure, source restoration, CTA event metadata, the supplied Vivarin token, and three sample archives. TypeScript and production build pass; lint has 0 errors and 13 existing warnings, and the build retains its large-chunk advisory. Four inline scripts parse and `git diff --check` passes. The full suite reports 196/216 passing; the 20 failures are missing historical preview files under `preview/archive/`. Browser-level visual parity remains unverified in this session.
+
+## D145 — [Dotter] Keep layout stable before and after feed data (2026-12-03)
+
+**Evidence:** `dotter-Vivarin.zip`, `vivarian_map.zip`, `vivarin_en_us.json`, and the user-provided production `j.ad`, `vdx-components2.js`, and `vdx-container-turbo.js`. In 7.17.4: a card grid without a `retailers` group caused the whole slide to be removed; card offsets were measured before the artboard was attached; token text was sized to the placeholder ink instead of the PSD paragraph box; each repeated card kept its own authored offset; an empty rating converted to zero.
+
+**Decision:** Overlay the retailer list on the authored viewport frame and hide (not remove) source slots. Derive card inset and card layer positions from `export.json`. Render offers in feed order from the most complete authored slot. Size dynamic text to its PSD paragraph box and shrink to fit (minimum 6px), as the production templates do. Use product `name` before `attributes.name`, and keep `$description$` and `$packsize$` separate. Keep retailer logos in their authored image box. Show no stars when an offer has no rating. Compact Fit view still shows whole rows (D141, D142).
+
+**Supersedes:** D144's moving of the frame and removal of the panel, and D141's computed logo sizing. The old test expectation was changed with user approval.
+
+**Versioning:** Patch build 7.17.5 based on 7.17.4, as chosen by the user.
+
+**Validation:** Rendered both Dotter packages before and after the feed on every detected size (Buy Online tab, first slide) in headless Chromium; remote logos and product images were replaced by placeholders because the network was unavailable. Scrolling, link targets, repeated upload and reset were checked. `navigation_prototype_demo.zip` rendered identically to 7.17.4. Not verified: live images, fonts from Google, other carousel slides, other tabs, screenshot capture.
+
+## D146 — [Dotter] Match production navigation, list height and scroll rail (2026-12-03)
+
+**Evidence:** Production showcase `Vivarin_Dotter_Q4 26`, Buy Online tab, mobile Expandable 300x250 main unit (375×812 mobile emulation) and desktop Expandable 970x250 main unit (970×546), compared with 7.17.5 and `dotter-Vivarin.zip` plus `vivarin_en_us.json`. Production shows no product arrows or circular progress for the single-product feed, fills the retailer frame (the next card is partly visible) and draws no native scrollbar. 7.17.5 showed the authored `arrows` and `slideProgress`, cut the mobile list to three whole cards (224 of 256px), and on desktop a 15px native scrollbar covered about 8px of each card. The user-provided production `vdx-components2.js` confirms: the arrows and swipe modules are enabled only when `owner.count > 1`, autoplay (and so the progress timer) requires `count > 1`, `.vdx-scrollable` sets `scrollbar-width:none` and hides `::-webkit-scrollbar`, and the Dotter retailer list attaches a `scrollbar` module with defaults width 4, offset 2, padding 1, minLength 10, colour `#7777`, shown only while the content overflows.
+
+**Decision:** Once a feed is applied, hide the direct `arrows`, `dots` and `slideProgress` children of each Dotter gallery when the feed has fewer than two products; restore them when the feed is cleared, and leave package artwork without a feed unchanged. Size the retailer list to the authored frame at every size. Hide the native scrollbar on `.vdx-scrollable` and draw the production rail and bar 2px inside the list's right, top and bottom edges.
+
+**Supersedes:** the "compact mobile Fit clips to complete rows" rule in D141, D142 and D145, with user approval (option A). The test expectation for compact Fit sizing was replaced.
+
+**Versioning:** Patch build 7.17.6 based on 7.17.5, as chosen by the user. `preview/current-preview.ts` points to 7.17.6.
+
+**Validation:** Focused Dotter tests pass 14/14. The full suite reports 202/222 passing; all 20 failures are the existing `ENOENT` errors for historical previews missing under `preview/archive/`. TypeScript and the production build pass; lint has 0 errors and 13 existing warnings; four inline scripts parse; `git diff --check` passes. In the in-app browser, mobile (428x622 at 375px, mobile emulation) and desktop 970x546 tab 2 with the Vivarin feed now match production on navigation, list height and card width; a two-product feed keeps the controls; clearing the feed restores them and removes the list and rail. `vivarian_map.zip` and `navigation_prototype_demo.zip` render with no layout differences from 7.17.5 on every tab. Not verified: production places its bar about 5px further right, outside the dark frame, which suggests its slot element is wider than the frame; this could not be inspected because the production ad frame is cross-origin.
+
+## D147 — [Dotter] Standard Dotter scroll rail: 7px outside the list, fading (2026-12-03)
+
+**Evidence:** The user-pasted production DOM of the Vivarin 970x250 Buy Online tab shows the `retailers` element at `width:565px` (exactly the authored frame), the `vdx-scroll-rail` with inline `right: -7px`, `data-solo` and `data-valid`, and its bar at `width: 2px; background-color: rgba(119,119,119,0.133)`. In the user's screenshot the bar covers artboard x 923–927, which is the same placement. `vdx-components2.js` defaults the `scrollbar` module to `visibility: "always"` with no rail style; with `visibility: "fade"` the bar is 4px `#7777` while focused and fades to `blurWidth` 2px `blurColor #7772` after `fadeTime` 1000ms. It applies `styles.rail` to the rail as inline style. Neither value appears in the components defaults, `export.json`, `data.json`, `dotterFeed.json`, `customconfig.json` or `vdx-container-turbo.js` (which only applies each element's published CSS). They come from the creative's published component config.
+
+**Decision:** The user confirmed that `right: -7px` with fade is the standard Dotter publish setting. For every Dotter retailer list, place the rail 7px outside the list's right edge (2px inside top and bottom, 4px wide), focus the bar on render and on every scroll, and fade it to 2px `#7772` after 1s, with production's 0.5s width/colour transition. The values are defined once in `DOTTER_SCROLL_RAIL`.
+
+**Supersedes:** D146's rail position (2px inside the list's right edge) and its always-visible bar.
+
+**Versioning:** Patch build 7.17.7 based on 7.17.6, as chosen by the user. `preview/current-preview.ts` points to 7.17.7.
+
+**Validation:** New behavioural tests run the rail code against a fake DOM (565px list → rail `left: 568px`, height 138px; fade after the timer; refocus on scroll; no rail when the list doesn't overflow). In the in-app browser with the Vivarin feed, every size's rail sits 7px outside its list (scaled mobile frames round to 8px and 4px on screen); ancestor clipping leaves it visible; focused and faded computed styles are 4px `#7777` and 2px `#7772`, centred in the rail. `vivarian_map.zip` and `navigation_prototype_demo.zip` match 7.17.6 on every tab (no rails, same layer counts, no errors). Not verified: transition timing in a visible browser window (the test pane reported `document.hidden`, which freezes transitions); a second Dotter creative's published config.
+
+## D148 — [Map] Size location-map role artwork from PSD layer bounds (2026-12-03)
+
+**Evidence:** In `dotter-Vivarin.zip` the map `pin`, `logo` and `button` PNGs are 2x exports without a `-2x` suffix (pin layer 22×32 exported 44×65; logo 44×20 as 88×40; button 100×22 as 200×44). `lib/map-preview.ts` sized role artwork from PNG pixels and halved them only for `-2x` names, so the Mapbox marker and popup images rendered at double size. `vivarian_map.zip` has the same problem with its button (98×21 layer, 196×42 PNG). This matches D024: the `-2x` suffix is not a reliable density signal. Production sizes the marker from the feature's configured `pin.size` (default `24x35`), not from image pixels.
+
+**Decision:** Size pin, logo and button artwork from the role layer's PSD bounds, falling back to PNG pixels (halved for `-2x` names) only when bounds are absent.
+
+**Versioning:** Host change in `lib/map-preview.ts`; no preview-build change. Shipped alongside 7.17.7.
+
+**Validation:** A new map test covers 2x artwork without the suffix. Running the real config builder on the three sample map packages gives: Vivarin pins 22×32/22×33/24×33, buttons 100×22/140×30, logos 44×20/70×32; `vivarian_map.zip` pins 21×30 (unchanged), buttons 98×21; `academySports-retail.zip` (correct `-2x` names) pins 21×30 and logos at their layer sizes, a 0.5–3px change from the halved pixel size. Not verified: the live Mapbox render in the host, which needs a Mapbox token.
+
+## D149 — [CTV/OTT] Renders never outlive the renderer, and cannot spin unbounded (2026-12-04)
+
+**Evidence (confirmed):** On a reviewer's MacBook Air, five `ffmpeg` processes from this renderer had run for 1–2 days at about 60% CPU each, causing sustained heat. All had parent PID 1, came from `turbo-video-render-*` temp folders, and had written 0-byte outputs. Their inputs were `__MACOSX/._*.png` AppleDouble sidecars, so they predate D140 and its 10-minute deadline. A reproduction with an AppleDouble PNG under `-loop 1` produced no frame and about 92 MB of decoder errors in 8 seconds. `ffprobe` exits 0 for such a file (reporting 0×0); a single-frame decode with `-xerror` fails at once.
+
+**Evidence (code, 7.17.7):** D140's cancellation relies on the renderer staying alive. The renderer had no signal handlers, so SIGTERM or SIGINT, the terminal closing, or a crash ended Node without stopping its subprocesses. `preview-stack.mjs` exited 250 ms after signalling its children, did not handle SIGHUP, and did not wait. Locally nothing bounded concurrency: Nginx's `limit_conn 2` applies only when hosted. D140 also filtered only macOS sidecars, so any other undecodable image would still spin for the full 10 minutes.
+
+**Decision:** Make subprocess lifetime a renderer-wide invariant rather than a per-package rule.
+- `scripts/run-process.mjs` runs and tracks every subprocess. Abort sends SIGTERM and escalates to SIGKILL after 3 s, and a call settles only after the child exits. *(Superseded in 7.17.9 by D150: stopping is immediate.)*
+- `scripts/render-process-supervisor.mjs` stops tracked children on SIGINT, SIGTERM or SIGHUP, and force-stops them synchronously on any other exit.
+- `scripts/render-orphan-sweep.mjs` runs at startup. It stops parentless FFmpeg/ffprobe/unzip processes that reference renderer temp folders, and removes those folders after 30 minutes.
+- `scripts/render-input-preflight.mjs` decodes each distinct raster input once and returns HTTP 422 naming every unreadable file.
+- `scripts/render-progress-watchdog.mjs` stops an encode whose frame count does not advance for 60 s (HTTP 504).
+- `scripts/render-slots.mjs` admits `TURBO_MAX_CONCURRENT_RENDERS` renders, default 1. Further requests get HTTP 429 before their upload is buffered.
+- `preview-stack.mjs` handles SIGHUP and waits up to 8 s for its children.
+- Hosted Compose/systemd set the limit to 2, keeping Nginx's capacity.
+
+No rule is keyed to a package, layer or filename; the AppleDouble case is a regression fixture only.
+
+**Corrects:** The consolidated spec and `deploy/README.md` stated a 1 GiB package cap; the renderer and host enforce 600 MiB (shared limit since 7.16.4).
+
+**Versioning:** Patch build 7.17.8 based on 7.17.7, as chosen by the user. The HTML changes only in `PREVIEW_BUILD`; `preview/current-preview.ts` points to 7.17.8.
+
+**Validation:**
+- `tests/structure/ctv-ott-render-lifecycle.test.mjs` adds 17 tests. Real subprocesses must not outlive a parent that is terminated, hangs up or crashes; with the handlers removed, the crash case leaves its child running, so the test can fail. A child that ignores SIGTERM is force-stopped. Real FFmpeg looping on an AppleDouble PNG is stopped by the watchdog. Preflight passes PNG and JPEG and names AppleDouble and truncated files. The tests also cover orphan selection, stale-folder removal and slot limits.
+- `npm test`: 242 tests, 222 pass, 20 fail. The same 20 tests fail on an unmodified `HEAD` checkout (layout, gallery, text, screenshot and standalone-embed suites).
+- `npm run typecheck` and `npm run build` pass. ESLint on the changed files reports only the existing `screen3TaglineIndex` warning.
+- A live server on a spare port stopped a planted parentless FFmpeg at startup and removed stale temp folders. It answered a concurrent render with HTTP 429. On SIGTERM mid-render it exited in 2 s with no FFmpeg left.
+- CLI renders: `academySports-retail.zip` CTV (139 `__MACOSX` entries; the package that previously hung) in 40 s, `IONIS_tryngolza.zip` CTV in 47 s, `Cosentyx_DTC.zip` OTT (`__MACOSX` entries) in 19 s, `Sanofi - Alprolix.zip` OTT in 33 s.
+- Output parity: the IONIS render differs from the 7.17.7 renderer by 56.85 dB average PSNR. Two 7.17.7 runs differ from each other by 56.84 dB, so encoding is non-deterministic and output is unchanged within that variance.
+
+**Not verified:** Docker/systemd deployment, and closing a real Terminal window (SIGHUP was exercised by signal, not by closing a window).
+
+## D150 — [CTV/OTT] Bound each render's CPU use (2026-12-04)
+
+**Evidence (confirmed):** A reviewer's Activity Monitor showed one `ffmpeg` at 655% CPU during a CTV/OTT render. After a first 7.17.9 iteration, a render of `ipsen_new.psd.zip` (OTT, 261 s source) still showed 829%. On a 10-thread Apple Silicon Mac (4 performance + 6 efficiency cores), the 7.17.8 renderer peaked at 529–926% across four sample packages.
+
+**Root causes (measured):**
+- FFmpeg was started with no thread options, so the decoder of every input, the filter graph and libx264 each sized themselves to all cores (88 threads mid-render).
+- Still artwork was opened with `-loop 1`, which re-reads and re-decodes each PNG on every output frame (about 7,800 decodes per layer for a 261 s OTT render), followed by its per-frame conversions.
+- libx264 `-preset medium` accounted for about 70% of the work on alphaD-bullets OTT (237 of 331 CPU-s).
+- A thread budget is not a hard ceiling. FFmpeg 8 runs every stage in its own threads, so the real load is several times the per-stage budget. On ipsen OTT: 5 threads → ~870% peak, 2 → ~490%, 1 → ~320%.
+
+**Decision:**
+- `scripts/render-still-inputs.mjs` opens each still once and loops it in the filter graph (`loop=loop=-1:size=1,fps=<rate>,trim=duration=<length>`), rewriting every `[n:v]` reference (split when referenced more than once). The rest of the graph is unchanged.
+- libx264 encodes with `-preset faster` instead of `medium`, approved by the user. Codec, bitrate, pixel format and audio are unchanged.
+- `scripts/render-resource-limits.mjs`: `TURBO_RENDER_THREADS` (default **a quarter of the logical CPU threads**, minimum 1) is applied as `-filter_threads`, `-filter_complex_threads`, `-threads` before every input, and libx264 `-threads`. A first iteration used half the cores; it still peaked near 870% and was lowered.
+- `scripts/run-process.mjs` accepts `niceness`. The renderer starts every subprocess at `TURBO_RENDER_NICENESS` (default 10, range 0–19), so the browser and desktop are scheduled first.
+- While rendering, the CTV/OTT page says the render can take a few minutes and leaves the machine usable.
+
+No rule is keyed to a package, layer or file. ipsen_new is a regression fixture only.
+
+**Rejected (measured):**
+- Overlaying the scaled peel video at its position instead of padding it to a transparent full frame saved CPU but changed the picture (14–37 dB vs current).
+- Ending faded assets when they become invisible saved about 10% but needs per-role visibility rules; not adopted.
+- macOS `taskpolicy -c utility`/`background` stretched renders to 2–4× without lowering mean load.
+- `-preset veryfast` saved slightly more than `faster` but measurably lowered PSNR (56.9 vs 58.7 dB).
+
+**Output parity:** With the encoder replaced by `framemd5`, the old and new graphs produce identical hashes for every frame of IONIS CTV (900), academySports CTV (900), ipsen_new OTT (7,811) and Cosentyx_DTC OTT (1,350). Preset `faster` vs `medium`, PSNR/SSIM against a lossless render: Cosentyx OTT 54.2 dB / 0.99806 vs 54.0 dB / 0.99801; academySports CTV 52.4 dB / 0.99718 vs 52.2 dB / 0.99707.
+
+**Result (10-thread Mac, default budget of 2 threads):**
+
+| Package (source length) | 7.17.8 time / CPU work / peak | 7.17.9 time / CPU work / mean / peak |
+|---|---|---|
+| ipsen_new OTT (261 s) | 81 s / 587 CPU-s / 891% ¹ | 105 s / 411 CPU-s / 392% / 474% |
+| alphaD-bullets OTT (91 s) | 39 s / 305 CPU-s / 912% | 58 s / 207 CPU-s / 351% / 412% |
+| IONIS_tryngolza CTV (30 s) | 44 s / 187 CPU-s / 529% | 70 s / 146 CPU-s / 207% / 254% |
+| academySports-retail CTV (30 s) | 52 s / 230 CPU-s / 578% | 66 s / 150 CPU-s / 226% / 269% |
+
+¹ Measured with the first 7.17.9 iteration (half-core budget and `faster`); it is a lower bound for 7.17.8.
+
+Peaks fall by about half, total CPU work by 22–35%, and renders take 1.3–1.6× longer. The longest allowed source (270 s) is estimated at under 2 min on this Mac, inside the 10-minute deadline. Measurements on this machine vary by about ±10% between runs and rise when it is warm; an interleaved A/B on ipsen OTT gave −15% CPU work and −17% time for the still-loop change alone.
+
+**Versioning:** Patch build 7.17.9 based on 7.17.8, as chosen by the user. The HTML changes only in `PREVIEW_BUILD`; `preview/current-preview.ts` points to 7.17.9.
+
+**Validation:**
+- `tests/structure/ctv-ott-render-resources.test.mjs` (8 tests) covers budget defaults and parsing, the FFmpeg arguments, priority errors, a real child that reports its own niceness, renderer wiring including the `faster` preset, and the installed FFmpeg accepting the arguments.
+- `tests/structure/ctv-ott-still-inputs.test.mjs` (6 tests) covers the input arguments, the graph rewrite (split, `[1:v]` vs `[12:v]`, video untouched, unused stills), renderer wiring, and real FFmpeg producing identical frame hashes for `-loop 1` and the filter loop through a fade.
+- `npm test`: 256 tests, 236 pass, 20 fail. The same 20 tests fail on 7.17.8 (layout, gallery, text, screenshot and standalone-embed suites).
+- `npm run typecheck` and `npm run build` pass. ESLint on the changed files reports only the existing `screen3TaglineIndex` warning.
+
+**Cancellation regression and fix (confirmed, approved by the user):** After the still-loop change, a cancelled render kept FFmpeg encoding until the D149 force-kill. On SIGTERM FFmpeg closes its inputs and drains the filter graph, and `loop=loop=-1` keeps producing frames until `trim` ends them. Measured on the live renderer with IONIS CTV, FFmpeg exited 3.07 s after the client disconnected, at about 210% CPU, and held the render slot meanwhile. In isolation the demuxer loop stopped 0.24 s after SIGTERM, and the filter loop was still running at 15 s. Completed renders left no process.
+- `scripts/render-process-supervisor.mjs` now stops children immediately with SIGKILL (`DEFAULT_KILL_GRACE_MS = 0`) on cancellation, deadline, stall and renderer shutdown. Every renderer subprocess writes only to a temp folder that is deleted afterwards, so a graceful stop gains nothing. A positive grace period is still supported. This changes the D149 rule of SIGTERM followed by SIGKILL after 3 s.
+- Rejected: reverting the still loop, which would lose the CPU saving, and repeating SIGTERM until FFmpeg's hard exit, which is fragile.
+- `tests/structure/ctv-ott-still-inputs.test.mjs` adds a real FFmpeg test: a looped-still render must stop within 1 s of cancellation. With the D149 supervisor it fails ("FFmpeg ran 3006 ms after cancellation").
+
+**Operational note:** The renderer loads its code once. A running instance keeps its old behaviour until restarted. `/health` reports the build, and the startup log prints the render budget.
+
+**Not verified:** Docker/systemd deployment; the rendering message in a live browser session (the page needs a package upload); battery power draw (`powermetrics` needs administrator rights); laptops other than this Mac.
+
+## D151 — [CTV/OTT] Render a package's formats one at a time (2026-12-04)
+
+**Evidence (confirmed):** In 7.17.9 a package with both CTV and OTT artboards (`pharma_otc_template9`, "CTV + OTT ready") failed immediately with "OTT render failed: Another CTV/OTT preview is already rendering." No FFmpeg process was running and `/health` was healthy.
+
+**Root cause (confirmed in code):** `features/ctv-ott/render-package.ts` posted every detected format at once (`Promise.all`). Since 7.17.8 (D149) the local renderer admits one render (`TURBO_MAX_CONCURRENT_RENDERS`, default 1), so the second request received HTTP 429 and the client then aborted the first. Every two-format package failed locally from 7.17.8 on; the D149/D150 samples each had a single format. A related gap: replacing a package did not cancel its render, so the next package could also be refused while the old render held the slot.
+
+**Decision:**
+- The client renders formats sequentially (CTV, then OTT). Each format has its own 10-minute deadline, as the spec already stated ("each render"). The first failure stops the remaining formats; the result stays all-or-nothing.
+- `renderCtvOttVideos` accepts a cancellation signal. `useCtvOttWorkflow` cancels the in-flight render when a package is replaced, re-rendered or the view unmounts; the renderer already stops FFmpeg when the client disconnects (D149). A cancelled render shows no error.
+- The renderer limit is unchanged. Raising the local default to 2 was rejected: two parallel encodes would double the load D150 bounds. On hosts (limit 2) one user no longer occupies both slots.
+
+Trade-off: a two-format package takes roughly the sum of both render times instead of the longer one.
+
+**Versioning:** Included in patch build 7.17.9, as chosen by the user. The preview HTML is unchanged.
+
+**Validation:** `tests/structure/ctv-ott-host-service.test.mjs` adds three tests (the second format is not requested until the first completes; a failure skips the remaining formats; cancellation aborts the in-flight request and skips the rest). The first two fail against the previous parallel client; the cancellation test hangs on it and is bounded by a 5 s timeout. `tests/structure/ctv-ott.test.mjs` asserts the workflow passes the signal and cancels on package change.

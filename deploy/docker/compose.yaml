@@ -14,6 +14,8 @@ services:
       NODE_ENV: production
       TURBO_PREVIEW_HOST: 0.0.0.0
       TURBO_PREVIEW_PORT: "4177"
+      # Matches the Nginx limit_conn for /render.
+      TURBO_MAX_CONCURRENT_RENDERS: "2"
     security_opt:
       - no-new-privileges:true
     cap_drop:

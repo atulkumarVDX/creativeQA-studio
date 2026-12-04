@@ -28,7 +28,10 @@ test("CTV/OTT assets are detected and rendered automatically after upload", () =
   assert.match(app, /const openCtvOtt = \(\) =>/);
   assert.match(app, /ctvOttWorkflow\.retry\(pendingFileRef\.current\)/);
   assert.doesNotMatch(app, /renderCtvOttVideos|ctvOttObjectUrlsRef|setCtvOttStatus/);
-  assert.match(workflow, /renderCtvOttVideos\(file, nextFormats\)/);
+  assert.match(workflow, /renderCtvOttVideos\(file, nextFormats, controller\.signal\)/);
+  // A replaced package cancels its render so it cannot hold the renderer's only slot.
+  assert.match(workflow, /const beginPackage = \(\) => \{\s*cancelRender\(\);/);
+  assert.match(workflow, /const renderPackage = async[^{]*\{\s*cancelRender\(\);/);
   assert.match(workflow, /requestId !== generationRequestRef\.current/);
   assert.match(workflow, /No supported CTV\/OTT artboard was found/);
   assert.match(workflow, /setStatus\("rendering"\)/);

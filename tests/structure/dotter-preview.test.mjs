@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs, { existsSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import vm from "node:vm";
 import { unzipSync } from "fflate";
 
 const projectRoot = process.cwd();
@@ -146,9 +147,103 @@ test("retailer detection resolves the desktop Expandable frame as its clipping v
   assert.ok(Array.isArray(detectTargets(thirdPackage)));
 });
 
-test("compact Fit sizing uses rendered stage width rather than authored artboard width", () => {
-  assert.match(preview, /const fitWholeRows = expandsFeed && stageRect\.width <= 500;/);
-  assert.doesNotMatch(preview, /const fitWholeRows = expandsFeed && stageWidth <= 500;/);
+test("retailer list fills the authored frame at every size instead of clipping to whole rows", () => {
+  const source = functionSource("createDotterFeedList", "dotterAttachScrollRail");
+  assert.doesNotMatch(preview, /fitWholeRows|visibleRows/);
+  assert.match(source, /height: viewport\.style\.height \|\| "100%"/);
+  assert.match(source, /dotterAttachScrollRail\(wrapper\)/);
+});
+
+test("retailer list hides the native scrollbar and draws the production scroll rail", () => {
+  assert.match(preview, /\.cp-stage \.vdx-scrollable \{ scrollbar-width: none;/);
+  assert.match(preview, /\.cp-stage \.vdx-scrollable::-webkit-scrollbar \{ display: none; \}/);
+  assert.match(preview, /\.vdx-scroll-rail:not\(\[data-valid\]\) \{ display: none; \}/);
+  assert.match(preview, /\.vdx-scroll-bar \{[^}]*width: 4px; min-height: 10px;[^}]*background-color: #7777;/);
+  assert.match(preview, /\.vdx-scroll-rail\[data-blurred\] \.vdx-scroll-bar \{ width: 2px;[^}]*background-color: #7772;/);
+  assert.match(preview, /const DOTTER_SCROLL_RAIL = \{ width: 4, offset: 2, padding: 1, right: -7, fadeTime: 1000 \};/);
+  const rail = functionSource("dotterAttachScrollRail", "dotterHideSingleItemNavigation");
+  // The rail is generated feed UI, so clearing the feed removes it.
+  assert.match(rail, /rail\.className = "vdx-scroll-rail tqa-dotter-feed-list"/);
+  assert.match(rail, /if \(!clientHeight \|\| overflow <= 0\) \{ rail\.removeAttribute\("data-valid"\)/);
+});
+
+function runScrollRail({ offsetLeft, offsetWidth, clientHeight, scrollHeight }) {
+  const makeNode = () => {
+    const attributes = new Map();
+    return {
+      style: {}, dataset: {}, children: [], isConnected: true, clientHeight: 0, offsetHeight: 0,
+      appendChild(child) { this.children.push(child); },
+      setAttribute(key, value) { attributes.set(key, value); },
+      removeAttribute(key) { attributes.delete(key); },
+      hasAttribute(key) { return attributes.has(key); },
+    };
+  };
+  const wrapper = { offsetLeft, offsetTop: 0, offsetWidth, clientHeight, scrollHeight, scrollTop: 0,
+    style: { zIndex: "5" }, firstElementChild: null, listeners: {},
+    addEventListener(type, handler) { this.listeners[type] = handler; },
+    after(node) { this.rail = node; } };
+  const timers = [];
+  const context = vm.createContext({
+    document: { createElement: makeNode },
+    ResizeObserver: class { constructor(callback) { this.callback = callback; } observe() { this.callback(); } disconnect() {} },
+    setTimeout: callback => { timers.push(callback); return timers.length; },
+    clearTimeout: () => {},
+  });
+  vm.runInContext(`${preview.match(/const DOTTER_SCROLL_RAIL = [^;]+;/)[0]}\n${functionSource("dotterAttachScrollRail", "dotterHideSingleItemNavigation")}\nthis.attach = dotterAttachScrollRail;`, context);
+  context.attach(wrapper);
+  return { wrapper, rail: wrapper.rail, timers };
+}
+
+test("Dotter scroll rail sits 7px outside the list's right edge and fades after scrolling", () => {
+  // Production 970x250 retailers box is 565px wide; its rail computes to right:-7px.
+  const { wrapper, rail, timers } = runScrollRail({ offsetLeft: 0, offsetWidth: 565, clientHeight: 142, scrollHeight: 224 });
+  assert.equal(rail.style.left, "568px");
+  assert.equal(rail.style.top, "2px");
+  assert.equal(rail.style.height, "138px");
+  assert.equal(rail.hasAttribute("data-valid"), true);
+  assert.equal(rail.hasAttribute("data-blurred"), false);
+  timers.at(-1)();
+  assert.equal(rail.hasAttribute("data-blurred"), true);
+  wrapper.listeners.scroll();
+  assert.equal(rail.hasAttribute("data-blurred"), false);
+});
+
+test("Dotter scroll rail stays hidden when the list does not overflow", () => {
+  const { rail } = runScrollRail({ offsetLeft: 10, offsetWidth: 256, clientHeight: 256, scrollHeight: 256 });
+  assert.equal(rail.style.left, "269px");
+  assert.equal(rail.hasAttribute("data-valid"), false);
+});
+
+function makeGallery(names) {
+  const children = names.map(name => ({ style: { display: "" }, dataset: {}, getAttribute: key => key === "name" ? name : null }));
+  return { children };
+}
+
+function hideNavigation(gallery, productCount) {
+  const source = functionSource("dotterHideSingleItemNavigation", "clearDotterFeedList");
+  const names = preview.match(/const DOTTER_GALLERY_NAVIGATION = new Set\(\[[^\]]+\]\);/)[0];
+  const run = new Function("dotterTargets", "dotterGroup", `${names} ${source}; return dotterHideSingleItemNavigation;`);
+  run([{ galleryLayerId: 7 }, { galleryLayerId: null }], (_stage, id) => id === 7 ? gallery : null)({}, productCount);
+}
+
+test("a Dotter gallery with fewer than two products hides arrows, dots and slide progress", () => {
+  for (const count of [0, 1]) {
+    const gallery = makeGallery(["arrows", "dots", "slideProgress", "productTemplate", "background"]);
+    hideNavigation(gallery, count);
+    const hidden = gallery.children.filter(child => child.style.display === "none").map(child => child.getAttribute("name"));
+    assert.deepEqual(hidden, ["arrows", "dots", "slideProgress"]);
+    // clearDotterFeedList restores every node marked with tqaDotterHidden.
+    assert.ok(gallery.children.slice(0, 3).every(child => child.dataset.tqaDotterHidden === ""));
+  }
+});
+
+test("a Dotter gallery with two or more products keeps its authored navigation", () => {
+  const gallery = makeGallery(["arrows", "dots", "slideProgress"]);
+  hideNavigation(gallery, 2);
+  assert.ok(gallery.children.every(child => child.style.display === "" && child.dataset.tqaDotterHidden == null));
+  const apply = functionSource("applyDotterPreviewToEntry", "updateDotterDataControls");
+  // Package artwork without a feed is never altered.
+  assert.match(apply, /if \(!dotterActiveFeed\) return;\n\s*dotterHideSingleItemNavigation\(entry\.stageEl, dotterActiveFeed\.products\.length\);/);
 });
 
 test("products without usable retailer offers hide authored placeholder cards", () => {
@@ -163,7 +258,7 @@ test("products without usable retailer offers hide authored placeholder cards", 
 });
 
 test("Dotter token updates preserve styled spans and literal suffix text", () => {
-  assert.equal(currentPreviewPath, "preview/turbo-preview-7.17.4.html");
+  assert.equal(currentPreviewPath, "preview/turbo-preview-7.17.9.html");
   const { node, spans } = makeTextNode(["$reviewCount$", " reviews"]);
 
   applyDotterText(node, "121");
@@ -189,20 +284,56 @@ test("desktop Expandable rating SVG matches production dimensions and mask struc
   assert.match(preview, /setDotterRating\(root, mapping, offer\.ratingValue\)/);
 });
 
-test("dynamic retailer markup stays inside the authored frame and uses production flex structure", () => {
+test("dynamic retailer list overlays the authored frame without moving or removing artwork", () => {
   const source = functionSource("createDotterFeedList", "applyDotterPreviewToEntry");
   assert.match(source, /vdx-size-full vdx-scrollable dotter-retailers-wrapper/);
   assert.match(source, /list\.className = "dotter-retailers"/);
   assert.match(source, /list\.style\.display = "flex"/);
   assert.match(source, /list\.style\.flexWrap = "wrap"/);
   assert.match(source, /list\.style\.gap = "10px"/);
-  assert.match(source, /container\.appendChild\(wrapper\)/);
   assert.match(source, /function clearDotterFeedList\(stage\)/);
-  assert.match(source, /panelParent\.insertBefore\(container, panel\)/);
-  assert.match(source, /item\.panelParent\.insertBefore\(item\.panel, panelNextSibling\)/);
-  assert.doesNotMatch(source, /stage\.appendChild\(wrapper\)|display = "grid"|2147483647/);
+  // A card layout without a retailers group must never delete its slide.
+  assert.doesNotMatch(source, /panel\.remove\(\)|insertBefore\(container, panel\)|stage\.appendChild\(wrapper\)|display = "grid"|2147483647/);
+  // Artboards are painted detached, so card positions cannot come from page measurement.
+  assert.match(source, /const inset = target\.cardInset;/);
+  assert.match(source, /slot\.node\.style\.display = "none"/);
+  assert.match(source, /node\.style\.display = node\.dataset\.tqaDotterHidden/);
   assert.match(preview, /target\.allowRepeatSlots \|\|/);
   assert.match(preview, /button\.setAttribute\("data-event", "onRetailerCtaClick"\)/);
   assert.match(preview, /function dotterMatchProductionRetailerCard\(root, mapping\)/);
   assert.match(preview, /frame\.remove\(\)/);
+});
+
+test("both packages expose authored paragraph boxes and card insets for dynamic layers", t => {
+  if (![dotterPackagePath, mapPackagePath].every(existsSync)) {
+    t.skip("One or more local creative package fixtures are unavailable.");
+    return;
+  }
+  for (const packagePath of [dotterPackagePath, mapPackagePath]) {
+    const targets = detectTargets(readZipJson(packagePath, "export.json"));
+    assert.ok(targets.some(target => target.textBoxes.length));
+    for (const target of targets.filter(item => item.type === "retailers")) {
+      assert.ok(target.cardInset.left >= 0 && target.cardInset.top >= 0);
+    }
+  }
+  const title = detectTargets(readZipJson(dotterPackagePath, "export.json"))
+    .find(target => target.type === "product" && /970\s*[x×]\s*250/i.test(target.sizeName))
+    .textBoxes[0];
+  assert.equal(Math.round(title.width), 514);
+  assert.equal(Math.round(title.height), 50);
+});
+
+test("product naming follows the production data mapping", () => {
+  const [product] = normalizeDotterFeed({
+    retailers: {},
+    products: [{ name: "Full name, 40 Tablets", attributes: { name: { value: "Short name" }, packsize: { value: "40 Tablets" } } }],
+  }).products;
+  assert.equal(product.name, "Full name, 40 Tablets");
+  assert.equal(product.description, "");
+  assert.equal(product.packsize, "40 Tablets");
+});
+
+test("a missing rating draws no stars and dynamic text skips placeholder alignment", () => {
+  assert.match(preview, /const rating = value === "" \|\| value == null \? NaN : Number\(value\);/);
+  assert.match(preview, /if \(!div\.isConnected \|\| r\.isTabLabel \|\| div\.dataset\.tqaDotterBox\) return;/);
 });

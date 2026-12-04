@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { appendBoundedOutput } from "../../scripts/process-output.mjs";
 
-const renderer = readFileSync(new URL("../../scripts/ctv-ott-renderer.mjs", import.meta.url), "utf8");
+const runProcessSource = readFileSync(new URL("../../scripts/run-process.mjs", import.meta.url), "utf8");
 
 test("renderer keeps only bounded recent subprocess stderr", () => {
-  assert.match(renderer, /stderr = appendBoundedOutput\(stderr, chunk\)/);
+  assert.match(runProcessSource, /stderr = appendBoundedOutput\(stderr, chunk\)/);
 
   let captured = "";
   const limit = 128;

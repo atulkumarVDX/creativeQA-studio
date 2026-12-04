@@ -1,15 +1,21 @@
 #!/usr/bin/env node
 
 import { createServer } from "node:http";
-import { spawn } from "node:child_process";
 import { createReadStream, existsSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createFeedbackService } from "./feedback-service.mjs";
 import { loadProjectEnv } from "./load-project-env.mjs";
-import { appendBoundedOutput } from "./process-output.mjs";
+import { verifyImageInputs } from "./render-input-preflight.mjs";
+import { sweepOrphanedRenders } from "./render-orphan-sweep.mjs";
+import { createChildRegistry, installShutdownHandlers } from "./render-process-supervisor.mjs";
+import { createProgressWatchdog, DEFAULT_STALL_MS } from "./render-progress-watchdog.mjs";
+import { ffmpegThreadArgs, parseRenderNiceness, parseRenderThreads } from "./render-resource-limits.mjs";
+import { createRenderSlots, parseMaxConcurrentRenders } from "./render-slots.mjs";
+import { loopStillInputs, stillInputArgs } from "./render-still-inputs.mjs";
+import { runProcess } from "./run-process.mjs";
 
 const BUILD_DIR = dirname(fileURLToPath(import.meta.url));
 loadProjectEnv(resolve(BUILD_DIR, ".."));
@@ -27,8 +33,20 @@ const PORT = Number(process.env.TURBO_PREVIEW_PORT || 4177);
 const MAX_PACKAGE_BYTES = 600 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 const FPS = "30000/1001";
+// libx264 speed/compression trade-off at the fixed 15 Mbps profile. `faster`
+// needs about 43% less CPU than `medium` with no visible loss (D150).
+const ENCODER_PRESET = "faster";
 const MAX_DURATION = 270;
 const RENDER_TIMEOUT_MS = 10 * 60 * 1000;
+const RENDER_STALL_MS = DEFAULT_STALL_MS;
+// Temp folders older than this cannot belong to a live render or download.
+const STALE_RENDER_FOLDER_MS = 3 * RENDER_TIMEOUT_MS;
+const renderSlots = createRenderSlots(parseMaxConcurrentRenders(process.env.TURBO_MAX_CONCURRENT_RENDERS));
+const childProcesses = createChildRegistry();
+// Per-render CPU budget (D150): FFmpeg threads and subprocess niceness.
+const RENDER_THREADS = parseRenderThreads(process.env.TURBO_RENDER_THREADS);
+const RENDER_NICENESS = parseRenderNiceness(process.env.TURBO_RENDER_NICENESS);
+const FFMPEG_THREADS = ffmpegThreadArgs(RENDER_THREADS);
 
 // The QR panel is authored as a 1280x720 Lottie subcomposition. Its absolute
 // placement in the final CTV frame comes from export.json; these values define
@@ -98,33 +116,10 @@ function qrMappedEase(sizeFraction, sizeHandles, positionHandles) {
   }).join("+")})`;
 }
 
+// Every renderer subprocess is tracked so shutdown can stop it, and runs at
+// reduced priority so renders yield to the reviewer's browser and desktop.
 function run(command, args, options = {}) {
-  return new Promise((resolveRun, rejectRun) => {
-    const { signal, ...spawnOptions } = options;
-    const child = spawn(command, args, { ...spawnOptions, ...(signal ? { signal } : {}), shell: false });
-    let stdout = "";
-    let stderr = "";
-    let settled = false;
-    function rejectOnce(error) {
-      if (settled) return;
-      settled = true;
-      rejectRun(signal?.aborted && signal.reason instanceof Error ? signal.reason : error);
-    }
-    child.stdout?.on("data", chunk => { stdout += chunk; });
-    child.stderr?.on("data", chunk => { stderr = appendBoundedOutput(stderr, chunk); });
-    child.on("error", rejectOnce);
-    child.on("close", code => {
-      if (signal?.aborted) {
-        rejectOnce(new Error(`${basename(command)} was cancelled.`));
-      } else if (code === 0) {
-        if (settled) return;
-        settled = true;
-        resolveRun({ stdout, stderr });
-      } else {
-        rejectOnce(new Error(`${basename(command)} exited with code ${code}\n${stderr.slice(-8000)}`));
-      }
-    });
-  });
+  return runProcess(command, args, { niceness: RENDER_NICENESS, ...options, registry: childProcesses });
 }
 
 async function commandExists(command) {
@@ -811,9 +806,13 @@ async function renderPackage(zipPath, format, outputPath, { signal: requestSigna
   const timeoutError = new Error("CTV/OTT rendering exceeded the 10-minute limit. The render was stopped.");
   timeoutError.name = "TimeoutError";
   const timeout = setTimeout(() => timeoutController.abort(timeoutError), RENDER_TIMEOUT_MS);
-  const signal = requestSignal
-    ? AbortSignal.any([requestSignal, timeoutController.signal])
-    : timeoutController.signal;
+  const stallController = new AbortController();
+  const signal = AbortSignal.any([
+    ...(requestSignal ? [requestSignal] : []),
+    timeoutController.signal,
+    stallController.signal,
+  ]);
+  let watchdog;
   let workDir;
   try {
     workDir = await mkdtemp(join(tmpdir(), "turbo-video-render-"));
@@ -840,17 +839,18 @@ async function renderPackage(zipPath, format, outputPath, { signal: requestSigna
     if (!Number.isFinite(duration) || duration <= 0) throw new Error("The CTV/OTT source video has no readable duration.");
     if (duration > MAX_DURATION) throw new Error(`Source video exceeds the ${MAX_DURATION}-second CTV/OTT limit. Escalate to the AdEx team.`);
     const inputs = ffmpegInputs(model);
-    const args = ["-hide_banner", "-y", "-i", inputs[0].file];
-    for (const input of inputs.slice(1)) {
-      args.push("-loop", "1", "-framerate", FPS, "-t", String(duration), "-i", input.file);
-    }
+    await verifyImageInputs(inputs.slice(1), { run, signal });
+    const args = ["-hide_banner", "-nostdin", "-nostats", "-progress", "pipe:1", "-y", ...FFMPEG_THREADS.global, ...FFMPEG_THREADS.decoder, "-i", inputs[0].file];
+    for (const input of inputs.slice(1)) args.push(...stillInputArgs(input.file, FFMPEG_THREADS.decoder));
+    const stillIndexes = inputs.map((input, index) => (input.kind === "image" ? index : -1)).filter(index => index > 0);
     args.push(
-      "-filter_complex", buildFilter(model, inputs, duration),
+      "-filter_complex", loopStillInputs(buildFilter(model, inputs, duration), stillIndexes, { frameRate: FPS, duration }),
       "-map", "[outv]",
       "-map", "0:a?",
       "-t", String(duration),
       "-c:v", "libx264",
-      "-preset", "medium",
+      ...FFMPEG_THREADS.encoder,
+      "-preset", ENCODER_PRESET,
       "-b:v", "15M",
       "-minrate", "15M",
       "-maxrate", "15M",
@@ -863,9 +863,11 @@ async function renderPackage(zipPath, format, outputPath, { signal: requestSigna
       "-movflags", "+faststart",
       outputPath
     );
-    await run("ffmpeg", args, { signal });
+    watchdog = createProgressWatchdog({ stallMs: RENDER_STALL_MS, onStall: error => stallController.abort(error) });
+    await run("ffmpeg", args, { signal, onStdout: watchdog.onOutput });
     return outputPath;
   } finally {
+    watchdog?.stop();
     clearTimeout(timeout);
     if (workDir) await rm(workDir, { recursive: true, force: true });
   }
@@ -912,6 +914,20 @@ function isTrustedOrigin(request) {
 async function handleRender(request, response, url) {
   const format = String(url.searchParams.get("format") || "ctv").toLowerCase();
   if (!new Set(["ctv", "ott"]).has(format)) return jsonResponse(response, 400, { error: "Format must be ctv or ott." });
+  // Reject before reading the upload so a busy renderer never buffers it.
+  const releaseSlot = renderSlots.tryAcquire();
+  if (!releaseSlot) {
+    request.resume();
+    return jsonResponse(response, 429, { error: "Another CTV/OTT preview is already rendering. Wait for it to finish, then try again." });
+  }
+  try {
+    await renderRequest(request, response, format);
+  } finally {
+    releaseSlot();
+  }
+}
+
+async function renderRequest(request, response, format) {
   const requestDir = await mkdtemp(join(tmpdir(), "turbo-preview-request-"));
   const zipPath = join(requestDir, "package.zip");
   const outputPath = join(requestDir, `turbo_${format}_preview.mp4`);
@@ -951,6 +967,7 @@ async function handleRender(request, response, url) {
 async function startServer() {
   if (!existsSync(HTML_FILE)) throw new Error(`Missing ${HTML_FILE}`);
   if (!(await commandExists("ffmpeg"))) throw new Error("FFmpeg is not available on PATH.");
+  await sweepOrphanedRenders({ tempRoot: tmpdir(), staleAfterMs: STALE_RENDER_FOLDER_MS, run });
   const server = createServer(async (request, response) => {
     const url = new URL(request.url || "/", `http://${HOST}:${PORT}`);
     if (request.method === "OPTIONS") {
@@ -969,8 +986,10 @@ async function startServer() {
     }
     jsonResponse(response, 404, { error: "Not found" });
   });
+  installShutdownHandlers({ registry: childProcesses, server });
   server.listen(PORT, HOST, () => {
     console.log(`Turbo Preview ${previewVersion}: http://${HOST}:${PORT}/`);
+    console.log(`Render budget: ${RENDER_THREADS} of ${availableParallelism()} CPU threads, niceness ${RENDER_NICENESS}.`);
     console.log("Press Ctrl+C to stop the local renderer.");
   });
 }
@@ -979,6 +998,7 @@ const cli = process.argv.slice(2);
 if (cli[0] === "render") {
   const [, zipPath, format = "ctv", outputPath = resolve(`turbo_${format}_preview.mp4`)] = cli;
   if (!zipPath) throw new Error("Usage: node ffmpeg_preview_server.mjs render package.zip [ctv|ott] [output.mp4]");
+  installShutdownHandlers({ registry: childProcesses });
   await renderPackage(resolve(zipPath), format.toLowerCase(), resolve(outputPath));
   console.log(resolve(outputPath));
 } else {

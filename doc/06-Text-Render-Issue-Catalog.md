@@ -1,8 +1,8 @@
 # 06 — Text Render Issue Catalog — Turbo Export Preview
 
-**Catalog version:** 0.9.2
+**Catalog version:** 0.9.3
 **Reference build:** `preview/archive/turbo-preview-7.9.11.html` @ **v7.9.11**
-**Last updated:** 2026-10-14
+**Last updated:** 2026-12-03
 **Status:** Working evidence catalog — individual cases state whether detection is shipped
 
 ---
@@ -1234,6 +1234,45 @@ The supplied `Archive.zip` contains nine affected bullet layers with `U+FFFD`.
 The package also contains `bullets-*.png` composites that preserve the visual
 bullet, proving why a production image can look correct while the live text is
 corrupted. Regression coverage uses a minimal live-text layer containing `�`.
+
+## Case TR-014 — Token text sized to placeholder ink instead of its paragraph box
+
+**Status:** Implemented
+**Affected builds:** 7.17.0 (Dotter support) through 7.17.4
+**Evidence packages:** `dotter-Vivarin.zip`, `vivarian_map.zip`
+**Affected artboards and layers:** Dotter product title, price, previous price, rating and review-count text
+
+#### Symptom
+
+After feed data loads, titles wrap early or are clipped at the top, and rating text wraps. Production keeps them inside their areas.
+
+#### PSD evidence
+
+The title layer is box text with a 514×50 `textShape` on 970×250, while its ink bounds for `$name$ $description$` are 90×35.
+
+#### Root cause
+
+Confirmed: the preview aligned and sized the layer from the placeholder glyphs, then substituted longer values. Production templates use the authored box with autofit.
+
+#### Detection signals
+
+A Dotter dynamic text layer whose `textShape.char` is `box`.
+
+#### False-positive exclusions
+
+Point text, static artwork text, and literal (non-token) text before a feed is applied.
+
+#### Designer-facing explanation
+
+Draw dynamic text as a paragraph box large enough for the longest expected value.
+
+#### Photoshop repair
+
+Convert dynamic point text to paragraph text and size the frame to the intended area.
+
+#### Validation fixture
+
+`tests/structure/dotter-preview.test.mjs` (authored paragraph boxes).
 
 ## 19. New-case template
 

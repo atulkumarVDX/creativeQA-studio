@@ -88,6 +88,20 @@ test("builds a Mapbox preview config from the locationMap feed and matching asse
   assert.equal(config.accessToken, "pk.test");
 });
 
+test("sizes role artwork from PSD layer bounds when a 2x export has no -2x suffix", () => {
+  const box = (width, height) => ({ bounds: { width: { _value: width }, height: { _value: height } } });
+  const config = buildMapPreviewConfig([
+    { layerID: 1, name: "locationMap" },
+    { layerID: 2, parentLayerID: 1, name: "default" },
+    { layerID: 3, parentLayerID: 1, name: "pin", ...box(22, 32) },
+    { layerID: 4, parentLayerID: 1, name: "button", ...box(100, 22) },
+    { layerID: 5, parentLayerID: 1, name: "logo", ...box(44, 20) },
+  ], [["pin-3.png", png(44, 65)], ["button-4.png", png(200, 44)], ["logo-5.png", png(88, 40)]], "pk.test");
+  assert.deepEqual([config.pinImages["3"].width, config.pinImages["3"].height], [22, 32]);
+  assert.deepEqual([config.buttonImages["1"].width, config.buttonImages["1"].height], [100, 22]);
+  assert.deepEqual([config.logoImages["1"].width, config.logoImages["1"].height], [44, 20]);
+});
+
 test("prefers full-resolution role artwork when both normal and retina files exist", () => {
   const config = buildMapPreviewConfig([
     { layerID: 1, name: "locationMap" },

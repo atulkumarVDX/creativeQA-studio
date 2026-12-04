@@ -1,7 +1,7 @@
 # CTV/OTT preview — consolidated design and technical specification
 
-**Current implementation:** Turbo QA Studio 7.17.1 · 2026-12-01 (D139–D140).
-**Authority:** This document describes the local FFmpeg preview, not every publisher or After Effects delivery workflow. The implementation is `scripts/ctv-ott-renderer.mjs`, `scripts/feedback-service.mjs`, `scripts/preview-stack.mjs`, `app/page.tsx`, `vite.config.ts` and `preview/current-preview.ts`.
+**Current implementation:** Turbo QA Studio 7.17.8 · 2026-12-04 (D139–D140, D149).
+**Authority:** This document describes the local FFmpeg preview, not every publisher or After Effects delivery workflow. The implementation is `scripts/ctv-ott-renderer.mjs` with its render-lifecycle modules (`scripts/run-process.mjs`, `scripts/render-process-supervisor.mjs`, `scripts/render-orphan-sweep.mjs`, `scripts/render-progress-watchdog.mjs`, `scripts/render-slots.mjs`, `scripts/render-input-preflight.mjs`), `scripts/feedback-service.mjs`, `scripts/preview-stack.mjs`, `app/page.tsx`, `vite.config.ts` and `preview/current-preview.ts`.
 
 ## Scope and source priority
 
@@ -18,11 +18,17 @@ Reference material, relative to the workspace parent:
 
 ## Experience and service architecture
 
-1. On ZIP upload, the app detects visible artboards named with a `ctv`, `ott` or `ctvott` prefix followed by `_` or end-of-name. It offers View CTV, View OTT or View CTV/OTT. CTV and OTT renders start automatically; opening the view after an error retries with the retained package. A renderer health check is bounded to 15 seconds and each render to 10 minutes; timeout or disconnection cancels the in-flight renderer process instead of leaving an indefinite loading state.
+1. On ZIP upload, the app detects visible artboards named with a `ctv`, `ott` or `ctvott` prefix followed by `_` or end-of-name. It offers View CTV, View OTT or View CTV/OTT. CTV and OTT renders start automatically, one format after the other (D151); opening the view after an error retries with the retained package, and replacing the package cancels its in-flight render. A renderer health check is bounded to 15 seconds and each render to 10 minutes; timeout or disconnection cancels the in-flight renderer process instead of leaving an indefinite loading state.
 2. The view reports rendering, unavailable and missing-assets states. A completed preview appears in a native video player with controls, autoplay muted, loop, inline playback and `nodownload` controls. The browser holds an object URL; the panel offers no MP4 download action.
 3. The browser calls same-origin `/api/ctv-ott/health` and `/api/ctv-ott/render?format=ctv|ott`. Vite proxies these to the local renderer at `127.0.0.1:4177`, including when QA Studio is opened at `localhost:5173`.
-4. `npm run dev` and `npm start` launch the renderer and app together through `scripts/preview-stack.mjs`. Both the stack launcher and renderer load the project's optional `.env.local`; the renderer therefore receives Notion settings if started directly as well. FFmpeg/ffprobe must be on `PATH`. A static `dist/` deployment by itself cannot render CTV/OTT; it needs an equivalent renderer service and proxy. The renderer health build, preview HTML badge and current pointer should all read **7.17.1**.
+4. `npm run dev` and `npm start` launch the renderer and app together through `scripts/preview-stack.mjs`. Both the stack launcher and renderer load the project's optional `.env.local`; the renderer therefore receives Notion settings if started directly as well. FFmpeg/ffprobe must be on `PATH`. A static `dist/` deployment by itself cannot render CTV/OTT; it needs an equivalent renderer service and proxy. The renderer health build, preview HTML badge and current pointer should all read **7.17.8**.
 5. Subprocess stderr capture is bounded to its most recent 64 KiB. FFmpeg can emit verbose diagnostics during rendering; retaining the entire stream can exceed Node's maximum string length and terminate the local renderer. The bounded tail preserves recent error context without allowing output volume to grow for the life of the process. A renderer failure affects CTV/OTT rendering only; the app remains available for other review features.
+
+7. **Render process lifecycle (D149).** No FFmpeg, ffprobe or unzip process may outlive the renderer that started it.
+   - Every subprocess is tracked. Cancellation stops the subprocess immediately with SIGKILL (7.17.9, D150; before that SIGTERM, escalating to SIGKILL after 3 seconds). A cancelled render's output is discarded, and FFmpeg drains a looped-still graph on SIGTERM instead of stopping; a request settles only after its subprocess has exited, so temp folders are removed afterwards.
+   - On SIGINT, SIGTERM or SIGHUP (terminal closed) the renderer stops accepting requests, stops every tracked subprocess and exits. A second signal skips the grace period. Any other exit, including an uncaught error, force-stops tracked subprocesses synchronously.
+   - `scripts/preview-stack.mjs` forwards SIGINT, SIGTERM and SIGHUP and waits up to 8 seconds for the renderer and app to exit before exiting itself.
+   - At startup the renderer stops processes of its own user that have been re-parented to PID 1, are FFmpeg/ffprobe/unzip, and reference a `turbo-video-render-` or `turbo-preview-request-` folder under the system temp root. Processes with a live parent are never touched. It then removes such temp folders older than 30 minutes. If `ps` is unavailable (slim containers, where the service manager already stops children), the process step is skipped.
 
 6. The companion service routes `/feedback/upload`, `/notion/pilot-session`, and `/notion/feedback-submission` to `scripts/feedback-service.mjs`. That module owns request limits, origin checks, payload validation, and Box/Notion API calls. The renderer retains `/health` and `/render`; the JSON response helper is shared through dependency injection. The extraction preserves existing endpoints and response contracts.
 
@@ -89,17 +95,21 @@ QR artwork and backing are scaled independently into one fixed square and moved 
 
 | Item | Current local preview |
 |---|---|
-| Request/package | ZIP request body cap **1 GiB**; `export.json` and referenced media required. |
+| Request/package | ZIP request body cap **600 MiB**; `export.json` and referenced media required. |
 | Artboard | **1920×1080 only**; HD-authored input is rejected. |
 | Duration | Read with `ffprobe`; positive and **≤270 s**. |
-| Video | MP4, H.264/libx264, 15 Mbps target/min/max, 30 Mbps buffer, `yuv420p`, `+faststart`. |
+| Video | MP4, H.264/libx264 preset **`faster`** (D150; `medium` before 7.17.9), 15 Mbps target/min/max, 30 Mbps buffer, `yuv420p`, `+faststart`. |
 | Frame rate | `30000/1001` (~29.97 fps). |
 | Audio | Optional source stream (`0:a?`); AAC **320 kbps**, **48 kHz stereo**. |
 | Renderer | FFmpeg/ffprobe on `PATH`; no AE runtime. |
+| Artwork preflight | Before encoding, every distinct raster input is decoded once (`ffmpeg -xerror … -frames:v 1 -f null -`). Any undecodable image fails the render with HTTP 422, naming each file and layer. Before 7.17.9 FFmpeg looped still images with `-loop 1`, which retried an undecodable one indefinitely without producing a frame; the check runs for every package, not only for macOS sidecars. |
 | Render deadline | **10 minutes** per render. The browser and renderer enforce the deadline; the renderer aborts its active subprocess and returns HTTP 504 when it expires. Client disconnects also cancel active subprocesses. |
-| Failure | Missing required scene/video/frame, unsupported size or duration errors return a descriptive failure (HTTP 422). Render deadline errors return HTTP 504; the UI transitions to an actionable error instead of remaining in the loading state. No creative fallback. |
+| Stall watchdog | FFmpeg reports progress via `-progress pipe:1`. If the encoded frame count does not advance for **60 seconds**, including before the first frame, the render is stopped and returns HTTP 504. The 10-minute deadline remains the outer bound. |
+| Concurrency | `TURBO_MAX_CONCURRENT_RENDERS` renders at once (default **1**). Further requests receive HTTP 429 before their upload is buffered. The app therefore requests a package's formats sequentially, never in parallel (D151). Hosted Compose/systemd configurations set **2** to match the Nginx `limit_conn`. |
+| CPU budget | Each still image is opened once and looped in the filter graph (`loop`+`fps`+`trim`), not re-decoded per frame with `-loop 1`; output is frame-identical. FFmpeg runs with `-filter_threads`, `-filter_complex_threads`, decoder `-threads` and libx264 `-threads` set to `TURBO_RENDER_THREADS` (default **a quarter of the logical CPU threads**, minimum 1; values outside 1..cores fall back to the default). The budget applies per pipeline stage, so real load is a few times the budget (about 2–4.7 cores at the default on a 10-thread Mac). Every renderer subprocess starts at niceness `TURBO_RENDER_NICENESS` (default **10**, range 0–19; 0 keeps normal priority) (D150). |
+| Failure | Missing required scene/video/frame, unsupported size or duration errors return a descriptive failure (HTTP 422). Undecodable artwork returns HTTP 422; render deadline and stall errors return HTTP 504; a busy renderer returns HTTP 429; the UI transitions to an actionable error instead of remaining in the loading state. No creative fallback. |
 
-The CLI verification form is `node scripts/ctv-ott-renderer.mjs render package.zip ctv|ott output.mp4`. Checks are `npm test`, `npm run build`, three representative package renders, and visual checkpoints around 3–4 s, the 21–23 s glass transition in a 30 s CTV, the late scan cue and final QR/CTA. Structural assertions are in `tests/structure/ctv-ott.test.mjs`.
+The CLI verification form is `node scripts/ctv-ott-renderer.mjs render package.zip ctv|ott output.mp4`. Checks are `npm test`, `npm run build`, three representative package renders, and visual checkpoints around 3–4 s, the 21–23 s glass transition in a 30 s CTV, the late scan cue and final QR/CTA. Structural assertions are in `tests/structure/ctv-ott.test.mjs`; render-lifecycle behaviour is tested in `tests/structure/ctv-ott-render-lifecycle.test.mjs`; the CPU budget in `tests/structure/ctv-ott-render-resources.test.mjs` and `tests/structure/ctv-ott-still-inputs.test.mjs`.
 
 ## Maintenance
 

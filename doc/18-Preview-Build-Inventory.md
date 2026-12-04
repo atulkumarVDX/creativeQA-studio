@@ -1,13 +1,13 @@
 # Preview Build Inventory
 
 **Runtime pointer:** `preview/current-preview.ts`
-**Inventory date:** 2026-12-03
+**Inventory date:** 2026-12-04
 
 The current CTV/OTT design and technical contract is [CTV/OTT Consolidated Spec](CTV-OTT-Consolidated-Spec.md). Version numbers below identify both the embedded HTML and companion renderer; an HTML-only comparison cannot establish motion parity.
 
 ## Runtime and archive policy
 
-QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.17.4`) and its two immediate comparison builds (`7.17.3`, `7.17.2`). Build 7.17.1 and earlier active-folder builds remain outside that window pending cleanup review; 7.16.14 through 7.16.18 and older HTML builds are stored under `preview/archive/`. Regression tests may read historical files directly from that archive; app code must not import the archive.
+QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.17.9`) and its two immediate comparison builds (`7.17.8`, `7.17.7`). 7.17.6 and all older HTML builds are stored under `preview/archive/`. Regression tests may read historical files directly from that archive; app code must not import the archive.
 
 “Unique” below means the complete HTML has a content hash not shared by another inventoried build after normalizing only the `const PREVIEW_BUILD = "…"` declaration. It is a byte-level implementation distinction, not a claim that every difference is behaviorally meaningful.
 
@@ -15,14 +15,19 @@ QA Studio imports only the source named by `preview/current-preview.ts`. The act
 
 | Filename | Bytes | Declared build | Location | Role |
 |---|---:|---:|---|---|
-| `turbo-preview-7.17.4.html` | 748,809 | 7.17.4 | `preview/` | Current PATCH. Carries 7.17.3 forward; Dotter retailer data uses the authored frame, nested scroll wrapper, flex rows, production card attributes, and matching rating SVG structure (D144). |
-| `turbo-preview-7.17.3.html` | 743,436 | 7.17.3 | `preview/` | Retained PATCH. Carries 7.17.2 forward; Dotter token updates preserve authored inline text runs and dynamic ratings render from offer data, including empty-field handling (D143). |
-| `turbo-preview-7.17.2.html` | 738,285 | 7.17.2 | `preview/` | Retained PATCH. Carries 7.17.1 forward; Dotter feed normalization handles null ratings, missing current prices, legacy product images, and empty retailer offers, while compact Fit sizing follows rendered stage width (D142). |
-| `turbo-preview-7.17.1.html` | 737,730 | 7.17.1 | `preview/` | Retained PATCH. Child-derived group tops retain the mobile sibling video-flow delta; CTV/OTT sidecars under `__MACOSX` and filenames prefixed `._` are excluded from video checks (D139). Generic Dotter data overlays match retailer logo scale and CTA/card spacing across detected sizes (D141). |
-| `turbo-preview-7.17.0.html` | 691,254 | 7.17.0 | `preview/` | Retained MINOR. Compare circular progress and autoplay start paused and transfer to the selected ad size; Single view and D103 audio selection remain unchanged (D138). |
-| `turbo-preview-7.16.21.html` | 685,968 | 7.16.21 | `preview/` | Retained patch. Carries 7.16.20 forward with only `PREVIEW_BUILD` updated; host downgrades oversized teaser-logo findings only when every applicable first-view total is below 500,000 bytes and excludes peel logos from that rule (D137). |
-| `turbo-preview-7.16.20.html` | 685,968 | 7.16.20 | `preview/` | Retained patch. Carries 7.16.19 forward with only `PREVIEW_BUILD` updated; host first-view totals include selected images plus teaser logos and exclude video, poster, fonts, and CSS/JS (D136). |
-| `turbo-preview-7.16.19.html` | 685,968 | 7.16.19 | `preview/` | Retained patch. Adds per-size first-view summaries and direct inventory filter; the original poster-inclusive calculation is superseded by D136. |
+| `turbo-preview-7.17.9.html` | 745,294 | 7.17.9 | `preview/` | Current PATCH. Carries 7.17.8 forward with only `PREVIEW_BUILD` updated; the companion renderer decodes still artwork once instead of every frame (frame-identical output), caps FFmpeg threads per stage (`TURBO_RENDER_THREADS`, default a quarter of the CPU threads), runs its subprocesses at lower priority (`TURBO_RENDER_NICENESS`, default 10), and encodes with libx264 preset `faster` instead of `medium` (D150). The app renders a package's CTV and OTT formats one after the other and cancels a replaced package's render, fixing the HTTP 429 failure of two-format packages introduced with the 7.17.8 render limit (D151). Cancelled renders stop their subprocesses immediately (SIGKILL) instead of after a 3 s grace that FFmpeg spent encoding (D150). |
+| `turbo-preview-7.17.8.html` | 745,294 | 7.17.8 | `preview/` | Retained PATCH. Carries 7.17.7 forward with only `PREVIEW_BUILD` updated; the companion renderer stops its subprocesses on every shutdown path, sweeps orphaned renders at startup, decodes artwork before encoding, stops stalled encodes and bounds concurrent renders (D149). |
+| `turbo-preview-7.17.7.html` | 745,294 | 7.17.7 | `preview/` | Retained PATCH. Carries 7.17.6 forward; the Dotter scroll rail sits 7px outside the retailer list and fades after scrolling, per the standard Dotter publish config (D147). |
+| `turbo-preview-7.17.6.html` | 744,434 | 7.17.6 | `preview/archive/` | Archived PATCH. Carries 7.17.5 forward; single-product Dotter galleries hide navigation, retailer lists fill their frame, and the production scroll rail replaces the native scrollbar (D146). |
+| `turbo-preview-7.17.5.html` | 741,340 | 7.17.5 | `preview/archive/` | Archived PATCH. Carries 7.17.4 forward; Dotter layout stays stable before and after feed data (D145). |
+| `turbo-preview-7.17.4.html` | 748,809 | 7.17.4 | `preview/archive/` | Archived PATCH. Carries 7.17.3 forward; Dotter retailer data uses the authored frame, nested scroll wrapper, flex rows, production card attributes, and matching rating SVG structure (D144). |
+| `turbo-preview-7.17.3.html` | 743,436 | 7.17.3 | `preview/archive/` | Archived PATCH. Carries 7.17.2 forward; Dotter token updates preserve authored inline text runs and dynamic ratings render from offer data, including empty-field handling (D143). |
+| `turbo-preview-7.17.2.html` | 738,285 | 7.17.2 | `preview/archive/` | Archived patch. Carries 7.17.1 forward; Dotter feed normalization handles null ratings, missing current prices, legacy product images, and empty retailer offers, while compact Fit sizing follows rendered stage width (D142). |
+| `turbo-preview-7.17.1.html` | 737,730 | 7.17.1 | `preview/archive/` | Archived patch. Child-derived group tops retain the mobile sibling video-flow delta; CTV/OTT sidecars under `__MACOSX` and filenames prefixed `._` are excluded from video checks (D139). Generic Dotter data overlays match retailer logo scale and CTA/card spacing across detected sizes (D141). |
+| `turbo-preview-7.17.0.html` | 691,254 | 7.17.0 | `preview/archive/` | Archived minor. Compare circular progress and autoplay start paused and transfer to the selected ad size; Single view and D103 audio selection remain unchanged (D138). |
+| `turbo-preview-7.16.21.html` | 685,968 | 7.16.21 | `preview/archive/` | Archived patch. Carries 7.16.20 forward with only `PREVIEW_BUILD` updated; host downgrades oversized teaser-logo findings only when every applicable first-view total is below 500,000 bytes and excludes peel logos from that rule (D137). |
+| `turbo-preview-7.16.20.html` | 685,968 | 7.16.20 | `preview/archive/` | Archived patch. Carries 7.16.19 forward with only `PREVIEW_BUILD` updated; host first-view totals include selected images plus teaser logos and exclude video, poster, fonts, and CSS/JS (D136). |
+| `turbo-preview-7.16.19.html` | 685,968 | 7.16.19 | `preview/archive/` | Archived patch. Adds per-size first-view summaries and direct inventory filter; the original poster-inclusive calculation is superseded by D136. |
 | `turbo-preview-7.16.18.html` | 685,968 | 7.16.18 | `preview/archive/` | Archived patch. Package videos receive duration metadata; displayed sizes use decimal units and findings retain exact threshold bytes (D134). |
 | `turbo-preview-7.16.17.html` | 685,968 | 7.16.17 | `preview/archive/` | Archived patch. Reuses initial ZIP bytes for map-asset extraction, avoiding a second full read during package loading (D133). |
 | `turbo-preview-7.16.16.html` | 685,968 | 7.16.16 | `preview/archive/` | Archived patch. Defers visible-tab focus checks until browser focus restoration settles, preventing playback from remaining gated off (D132). |
@@ -126,11 +131,13 @@ The groups above were compared across the full file after normalizing only the b
 
 ## Cleanup disposition
 
-- **Runtime and quick-comparison retained:** `preview/turbo-preview-7.17.4.html`, `preview/turbo-preview-7.17.3.html`, `preview/turbo-preview-7.17.2.html`, `preview/turbo-preview-7.17.1.html`, and `preview/current-preview.ts`. The pointer selects 7.17.4; 7.17.3 and 7.17.2 are the two immediate comparison builds. Build 7.17.1 and earlier active-folder builds remain candidates for archive cleanup after user review.
-- **Cleanup review:** `preview/turbo-preview-7.16.21.html`, `preview/turbo-preview-7.16.20.html`, and `preview/turbo-preview-7.16.19.html` are outside that comparison window and have no direct runtime or test imports. Archive them after the user reviews the retained build list.
+- **Runtime and quick-comparison retained:** `preview/turbo-preview-7.17.9.html`, `preview/turbo-preview-7.17.8.html`, `preview/turbo-preview-7.17.7.html`, and `preview/current-preview.ts`. The pointer selects 7.17.9.
+- **Archived after cleanup review (2026-12-04, after 7.17.9):** Builds 7.17.5 and 7.17.6 were moved to `preview/archive/` with user approval, not deleted. They were outside the comparison window and had no runtime or test imports.
+- **Archived after cleanup review (2026-12-03, after 7.17.7):** Builds 7.17.3 and 7.17.4 were moved to `preview/archive/` with user approval, not deleted. They were outside the comparison window and had no runtime or test imports.
+- **Archived after cleanup review (2026-12-03):** Builds (7.16.19, 7.16.20, 7.16.21, 7.17.0, 7.17.1, 7.17.2) were moved to `preview/archive/` with user approval, not deleted. They had no runtime or test imports. 7.16.19–7.16.21 have identical HTML to 7.16.15–7.16.18 after normalizing `PREVIEW_BUILD`.
 - **Archived after cleanup review:** `preview/turbo-preview-7.16.14.html` through `preview/turbo-preview-7.16.18.html` are now under `preview/archive/`.
 - **Cleanup review (2026-11-29):** `preview/archive/turbo-preview-7.16.13.html` and `preview/archive/turbo-preview-7.16.12.html` are outside the current two-predecessor window and have no direct code or test imports. Builds 7.16.12, 7.16.13, and 7.16.14 have identical HTML after normalizing `PREVIEW_BUILD`; 7.16.12/13 were archived with approval, not deleted, and 7.16.14 was archived in a later review. Their version history remains documented.
-- **Older patch files:** 7.16.14 and earlier builds are stored under `preview/archive/` and are not runtime imports.
+- **Older patch files:** 7.17.6 and earlier builds are stored under `preview/archive/` and are not runtime imports.
 - **Archived:** historical releases, including the preserved 7.11.1 baseline.
 - **Removed:** none.
 - **Retained duplicate baselines:** 7.8.1/7.8.2, 7.8.15/7.8.16, and 7.9.7/7.9.8 remain because documentation or regression tests distinguish their release identities.
