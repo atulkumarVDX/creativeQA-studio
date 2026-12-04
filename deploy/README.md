@@ -49,15 +49,16 @@ The container names are fixed, so starting a new release replaces the containers
 sudo docker compose -f deploy/docker/compose.yaml ps
 curl --fail http://127.0.0.1:4177/health
 curl --fail -k https://127.0.0.1/api/ctv-ott/health
+curl -sk -o /dev/null -D - -H 'Accept-Encoding: gzip' "https://127.0.0.1/$(grep -o 'assets/[^"]*\.js' dist/index.html | head -1)" | grep -i content-encoding
 sudo docker logs --tail=100 turbo-qa-renderer
 sudo docker logs --tail=100 turbo-qa-web
 ```
 
-Both health responses must report the release's version. Then open `https://<hostname>/` from a company machine and render a CTV and an OTT package.
+Both health responses must report the release's version. The `content-encoding` line must say `gzip` (run it from the release folder). Then open `https://<hostname>/` from a company machine and render a CTV and an OTT package.
 
 ### Limits
 
-The renderer accepts packages up to 600 MiB and source videos up to 270 seconds. Nginx allows 1 GiB request bodies, two concurrent renders (`limit_conn`) and a 20-minute render timeout. Compose sets `TURBO_MAX_CONCURRENT_RENDERS=2` to match; keep the two values equal. The app renders a package's formats one at a time (D151), so one user holds one slot. The renderer buffers each package in memory; load-test before raising concurrency. `TURBO_RENDER_THREADS` (default: a quarter of the CPU threads) and `TURBO_RENDER_NICENESS` (default 10) bound each render's CPU use (D150). The renderer removes its temporary files after each render and sweeps orphaned render processes and stale temp folders at startup (D149). Leave enough free disk for Docker images, render temp files and Nginx request buffering.
+The renderer accepts packages up to 600 MiB and source videos up to 270 seconds. Nginx allows 1 GiB request bodies, two concurrent renders (`limit_conn`) and a 20-minute render timeout. Compose sets `TURBO_MAX_CONCURRENT_RENDERS=2` to match; keep the two values equal. The app renders a package's formats one at a time (D151), so one user holds one slot. The renderer buffers each package in memory; load-test before raising concurrency. `TURBO_RENDER_THREADS` (default: a quarter of the CPU threads) and `TURBO_RENDER_NICENESS` (default 10) bound each render's CPU use (D150). The renderer removes its temporary files after each render and sweeps orphaned render processes and stale temp folders at startup (D149). Nginx gzips the app's static files; the spell-check dictionaries are the largest (up to 7 MB each, loaded only for the copy's language). Leave enough free disk for Docker images, render temp files and Nginx request buffering.
 
 ## Alternative: app on another host, renderer-only VM
 

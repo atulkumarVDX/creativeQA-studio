@@ -1500,7 +1500,8 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 - Access: company network/VPN only, with no login in front of the app, so reviewers are never blocked. Sign-in will later be optional and only unlock account features (history, versions, tracking).
 - Enabled integrations: Notion feedback. Box upload and pilot-session tracking stay off (the pilot route returns 404).
 - The Dockerfile and release builder copy every top-level `scripts/*.mjs`, so a new renderer import cannot be left out.
+- The web container gzips static files (CSS, JS, JSON, SVG, WebAssembly). Added after the merge with 7.18.0 (D153), whose spell-check dictionaries and grammar engine grew `dist/` from about 2 MB to 38 MB; the Arabic dictionary chunk is 7.2 MB raw and 1.5 MB gzipped. API responses are not compressed (2026-12-05).
 
 **Validation:** 7.19.0 release built; the renderer started from the extracted archive and `/health` reported `7.19.0`. Typecheck passes; test suite 356 tests, 354 pass, 2 fail (the open render-tree item in D156, unrelated).
 
-**Not verified:** the Nginx container and HTTPS routing (Docker Desktop could not start on the build Mac; first run is on the VM), CTV/OTT renders through the VM, and Notion feedback from the new origin. The current 7.15.7 release folder stays on the VM for rollback.
+**Not verified:** the Nginx container, HTTPS routing and gzip responses (Docker Desktop could not start on the build Mac; first run is on the VM), CTV/OTT renders through the VM, and Notion feedback from the new origin. The current 7.15.7 release folder stays on the VM for rollback.
