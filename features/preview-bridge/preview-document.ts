@@ -5,6 +5,9 @@ export function buildPreviewBridgeScript(bridgeToken: string): string {
 (() => {
   // Playback lifecycle is controlled by the host, including live-update recovery.
   document.documentElement.dataset.tqaBridge = "ready";
+  // Identifies this preview document so the host re-sends its package after
+  // a reload, but never twice to the same document.
+  const documentId = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
   const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
   ${buildMapPreviewBridgeSource()}
   window.addEventListener("message", async (event) => {
@@ -26,7 +29,7 @@ export function buildPreviewBridgeScript(bridgeToken: string): string {
       return;
     }
     if (event.data.type === "tqa:ping") {
-      window.parent.postMessage({ type: "tqa:preview-ready", token: "__TQA_BRIDGE_TOKEN__" }, "*");
+      window.parent.postMessage({ type: "tqa:preview-ready", token: "__TQA_BRIDGE_TOKEN__", documentId }, "*");
       return;
     }
     if (event.data.type === "tqa:open-screenshots") {
@@ -175,7 +178,7 @@ export function buildPreviewBridgeScript(bridgeToken: string): string {
       if (Number.isFinite(sizeCount)) window.parent.postMessage({ type: "tqa:package-meta", token: "__TQA_BRIDGE_TOKEN__", sizeCount }, "*");
     }).observe(packageMeta, { childList: true, characterData: true, subtree: true });
   }
-  window.parent.postMessage({ type: "tqa:preview-ready", token: "__TQA_BRIDGE_TOKEN__" }, "*");
+  window.parent.postMessage({ type: "tqa:preview-ready", token: "__TQA_BRIDGE_TOKEN__", documentId }, "*");
 })();
 </scr` + `ipt>`).replaceAll("__TQA_BRIDGE_TOKEN__", bridgeToken);
 }
@@ -187,7 +190,7 @@ export function buildPreviewDocument(previewSource: string, bridgeToken: string)
   const observerProbe = "var r,n,e=t.MutationObserver||t.WebKitMutationObserver;if(e){";
   const compatibleSource = previewSource.replace(observerProbe, "var r,n,e=null;if(e){");
   const bodyEnd = compatibleSource.lastIndexOf("</body>");
-  const embeddedStyle = '<style id="tqa-embedded-shell">#topBar,.theme-toggle{display:none!important}#controlPanel{top:0!important}</style>';
+  const embeddedStyle = '<style id="tqa-embedded-shell">#topBar,.theme-toggle,#dropzone{display:none!important}#controlPanel{top:0!important}</style>';
   return bodyEnd >= 0
     ? `${compatibleSource.slice(0, bodyEnd)}${embeddedStyle}${bridgeScript}${compatibleSource.slice(bodyEnd)}`
     : `${compatibleSource}${embeddedStyle}${bridgeScript}`;

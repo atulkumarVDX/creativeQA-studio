@@ -11,6 +11,7 @@ import { readPackage, type PackageContents } from "@/features/package-loading/re
 import { MAX_PACKAGE_SIZE_BYTES } from "@/config/package";
 import { buildPreviewDocument } from "@/features/preview-bridge/preview-document";
 import { usePreviewMessages } from "@/features/preview-bridge/use-preview-messages";
+import { createPreviewPackageDelivery } from "@/features/preview-bridge/preview-package-delivery";
 import type { CtvOttFormat } from "@/features/ctv-ott/render-package";
 import { useCtvOttWorkflow } from "@/features/ctv-ott/use-ctv-ott-workflow";
 import { preparePackageReview } from "@/features/package-workflow/prepare-package-review";
@@ -55,18 +56,6 @@ function setPreviewTheme(frame: HTMLIFrameElement | null, theme: Theme) {
   frame?.contentWindow?.postMessage({ type: "tqa:set-theme", token: BRIDGE_TOKEN, theme }, "*");
 }
 
-async function loadPreviewFile(frame: HTMLIFrameElement | null, file: File, buffer: ArrayBuffer) {
-  if (!frame) return;
-  // Construct the File and input event inside the preview's own realm.
-  // Direct foreign-realm file/event assignment can silently miss its handler.
-  frame.contentWindow?.postMessage({
-    type: "tqa:load-package",
-    token: BRIDGE_TOKEN,
-    name: file.name,
-    mimeType: file.type,
-    buffer,
-  }, "*", [buffer]);
-}
 
 function ctvOttViewLabel(formats: CtvOttFormat[]) {
   return formats.length === 2 ? "View CTV/OTT" : `View ${formats[0]?.toUpperCase() || "CTV/OTT"}`;
@@ -104,6 +93,11 @@ export default function Home() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackPackageData, setFeedbackPackageData] = useState<FeedbackPackageData>(null);
   const srcDoc = useMemo(() => buildPreviewDocument(previewSource, BRIDGE_TOKEN), []);
+    const previewDelivery = useMemo(() => createPreviewPackageDelivery({
+    bridgeToken: BRIDGE_TOKEN,
+    getFrame: () => iframeRef.current,
+    onError: setError,
+  }), []);
   useEffect(() => { summaryRef.current = summary; }, [summary]);
   useEffect(() => {
     const active = Boolean(summary) && activeTab === "preview";
@@ -163,6 +157,7 @@ export default function Home() {
     setTeaserGenerationStatus: teaserWorkflow.setTeaserGenerationStatus,
     setError,
     setPreviewTheme,
+    onPreviewReady: previewDelivery.previewReady,
   });
 
   const openPackage = async (file?: File) => {
@@ -173,6 +168,7 @@ export default function Home() {
     }
     if (!/\.zip$/i.test(file.name)) { setError("Choose a ZIP export package."); setStatus("error"); return; }
     pendingFileRef.current = file;
+    previewDelivery.clear();
     mapPreviewConfigRef.current = null;
     setFeedbackPackageData(null);
     setSourcePackage(file);
@@ -204,7 +200,7 @@ export default function Home() {
       });
       setSummary(analyzed);
       setStatus("ready"); setError("");
-      void loadPreviewFile(iframeRef.current, file, packageData.previewBuffer);
+      previewDelivery.setPackage(generationRequestRef.current, file, packageData.previewBuffer);
       void ctvOttWorkflow.renderPackage(file, detectedCtvOttFormats, generationRequestRef.current);
     } catch (cause) {
       setStatus("error"); setError(cause instanceof Error ? cause.message : String(cause));

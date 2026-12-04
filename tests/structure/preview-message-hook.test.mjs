@@ -85,6 +85,7 @@ test("host reports focus and replays current playback state after preview readin
     setTeaserGenerationStatus() {},
     setError() {},
     setPreviewTheme() {},
+    onPreviewReady() {},
   });
 
   assert.deepEqual(messages.map(({ message }) => message.type), ["tqa:browser-focus", "tqa:ping"]);

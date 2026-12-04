@@ -233,21 +233,6 @@ test('iframe bridge answers late readiness pings and creates package events in i
   assert.equal(messages.at(-1).busy, true);
 });
 
-test('parent transfers a package without assigning foreign-realm input events', async () => {
-  const page = readFileSync(new URL('../../app/page.tsx', import.meta.url), 'utf8');
-  const start = page.indexOf('async function loadPreviewFile(');
-  const end = page.indexOf('\nfunction ctvOttViewLabel', start);
-  const source = page.slice(start, end).replace('frame: HTMLIFrameElement | null, file: File, buffer: ArrayBuffer', 'frame, file, buffer');
-  const transfer = vm.createContext({ BRIDGE_TOKEN: previewToken });
-  vm.runInContext(source, transfer);
-  const messages = [], buffer = new ArrayBuffer(4);
-  await transfer.loadPreviewFile({ contentWindow: { postMessage(...args) { messages.push(args); } } }, { name: 'fixture.zip', type: 'application/zip' }, buffer);
-  assert.equal(messages[0][0].buffer, buffer);
-  assert.equal(messages[0][0].token, previewToken);
-  assert.equal(messages[0][2][0], buffer);
-});
-
-
 test('video snapshots select five seconds and stay inside short clips', () => {
   assert.equal(context.captureVideoTime(12), 5);
   assert.equal(context.captureVideoTime(1), 0.999);
