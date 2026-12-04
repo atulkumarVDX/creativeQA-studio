@@ -1435,6 +1435,8 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 - Vertical term lists are always on, because the package does not record its vertical. Each list holds only industry words the dictionaries reject; brand names belong in `BRAND_TERMS`.
 - Details are in the Technical Spec, section 7.2.
 
+**Versioning:** Part of minor build 7.18.0, as chosen by the owner, together with D152 (cropped and hanging copy). This change touches the QA engine only; the preview HTML and `preview/current-preview.ts` come from D152.
+
 **Licenses:** engine MPL-1.1 option; en-US, en-GB MIT/BSD (SCOWL); fr MPL-2.0; es, es-MX MPL-1.1 option; ca LGPL-2.1 option; nl BSD-3-Clause; ar MPL-1.1 option. German (igerman98) is GPL-2.0 or GPL-3.0 only, like every usable German Hunspell dictionary. **The owner decided on 2026-12-04 to drop German for now**: the dictionary is not bundled, and German copy gets the `copy.spelling-language` note. Punctuation rules still run on it.
 
 **Unconfirmed first guesses, to validate on real packages:** the marker word lists and the two-marker threshold; accepting English words in other-language copy; the two-edit typo threshold; the five-letter acronym rule; the 30% language guard; the seed vertical terms and brand terms; NZ, IN and UAE English treated as British; Canadian copy may mix US and British on purpose and will get the variant finding. Brazil (Portuguese) has no dictionary and gets the language note.
