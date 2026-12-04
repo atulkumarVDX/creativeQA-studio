@@ -80,7 +80,7 @@ retain previous hashed assets during release transitions for existing tabs.
 
 The build uses relative asset paths, so the static files work at a domain root or inside a subdirectory. CTV/OTT API calls use `/api/ctv-ott` at the domain root and must be routed there even if the static files live under a subdirectory.
 
-For a single Linux server that serves static files and renders CTV/OTT without requiring software on each viewer's computer, use the [static-server deployment guide](deploy/README.md). It packages the build named in `preview/current-preview.ts` and runs it on one VM with Docker Compose: an Nginx container serves the app over HTTPS and proxies the same-origin API to the renderer, which stays on server loopback. Access is limited to the company network/VPN, with no login in front of the app (D154).
+For a single Linux server that serves static files and renders CTV/OTT without requiring software on each viewer's computer, use the [static-server deployment guide](deploy/README.md). It packages the build named in `preview/current-preview.ts` and runs it on one VM with Docker Compose: an Nginx container serves the app over HTTPS and proxies the same-origin API to the renderer, which stays on server loopback. Access is limited to the company network/VPN, with no login in front of the app (D157).
 
 ## Validation
 

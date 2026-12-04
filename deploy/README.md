@@ -10,7 +10,7 @@ node deploy/build-static-server.mjs
 
 This runs `npm run build` and writes `outputs/turbo-qa-studio-<version>-static-server.tar.gz`. The renderer reads `preview/current-preview.ts` at startup, so it always reports and serves the promoted preview version. Do not upload the source workspace, `node_modules`, sample packages or historical preview files to a server.
 
-## Recommended: whole app on one VM with Docker Compose (D154)
+## Recommended: whole app on one VM with Docker Compose (D157)
 
 `deploy/docker/compose.yaml` runs two containers:
 

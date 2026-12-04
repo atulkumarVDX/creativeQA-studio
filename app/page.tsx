@@ -15,6 +15,7 @@ import { createPreviewPackageDelivery } from "@/features/preview-bridge/preview-
 import type { CtvOttFormat } from "@/features/ctv-ott/render-package";
 import { useCtvOttWorkflow } from "@/features/ctv-ott/use-ctv-ott-workflow";
 import { preparePackageReview } from "@/features/package-workflow/prepare-package-review";
+import { addGrammarReview } from "@/features/package-workflow/grammar-review";
 import { captureFeedbackPreview } from "@/features/feedback/capture-preview";
 import type { FeedbackPackageData } from "@/features/feedback/types";
 import { TeaserPreview } from "@/components/teaser-preview";
@@ -189,7 +190,7 @@ export default function Home() {
         token: BRIDGE_TOKEN,
         config: packageData.mapPreviewConfig,
       }, "*");
-      const prepared = preparePackageReview(packageData, file.name, file.size);
+      const prepared = await preparePackageReview(packageData, file.name, file.size);
       const { summary: analyzed, ctvOttFormats: detectedCtvOttFormats, teaserMedia: nextMedia, teaserLayouts: nextLayouts, teaserLayoutUrls: nextLayoutUrls, needsTeaserGeneration: needsGeneration } = prepared;
       teaserWorkflow.applyPreparedPackage({
         media: nextMedia,
@@ -201,6 +202,10 @@ export default function Home() {
       setSummary(analyzed);
       setStatus("ready"); setError("");
       previewDelivery.setPackage(generationRequestRef.current, file, packageData.previewBuffer);
+      const requestKey = generationRequestRef.current;
+      void addGrammarReview(packageData, file.name, file.size, prepared.spellers).then(withGrammar => {
+        if (withGrammar && generationRequestRef.current === requestKey) setSummary(withGrammar);
+      });
       void ctvOttWorkflow.renderPackage(file, detectedCtvOttFormats, generationRequestRef.current);
     } catch (cause) {
       setStatus("error"); setError(cause instanceof Error ? cause.message : String(cause));

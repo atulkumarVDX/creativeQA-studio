@@ -7,7 +7,7 @@ The current CTV/OTT design and technical contract is [CTV/OTT Consolidated Spec]
 
 ## Runtime and archive policy
 
-QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.19.0`) and the comparison builds `7.17.9`, `7.17.8` and `7.17.7`. 7.16.14 through 7.17.6 are stored under `preview/archive/`; older HTML builds were removed in commit `42d40d4` and remain in Git history. Regression tests read the current build through `tests/helpers/current-preview.mjs`, not archived files (D153); archived builds are kept for manual comparison only.
+QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.19.0`) and the comparison builds `7.17.9`, `7.17.8` and `7.17.7`. 7.16.14 through 7.17.6 are stored under `preview/archive/`; older HTML builds were removed in commit `42d40d4` and remain in Git history. Regression tests read the current build through `tests/helpers/current-preview.mjs`, not archived files (D156); archived builds are kept for manual comparison only.
 
 “Unique” below means the complete HTML has a content hash not shared by another inventoried build after normalizing only the `const PREVIEW_BUILD = "…"` declaration. It is a byte-level implementation distinction, not a claim that every difference is behaviorally meaningful.
 
@@ -15,7 +15,7 @@ QA Studio imports only the source named by `preview/current-preview.ts`. The act
 
 | Filename | Bytes | Declared build | Location | Role |
 |---|---:|---:|---|---|
-| `turbo-preview-7.19.0.html` | 745,359 | 7.19.0 | `preview/` | Current MINOR on `feature/findings-v2`. Carries 7.17.9 forward with `PREVIEW_BUILD` updated and the embedded structure-rule registry refreshed from `doc/layer-structure/rules.json` (D153); the host adds cross-size consistency checks, merged Findings issues with Must fix / Check / FYI, a size matrix and review marks (D152). To be rebased onto 7.18.0. |
+| `turbo-preview-7.19.0.html` | 745,359 | 7.19.0 | `preview/` | Current MINOR on `feature/findings-v2`. Carries 7.17.9 forward with `PREVIEW_BUILD` updated and the embedded structure-rule registry refreshed from `doc/layer-structure/rules.json` (D156); the host adds cross-size consistency checks, merged Findings issues with Must fix / Check / FYI, a size matrix and review marks (D155). To be rebased onto 7.18.0. |
 | `turbo-preview-7.17.9.html` | 745,294 | 7.17.9 | `preview/` | Retained PATCH. Carries 7.17.8 forward with only `PREVIEW_BUILD` updated; the companion renderer decodes still artwork once instead of every frame (frame-identical output), caps FFmpeg threads per stage (`TURBO_RENDER_THREADS`, default a quarter of the CPU threads), runs its subprocesses at lower priority (`TURBO_RENDER_NICENESS`, default 10), and encodes with libx264 preset `faster` instead of `medium` (D150). The app renders a package's CTV and OTT formats one after the other and cancels a replaced package's render, fixing the HTTP 429 failure of two-format packages introduced with the 7.17.8 render limit (D151). Cancelled renders stop their subprocesses immediately (SIGKILL) instead of after a 3 s grace that FFmpeg spent encoding (D150). |
 | `turbo-preview-7.17.8.html` | 745,294 | 7.17.8 | `preview/` | Retained PATCH. Carries 7.17.7 forward with only `PREVIEW_BUILD` updated; the companion renderer stops its subprocesses on every shutdown path, sweeps orphaned renders at startup, decodes artwork before encoding, stops stalled encodes and bounds concurrent renders (D149). |
 | `turbo-preview-7.17.7.html` | 745,294 | 7.17.7 | `preview/` | Retained PATCH. Carries 7.17.6 forward; the Dotter scroll rail sits 7px outside the retailer list and fades after scrolling, per the standard Dotter publish config (D147). |
@@ -141,7 +141,7 @@ The groups above were compared across the full file after normalizing only the b
 - **Older patch files:** 7.16.14–7.17.6 are stored under `preview/archive/` and are not runtime imports; earlier builds were removed in `42d40d4`.
 - **Archived:** 7.16.14 through 7.17.6 under `preview/archive/`.
 - **Removed (2026-12-01, commit `42d40d4` "Cleanup of Archive and recent preview builds"):** every HTML build older than 7.16.14 was deleted from `preview/` and `preview/archive/`, including the 7.11.1 baseline, the duplicate baselines and the deletion candidates listed below. Rows marked "Removed in `42d40d4`" in the tables above are kept as version history; the files can be restored from Git history if needed. The same commit moved 7.16.14–7.16.18 to `preview/archive/`.
-- **Duplicate baselines (removed in `42d40d4`):** 7.8.1/7.8.2, 7.8.15/7.8.16 and 7.9.7/7.9.8 were previously retained to distinguish release identities. Current regression tests read only the current build (D153).
+- **Duplicate baselines (removed in `42d40d4`):** 7.8.1/7.8.2, 7.8.15/7.8.16 and 7.9.7/7.9.8 were previously retained to distinguish release identities. Current regression tests read only the current build (D156).
 - **Former deletion candidates:** `turbo-preview-7.8.5.html` and `turbo-preview-7.8.18.html` were removed in `42d40d4`. No deletion candidates are pending.
 
 ## Historical production bundle comparison (7.9.11 pointer change)

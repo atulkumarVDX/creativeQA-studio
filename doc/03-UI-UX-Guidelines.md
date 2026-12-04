@@ -213,4 +213,4 @@ Each issue card shows: title, tab and check category, a "why flagged" tip, the m
 
 The **Size matrix** view lists, per tab, only the elements that differ: ✓ matches most sizes, ≠ differs, — missing. A size with its own design is named in the tab header instead of filling the matrix. Selecting a ≠ or — cell opens that size in Main Unit.
 
-Overview counts follow the buckets: Errors and Warnings are labelled **Must fix** and **Check** and count merged issues (D152).
+Overview counts follow the buckets: Errors and Warnings are labelled **Must fix** and **Check** and count merged issues (D155).

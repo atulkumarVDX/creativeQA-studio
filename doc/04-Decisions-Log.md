@@ -1420,9 +1420,41 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 
 **Validation:** `tests/structure/ctv-ott-host-service.test.mjs` adds three tests (the second format is not requested until the first completes; a failure skips the remaining formats; cancellation aborts the in-flight request and skips the rest). The first two fail against the previous parallel client; the cancellation test hangs on it and is bounded by a 5 s timeout. `tests/structure/ctv-ott.test.mjs` asserts the workflow passes the signal and cancels on package change.
 
-## D152 — [Findings] Cross-size consistency engine, merged issues and review marks (2026-12-04)
+## D153 — [QA engine] Spell check copy in the browser in every copy language (2026-12-04)
 
-> Number provisional: the parallel spellcheck task (7.18.0) may take D152. Renumber this entry when this branch is moved onto 7.18.0.
+**Request:** Wishlist item 3 in `doc/creativeQA.txt` ("Proofread for spelling mistakes"). Spell check must run locally in the browser, accept brand terms, and cover the copy languages and markets the owner listed on 2026-12-04: English, French, Spanish (Spain, Mexico, Catalan), German, Dutch and Arabic; 73% of creatives are for the USA, about 16% for other English markets (UAE, NZ, ZA, AU, CA, UK, IN), and the rest for Spain, Austria, the Netherlands, Brazil, Saudi Arabia and France; 17 verticals.
+
+**Evidence (measured in Node, same engine and files as the browser):**
+- `nspell` (pure JavaScript Hunspell) was tried first. It could not load Catalan within 120 s, needed 3.6 s and 334 MB for French, and rejected German compounds such as "Sommerkollektion". It was replaced.
+- `hunspell-wasm` 0.3.0 (Hunspell in WebAssembly) loads each dictionary in 48–135 ms (Arabic 445 ms), accepts German compounds, and suggests "collection", "descomptes", "kortingen" and "مجموعتنا" for typical typos. In the built app a package with English, French, German and Arabic copy was ready in 1.6 s with all four languages downloaded.
+
+**Decision:**
+- Dictionaries are vendored in `vendor/dictionaries` with their licenses, because `dictionary-*` packages only expose Node loaders and Arabic is not on npm (LibreOffice/Ayaspell). Each is a lazy chunk, so an English-only package downloads only en-US and en-GB (about 1.1 MB) plus the 0.8 MB engine, and the main bundle grows by about 7 KB.
+- Languages are detected from the copy, not chosen by the reviewer, because the package does not record its market.
+- English accepts US and British spelling, and a separate finding flags packages that mix the two. Strict checking against one market would need a market setting first.
+- Vertical term lists are always on, because the package does not record its vertical. Each list holds only industry words the dictionaries reject; brand names belong in `BRAND_TERMS`.
+- Details are in the Technical Spec, section 7.2.
+
+**Versioning:** Part of minor build 7.18.0, as chosen by the owner, together with D152 (cropped and hanging copy). This change touches the QA engine only; the preview HTML and `preview/current-preview.ts` come from D152.
+
+**Licenses:** engine MPL-1.1 option; en-US, en-GB MIT/BSD (SCOWL); fr MPL-2.0; es, es-MX MPL-1.1 option; ca LGPL-2.1 option; nl BSD-3-Clause; ar MPL-1.1 option. German (igerman98) is GPL-2.0 or GPL-3.0 only, like every usable German Hunspell dictionary. **The owner decided on 2026-12-04 to drop German for now**: the dictionary is not bundled, and German copy gets the `copy.spelling-language` note. Punctuation rules still run on it.
+
+**Unconfirmed first guesses, to validate on real packages:** the marker word lists and the two-marker threshold; accepting English words in other-language copy; the two-edit typo threshold; the five-letter acronym rule; the 30% language guard; the seed vertical terms and brand terms; NZ, IN and UAE English treated as British; Canadian copy may mix US and British on purpose and will get the variant finding. Brazil (Portuguese) has no dictionary and gets the language note.
+
+**Not done yet:** a market setting for strict US or British checking (en-AU, en-CA and en-ZA dictionaries exist but are not bundled); an "Add to dictionary" action in Findings; per-client brand lists; `dir="auto"` for Arabic text in finding cards.
+
+**Validation:** `tests/qa-engine/spelling.test.mjs` (13 tests) runs the real engine and dictionaries: typos and suggestions, correct English copy with acronyms, brand casing, URLs, numbers and compounds, term lists, British spelling, mixed US and British, a correct sentence and a typo in each of French, Spanish, Catalan, Dutch and Arabic, German copy getting one note, English inside French copy, Portuguese copy, hidden layers, and dictionary selection. `tests/structure/package-workflow.test.mjs` covers loading the detected dictionaries and continuing when one fails. Not yet run on the sample packages on the owner's Mac.
+
+**Addendum, grammar and punctuation (2026-12-04, requested by the owner):**
+- No mature grammar checker runs in the browser for French, Spanish, Catalan, German, Dutch or Arabic; LanguageTool needs a Java server. Harper does English in the browser. Measured on typical ad copy it caught "Their going" (they're), "The the" and a space before a comma, and stayed quiet on "SHOP NOW", "Find a dealer near you" and "Free shipping on orders over $50".
+- Decision: Harper for English grammar, loaded in the background; our own punctuation rules for all seven languages. The owner decided on 2026-12-04: punctuation rules only for the other languages for now, and a self-hosted LanguageTool server (next to the CTV/OTT renderer) goes on the backlog.
+- Harper is 20 MB (8.5 MB compressed) and has one wasm file per page load; the first review appeared in 0.44 s and grammar findings followed at 1.2 s on a local server. Real networks will be slower, especially without compression.
+- Guesses to validate: the reported Harper kinds and disabled rules; French spacing as an info note; the Spanish opening-mark rule.
+- Validation: `tests/qa-engine/punctuation-grammar.test.mjs` (7 tests, real Harper and dictionaries). Full suite: 280 tests, the same 20 pre-existing failures.
+
+## D155 — [Findings] Cross-size consistency engine, merged issues and review marks (2026-12-04)
+
+> Recorded as provisional D152; renumbered to D155 when `main` (7.18.0, D152 cropped and hanging copy, D153 spell check) was merged into `fix/ui` (2026-12-05).
 
 **Evidence (confirmed):** The 7.17.9 engine was run on seven sample packages (Cosentyx DTC, IONIS Tryngolza, Natera, Academy Sports, Dotter-Vivarin, AlphaD, SPIRIVA). Every package produced 3–5× more rows than distinct issues (Cosentyx 77 rows / 21 issues; IONIS 103 / 22) because findings were grouped by layer, so the same problem on eight sizes showed as eight rows. About 90% of rows were information notes. The cross-size check only tested exact copy presence and layer-name roles (`head`, `cta`, `bg`), so it could not report what differed. Layer names proved unreliable for matching: in IONIS a layer named "What are triglycerides? copy 3" holds different copy. In IONIS tab 3, three sizes read "50 mg" and "998 mg/dL" where five sizes read "80 mg" and "968 mg/dL"; 7.17.9 reported neither.
 
@@ -1438,9 +1470,9 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 
 **Validation:** `tests/qa-engine.test.mjs` replaces the old presence test with eight cross-size tests (number difference as error, wording, formatting, missing vs split copy, font/colour, rounding and separate design, slide order vs split, stretched image vs template control). `tests/structure/issue-model.test.mjs` adds seven tests (merging, keys, severity, stable ids, filters, marks and progress, word diff). Sample packages after the change (issues: Must fix / Check / FYI): Cosentyx 0/5/19, IONIS 2/12/27 (both dosage mismatches), Natera 0/18/10, Academy Sports 0/4/6, Dotter-Vivarin 0/6/4, AlphaD 0/10/9, SPIRIVA 8/14/20, vivarian_map 0/9/9.
 
-## D153 — [Tests] Regression tests read the current preview build (2026-12-04)
+## D156 — [Tests] Regression tests read the current preview build (2026-12-04)
 
-> Number provisional, like D152: renumber when this branch moves onto 7.18.0.
+> Recorded as provisional D153; renumbered to D156 in the same merge (2026-12-05).
 
 **Evidence (confirmed):** Commit `42d40d4` (2026-12-01, "Cleanup of Archive and recent preview builds") deleted 105 files from `preview/archive/`, including the builds 17 test files opened by name (7.8.0–7.15.5). Those files failed before reaching most of their checks; at 7.17.9 the suite reported 264 tests, 21 failing. Even when they passed, they only proved each fix worked in a frozen old build, not in what ships.
 
@@ -1457,9 +1489,9 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 
 **Validation:** full suite 355 tests, 350 pass, 2 fail (the open render-tree item above), 3 skipped. Before: 264 tests, 21 failing.
 
-## D154 — [Deployment] Serve the whole app from the company VM with Docker Compose (2026-12-04)
+## D157 — [Deployment] Serve the whole app from the company VM with Docker Compose (2026-12-04)
 
-> Number provisional, like D152/D153.
+> Recorded as provisional D154; renumbered to D157 in the same merge (2026-12-05).
 
 **Evidence (confirmed):** The app was hosted as static files, which cannot run the CTV/OTT renderer, so server-side CTV/OTT rendering was unavailable there. The company VM `atulturboqavm` (Debian 12, 4 vCPU, 15 GB RAM, 50 GB disk, private address, Docker via `sudo docker`) was running only the renderer at 7.15.7. While packaging 7.19.0, `deploy/docker/renderer.Dockerfile` and `deploy/build-static-server.mjs` copied only `ctv-ott-renderer.mjs` and `box-feedback-upload.mjs`, but since 7.16.9/D149–D151 the renderer imports ten more sibling modules (`feedback-service.mjs`, `run-process.mjs`, `render-*.mjs`, …). A release built that way would fail at startup.
 
@@ -1469,6 +1501,6 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 - Enabled integrations: Notion feedback. Box upload and pilot-session tracking stay off (the pilot route returns 404).
 - The Dockerfile and release builder copy every top-level `scripts/*.mjs`, so a new renderer import cannot be left out.
 
-**Validation:** 7.19.0 release built; the renderer started from the extracted archive and `/health` reported `7.19.0`. Typecheck passes; test suite 356 tests, 354 pass, 2 fail (the open render-tree item in D153, unrelated).
+**Validation:** 7.19.0 release built; the renderer started from the extracted archive and `/health` reported `7.19.0`. Typecheck passes; test suite 356 tests, 354 pass, 2 fail (the open render-tree item in D156, unrelated).
 
 **Not verified:** the Nginx container and HTTPS routing (Docker Desktop could not start on the build Mac; first run is on the VM), CTV/OTT renders through the VM, and Notion feedback from the new origin. The current 7.15.7 release folder stays on the VM for rollback.
