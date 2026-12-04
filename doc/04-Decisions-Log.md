@@ -1449,6 +1449,8 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 - `photoshop-text-presentation`: paragraph styles include `spaceBefore`/`spaceAfter` (paragraph spacing, 7.15.5); text-sync candidates include `paddingLeft + paddingRight + textIndent`, matching production `vdx-container-turbo.js` 3.13.12-0 (Technical Spec §4).
 - Test stand-ins updated for newer preview code only: `closest()` on the fake element (`ordinary-shape-radii`); `stageWrap`, `activeCategory` and `P.resetGalleryProgress` stubs (`gallery-interaction`; D077 click-out wiring); signature and loop-name drift in `mobile-expandable-responsive`.
 
+**User review (2026-12-04):** all four expectation changes approved. The circular control stays play/pause on every slide, with sound as a separate speaker button (D089); the user confirmed in the browser that it works as expected. This is an app-specific behaviour of the Main Unit compare view, so it is not required to match production. Paragraph `spaceBefore`/`spaceAfter`, indent-inclusive text sync and removal of version-identity checks are approved as listed.
+
 **Open (needs owner decision, tests left failing on purpose):**
 - `validator.test.mjs` "offline HTML embeds the current registry": `doc/layer-structure/rules.json` changed on 2026-11-10 (`98e5db0`); the preview still embeds the older wording of one component exception note. Wording only.
 - `render-tree.test.mjs` "embeds renderer implementation exactly" and `render-tree-fix.test.mjs` "fix version embeds its own engine": `scripts/structure/render-tree.js` (last changed `dfda803`, 2026-09-15) and the renderer inside the preview have diverged in both directions. Which copy is the source of truth needs deciding before either is synced.
