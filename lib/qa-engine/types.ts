@@ -38,6 +38,7 @@ export type Layer = {
   layerSection?: { _value?: string };
   textKey?: PhotoshopTextKey;
   smartObject?: { linked?: boolean; fileReference?: string; link?: { _path?: string } };
+  smartObjectMore?: { transform?: number[]; size?: { width?: number; height?: number }; [key: string]: unknown };
   [key: string]: unknown;
 };
 

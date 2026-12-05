@@ -1451,3 +1451,57 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 - Harper is 20 MB (8.5 MB compressed) and has one wasm file per page load; the first review appeared in 0.44 s and grammar findings followed at 1.2 s on a local server. Real networks will be slower, especially without compression.
 - Guesses to validate: the reported Harper kinds and disabled rules; French spacing as an info note; the Spanish opening-mark rule.
 - Validation: `tests/qa-engine/punctuation-grammar.test.mjs` (7 tests, real Harper and dictionaries). Full suite: 280 tests, the same 20 pre-existing failures.
+
+## D155 — [Findings] Cross-size consistency engine, merged issues and review marks (2026-12-04)
+
+> Recorded as provisional D152; renumbered to D155 when `main` (7.18.0, D152 cropped and hanging copy, D153 spell check) was merged into `fix/ui` (2026-12-05).
+
+**Evidence (confirmed):** The 7.17.9 engine was run on seven sample packages (Cosentyx DTC, IONIS Tryngolza, Natera, Academy Sports, Dotter-Vivarin, AlphaD, SPIRIVA). Every package produced 3–5× more rows than distinct issues (Cosentyx 77 rows / 21 issues; IONIS 103 / 22) because findings were grouped by layer, so the same problem on eight sizes showed as eight rows. About 90% of rows were information notes. The cross-size check only tested exact copy presence and layer-name roles (`head`, `cta`, `bg`), so it could not report what differed. Layer names proved unreliable for matching: in IONIS a layer named "What are triglycerides? copy 3" holds different copy. In IONIS tab 3, three sizes read "50 mg" and "998 mg/dL" where five sizes read "80 mg" and "968 mg/dL"; 7.17.9 reported neither.
+
+**Decision:**
+- `lib/qa-engine/consistency-analysis.ts` replaces the element/copy-presence rules. Copy is matched across interactive sizes by its text (case, punctuation, legal marks and spacing ignored), never by layer name. Rules: `consistency.copy-variant` (similar copy with different words; **error when the numbers differ**, otherwise warning), `consistency.copy-format` (same words, different capitals, punctuation or symbols), `consistency.copy-missing`, `consistency.font`, `consistency.color` (ignores ≤8-unit export rounding), `consistency.caps`, `consistency.trademark`, `consistency.slide-order` (warning) and `consistency.slide-count` (information).
+- False-alarm guards, generic and not keyed to any package: copy split over several text layers on a size counts as present (≥90% word coverage); splitting copy over more slides is not flagged, only a change in order; a size sharing under 35% of its copy with other sizes in a tab is treated as its own design and gets one `consistency.separate-design` note instead of line-by-line rows; a style difference is reported only when one value is a strict majority.
+- `assets.image-stretched` (warning): a placed image whose width and height were scaled by different amounts (≥8% plus a whole-pixel rounding allowance). Template controls and rules thinner than 5 px are ignored. Solid shapes can stretch harmlessly, so it stays a review item.
+- Each new finding is still emitted per affected size with its layer, so "Show in preview" keeps working, and carries an `issueKey` and an optional `comparison` (expected text, actual text, matching sizes). `PackageSummary.consistency` holds a per-tab size matrix with rows only for elements that differ.
+- Findings screen: findings are merged into one issue per problem (`features/findings/issue-model.ts`) and sorted into **Must fix** (error), **Check** (warning) and **FYI** (information, folded by default). Each card shows affected sizes as preview buttons, the matching-size count, a word-level highlight of what differs, and **Intentional** / **To designer** marks. A **Size matrix** view shows ✓ / ≠ / — per element and size. Overview Errors/Warnings become Must fix/Check and count merged issues.
+- Review marks are stored per package (source file name + ZIP size) in this browser's `localStorage`, nothing leaves the computer, and the JSON report gains a `review` section (progress and each issue's mark).
+
+**Versioning:** Minor build 7.19.0 on its own branch (`feature/findings-v2`) from 7.17.9, as chosen by the user, so the parallel spellcheck 7.18.0 is not affected. The preview HTML carries 7.17.9 forward with only `PREVIEW_BUILD` updated. To be moved onto 7.18.0 and re-tested once 7.18.0 is merged.
+
+**Validation:** `tests/qa-engine.test.mjs` replaces the old presence test with eight cross-size tests (number difference as error, wording, formatting, missing vs split copy, font/colour, rounding and separate design, slide order vs split, stretched image vs template control). `tests/structure/issue-model.test.mjs` adds seven tests (merging, keys, severity, stable ids, filters, marks and progress, word diff). Sample packages after the change (issues: Must fix / Check / FYI): Cosentyx 0/5/19, IONIS 2/12/27 (both dosage mismatches), Natera 0/18/10, Academy Sports 0/4/6, Dotter-Vivarin 0/6/4, AlphaD 0/10/9, SPIRIVA 8/14/20, vivarian_map 0/9/9.
+
+## D156 — [Tests] Regression tests read the current preview build (2026-12-04)
+
+> Recorded as provisional D153; renumbered to D156 in the same merge (2026-12-05).
+
+**Evidence (confirmed):** Commit `42d40d4` (2026-12-01, "Cleanup of Archive and recent preview builds") deleted 105 files from `preview/archive/`, including the builds 17 test files opened by name (7.8.0–7.15.5). Those files failed before reaching most of their checks; at 7.17.9 the suite reported 264 tests, 21 failing. Even when they passed, they only proved each fix worked in a frozen old build, not in what ships.
+
+**Decision (user-approved, 2026-12-04):** tests read the build named by `preview/current-preview.ts` through `tests/helpers/current-preview.mjs`. Version-identity and old-versus-new diff checks were removed, because they describe a past release rather than current behaviour: `paragraph-text-bounds` ("corrected 7.9.8 restores 7.9.7", "identifies itself as 7.9.8"), `ordinary-shape-radii` ("7.9.9 changes only…"), `slide-progress-variants` (7.13.6 hash), `render-tree-fix` (7.8.6 and 7.9.7 build-number checks). Where the current build intentionally differs, the test now states current behaviour:
+- `slide-progress-variants`: the circular control is always play/pause, also on video slides; audio glyphs are never chosen; a gallery that exported only an audio glyph shows play/pause in that slot (D089).
+- `photoshop-text-presentation`: paragraph styles include `spaceBefore`/`spaceAfter` (paragraph spacing, 7.15.5); text-sync candidates include `paddingLeft + paddingRight + textIndent`, matching production `vdx-container-turbo.js` 3.13.12-0 (Technical Spec §4).
+- Test stand-ins updated for newer preview code only: `closest()` on the fake element (`ordinary-shape-radii`); `stageWrap`, `activeCategory` and `P.resetGalleryProgress` stubs (`gallery-interaction`; D077 click-out wiring); signature and loop-name drift in `mobile-expandable-responsive`.
+
+**User review (2026-12-04):** all four expectation changes approved. The circular control stays play/pause on every slide, with sound as a separate speaker button (D089); the user confirmed in the browser that it works as expected. This is an app-specific behaviour of the Main Unit compare view, so it is not required to match production. Paragraph `spaceBefore`/`spaceAfter`, indent-inclusive text sync and removal of version-identity checks are approved as listed.
+
+**Open (needs owner decision, tests left failing on purpose):**
+- Resolved 2026-12-04 (user-approved): `validator.test.mjs` "offline HTML embeds the current registry". `doc/layer-structure/rules.json` changed on 2026-11-10 (`98e5db0`) but the preview still embedded the older wording of one component exception note. Only the `STRUCTURE_REGISTRY` line of `turbo-preview-7.19.0.html` was replaced from `rules.json`; the embedded checker code was already identical. `scripts/structure/embed.mjs` was not used: it targets the deleted 7.8.0 archive file and also rewrites the checker code.
+- `render-tree.test.mjs` "embeds renderer implementation exactly" and `render-tree-fix.test.mjs` "fix version embeds its own engine": `scripts/structure/render-tree.js` (last changed `dfda803`, 2026-09-15) and the renderer inside the preview have diverged in both directions. Which copy is the source of truth needs deciding before either is synced.
+
+**Validation:** full suite 355 tests, 350 pass, 2 fail (the open render-tree item above), 3 skipped. Before: 264 tests, 21 failing.
+
+## D157 — [Deployment] Serve the whole app from the company VM with Docker Compose (2026-12-04)
+
+> Recorded as provisional D154; renumbered to D157 in the same merge (2026-12-05).
+
+**Evidence (confirmed):** The app was hosted as static files, which cannot run the CTV/OTT renderer, so server-side CTV/OTT rendering was unavailable there. The company VM `atulturboqavm` (Debian 12, 4 vCPU, 15 GB RAM, 50 GB disk, private address, Docker via `sudo docker`) was running only the renderer at 7.15.7. While packaging 7.19.0, `deploy/docker/renderer.Dockerfile` and `deploy/build-static-server.mjs` copied only `ctv-ott-renderer.mjs` and `box-feedback-upload.mjs`, but since 7.16.9/D149–D151 the renderer imports ten more sibling modules (`feedback-service.mjs`, `run-process.mjs`, `render-*.mjs`, …). A release built that way would fail at startup.
+
+**Decision (user-approved, 2026-12-04):**
+- Serve the app and the renderer from the VM as one HTTPS site: `deploy/docker/compose.yaml` adds an unprivileged Nginx container (`deploy/nginx/turbo-qa-docker.conf`) that serves `dist/` and proxies `/api/ctv-ott/*` to the renderer container. The renderer stays on host loopback. This replaces the previous recommendation that the app stay on its static host with only the renderer on the VM, which remains documented as an alternative.
+- Access: company network/VPN only, with no login in front of the app, so reviewers are never blocked. Sign-in will later be optional and only unlock account features (history, versions, tracking).
+- Enabled integrations: Notion feedback. Box upload and pilot-session tracking stay off (the pilot route returns 404).
+- The Dockerfile and release builder copy every top-level `scripts/*.mjs`, so a new renderer import cannot be left out.
+- The web container gzips static files (CSS, JS, JSON, SVG, WebAssembly). Added after the merge with 7.18.0 (D153), whose spell-check dictionaries and grammar engine grew `dist/` from about 2 MB to 38 MB; the Arabic dictionary chunk is 7.2 MB raw and 1.5 MB gzipped. API responses are not compressed (2026-12-05).
+
+**Validation:** 7.19.0 release built; the renderer started from the extracted archive and `/health` reported `7.19.0`. Typecheck passes; test suite 356 tests, 354 pass, 2 fail (the open render-tree item in D156, unrelated).
+
+**Not verified:** the Nginx container, HTTPS routing and gzip responses (Docker Desktop could not start on the build Mac; first run is on the VM), CTV/OTT renders through the VM, and Notion feedback from the new origin. The current 7.15.7 release folder stays on the VM for rollback.

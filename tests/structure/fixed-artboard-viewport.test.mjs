@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 
-const preview = readFileSync("preview/archive/turbo-preview-7.9.11.html", "utf8");
+const preview = currentPreviewHtml();
 
 test("preview keeps artboards at authored scale and scrolls narrow viewports", () => {
   const computeScale = preview.match(/function computeScale\([^)]*\) \{([\s\S]*?)\n  \}/);

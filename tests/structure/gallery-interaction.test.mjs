@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 
-const html = readFileSync('preview/archive/turbo-preview-7.12.5.html', 'utf8');
+const html = currentPreviewHtml();
 // Run the actual UI helpers without access to the renderer's lexical scope.
 // This catches the missing slideKey / isGallery / exclusion constant failures
 // that static string assertions missed.
@@ -24,10 +25,12 @@ function setup(layers = [], componentName = 'rmGallery') {
   };
   const context = vm.createContext({ entry, window: { scrollX: 0, scrollY: 0, matchMedia: () => ({ matches: false }) }, P: {
     sortByNumericSuffix: keys => keys.sort(),
+    resetGalleryProgress: () => {},
     slideKey: name => /^slide\d+$/i.test(name || '') ? name.toLowerCase() : null,
     isGallery: name => /^(rmGallery|colorPickerGallery|hotspotGallery|staticProductGallery)\d*$/i.test(name || ''),
   }, controlEntries: () => [entry], syncSlideButtonState: () => {}, renderStage: () => {} });
-  vm.runInContext('const NO_EXPORT_PREFIX = "."; let activeTab = "tab2", activeSlide = "slide1", pendingGallerySlideDirection = null;\n' + helpers, context);
+  // The slice also wires the QA click-out test (D077) to the stage, so it needs a stand-in stage.
+  vm.runInContext('const NO_EXPORT_PREFIX = "."; const stageWrap = { addEventListener() {}, contains() { return false; } }; let activeTab = "tab2", activeSlide = "slide1", activeCategory = null, pendingGallerySlideDirection = null;\n' + helpers, context);
   return { context, entry };
 }
 const layer = (layerID, name, parentLayerID, rendered = false) => ({ layerID, name, parentLayerID, rendered });

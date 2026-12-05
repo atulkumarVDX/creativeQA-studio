@@ -9,7 +9,7 @@ const compiled = ts.transpileModule(source, {
 }).outputText;
 const featureModule = { exports: {} };
 new Function("exports", "module", compiled)(featureModule.exports, featureModule);
-const { countFindings, filterAssets, filterFindings, formatFindingContextLabel, getFindingFacets, groupFindings } = featureModule.exports;
+const { countFindings, filterAssets, formatFindingContextLabel } = featureModule.exports;
 
 function finding(overrides = {}) {
   return {
@@ -28,48 +28,6 @@ function asset(overrides = {}) {
     ...overrides,
   };
 }
-
-test("finding filters combine severity, facets, and case-insensitive text search", () => {
-  const findings = [
-    finding({ id: "a", severity: "error", tab: "tab1", artboard: "300x250", title: "Missing logo" }),
-    finding({ id: "b", severity: "warning", tab: "tab2", artboard: "300x600", title: "Review image", suggestedFix: "Replace logo" }),
-    finding({ id: "c", severity: "info", tab: "tab2", artboard: "970x250", title: "Other note" }),
-  ];
-  assert.deepEqual(filterFindings(findings, {
-    query: "  LOGO ", severity: "warning", category: "Copy", tab: "tab2", size: "300x600",
-  }).map(item => item.id), ["b"]);
-  assert.deepEqual(filterFindings(findings, {
-    query: "absent", severity: "all", category: "all", tab: "all", size: "all",
-  }), []);
-});
-
-test("finding groups retain layer, context, and package grouping keys", () => {
-  const findings = [
-    finding({ id: "a", layerId: 12, layerName: "Headline", tab: "tab1", artboard: "300x250" }),
-    finding({ id: "b", layerId: 12, layerName: "Headline", tab: "tab1", artboard: "300x250" }),
-    finding({ id: "c", artboard: "300x600", title: "Size note" }),
-    finding({ id: "d", ruleId: "turbo.master-required", message: "No Master" }),
-  ];
-  assert.deepEqual(groupFindings(findings).map(group => [group.id, group.label, group.findings.length]), [
-    ["layer:tab1:300x250::12", "Headline", 2],
-    ["context::300x600::Size note", "300x600", 1],
-    ["package:turbo.master-required:No Master", "Extra spacing", 1],
-  ]);
-});
-
-test("finding facets are unique, sorted, and omit missing location values", () => {
-  const facets = getFindingFacets([
-    finding({ category: "Typography", tab: "tab2", artboard: "970x250" }),
-    finding({ category: "Copy", tab: "tab1", artboard: "300x250" }),
-    finding({ category: "Copy", tab: "tab2", artboard: "300x250" }),
-    finding({ category: "Assets" }),
-  ]);
-  assert.deepEqual(facets, {
-    categories: ["Assets", "Copy", "Typography"],
-    tabs: ["tab1", "tab2"],
-    sizes: ["300x250", "970x250"],
-  });
-});
 
 test("asset filtering preserves all, first-view, and named-scope behavior", () => {
   const assets = [asset(), asset({ name: "fonts/brand.woff2", extension: "WOFF2", firstViewScopes: [] })];

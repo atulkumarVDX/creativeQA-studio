@@ -11,6 +11,7 @@ import { readPackage, type PackageContents } from "@/features/package-loading/re
 import { MAX_PACKAGE_SIZE_BYTES } from "@/config/package";
 import { buildPreviewDocument } from "@/features/preview-bridge/preview-document";
 import { usePreviewMessages } from "@/features/preview-bridge/use-preview-messages";
+import { createPreviewPackageDelivery } from "@/features/preview-bridge/preview-package-delivery";
 import type { CtvOttFormat } from "@/features/ctv-ott/render-package";
 import { useCtvOttWorkflow } from "@/features/ctv-ott/use-ctv-ott-workflow";
 import { preparePackageReview } from "@/features/package-workflow/prepare-package-review";
@@ -31,9 +32,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { type Finding, type PackageSummary, type Severity } from "@/lib/qa-engine";
 import { setPreviewPlaybackActive } from "@/lib/preview-playback";
-import { countFindings, filterAssets, filterFindings, getFindingFacets, groupFindings } from "@/features/findings/finding-view-model";
+import { filterAssets } from "@/features/findings/finding-view-model";
+import { BUCKET_OF, buildIssues, countBuckets, filterIssues, getIssueFacets, type IssueFilters } from "@/features/findings/issue-model";
+import { reviewMarksStorageKey, reviewProgress, reviewReport } from "@/features/findings/review-marks";
+import { useReviewMarks } from "@/features/findings/use-review-marks";
 
 type Theme = "dark" | "light";
+const ALL_ISSUES: IssueFilters = { query: "", bucket: "all", category: "all", tab: "all", size: "all" };
 // Vite embeds this public token at build time for both local and static builds.
 const MAPBOX_ACCESS_TOKEN = import.meta.env.VITE_MAPBOX_ACCESS_TOKEN || "";
 const PREVIEW_VERSION = currentPreview.version;
@@ -52,18 +57,6 @@ function setPreviewTheme(frame: HTMLIFrameElement | null, theme: Theme) {
   frame?.contentWindow?.postMessage({ type: "tqa:set-theme", token: BRIDGE_TOKEN, theme }, "*");
 }
 
-async function loadPreviewFile(frame: HTMLIFrameElement | null, file: File, buffer: ArrayBuffer) {
-  if (!frame) return;
-  // Construct the File and input event inside the preview's own realm.
-  // Direct foreign-realm file/event assignment can silently miss its handler.
-  frame.contentWindow?.postMessage({
-    type: "tqa:load-package",
-    token: BRIDGE_TOKEN,
-    name: file.name,
-    mimeType: file.type,
-    buffer,
-  }, "*", [buffer]);
-}
 
 function ctvOttViewLabel(formats: CtvOttFormat[]) {
   return formats.length === 2 ? "View CTV/OTT" : `View ${formats[0]?.toUpperCase() || "CTV/OTT"}`;
@@ -87,13 +80,9 @@ export default function Home() {
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [error, setError] = useState("");
   const teaserWorkflow = useTeaserWorkflow({ bridgeToken: BRIDGE_TOKEN, iframeRef, sourcePackage, generationRequestRef, setError });
-  const [findingQuery, setFindingQuery] = useState("");
+  const [issueFilters, setIssueFilters] = useState<IssueFilters>(ALL_ISSUES);
   const [assetQuery, setAssetQuery] = useState("");
   const [assetScope, setAssetScope] = useState("all");
-  const [severity, setSeverity] = useState<Severity | "all">("all");
-  const [findingCategory, setFindingCategory] = useState("all");
-  const [findingTab, setFindingTab] = useState("all");
-  const [findingSize, setFindingSize] = useState("all");
   const [activeTab, setActiveTabState] = useState("overview");
   const previewPlaybackActiveRef = useRef(Boolean(summary) && activeTab === "preview");
   const setActiveTab = (section: string) => {
@@ -105,6 +94,11 @@ export default function Home() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackPackageData, setFeedbackPackageData] = useState<FeedbackPackageData>(null);
   const srcDoc = useMemo(() => buildPreviewDocument(previewSource, BRIDGE_TOKEN), []);
+    const previewDelivery = useMemo(() => createPreviewPackageDelivery({
+    bridgeToken: BRIDGE_TOKEN,
+    getFrame: () => iframeRef.current,
+    onError: setError,
+  }), []);
   useEffect(() => { summaryRef.current = summary; }, [summary]);
   useEffect(() => {
     const active = Boolean(summary) && activeTab === "preview";
@@ -164,6 +158,7 @@ export default function Home() {
     setTeaserGenerationStatus: teaserWorkflow.setTeaserGenerationStatus,
     setError,
     setPreviewTheme,
+    onPreviewReady: previewDelivery.previewReady,
   });
 
   const openPackage = async (file?: File) => {
@@ -174,6 +169,7 @@ export default function Home() {
     }
     if (!/\.zip$/i.test(file.name)) { setError("Choose a ZIP export package."); setStatus("error"); return; }
     pendingFileRef.current = file;
+    previewDelivery.clear();
     mapPreviewConfigRef.current = null;
     setFeedbackPackageData(null);
     setSourcePackage(file);
@@ -205,28 +201,28 @@ export default function Home() {
       });
       setSummary(analyzed);
       setStatus("ready"); setError("");
+      previewDelivery.setPackage(generationRequestRef.current, file, packageData.previewBuffer);
       const requestKey = generationRequestRef.current;
       void addGrammarReview(packageData, file.name, file.size, prepared.spellers).then(withGrammar => {
         if (withGrammar && generationRequestRef.current === requestKey) setSummary(withGrammar);
       });
-      void loadPreviewFile(iframeRef.current, file, packageData.previewBuffer);
       void ctvOttWorkflow.renderPackage(file, detectedCtvOttFormats, generationRequestRef.current);
     } catch (cause) {
       setStatus("error"); setError(cause instanceof Error ? cause.message : String(cause));
     }
   };
 
-  const filteredFindings = useMemo(() => filterFindings(summary?.findings || [], {
-    query: findingQuery, severity, category: findingCategory, tab: findingTab, size: findingSize,
-  }), [summary, findingQuery, severity, findingCategory, findingTab, findingSize]);
-  const findingGroups = useMemo(() => groupFindings(filteredFindings), [filteredFindings]);
-  const findingFacets = useMemo(() => getFindingFacets(summary?.findings || []), [summary]);
-  const { categories: findingCategories, tabs: findingTabs, sizes: findingSizes } = findingFacets;
+  const issues = useMemo(() => summary ? buildIssues(summary.findings, summary.artboards) : [], [summary]);
+  const filteredIssues = useMemo(() => filterIssues(issues, issueFilters), [issues, issueFilters]);
+  const issueFacets = useMemo(() => getIssueFacets(issues), [issues]);
+  const bucketCounts = useMemo(() => countBuckets(issues), [issues]);
+  const { marks: reviewMarks, setMark: setReviewMark } = useReviewMarks(summary ? reviewMarksStorageKey(summary.sourceFile, sourcePackage?.size || 0) : null);
+  const progress = useMemo(() => reviewProgress(issues, reviewMarks), [issues, reviewMarks]);
   const filteredAssets = useMemo(() => filterAssets(summary?.assets || [], assetQuery, assetScope), [summary, assetQuery, assetScope]);
 
   const downloadReport = () => {
     if (!summary) return;
-    const report = { generatedAt: new Date().toISOString(), previewEngine: PREVIEW_VERSION, ...summary };
+    const report = { generatedAt: new Date().toISOString(), previewEngine: PREVIEW_VERSION, ...summary, review: reviewReport(issues, reviewMarks) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
@@ -235,7 +231,7 @@ export default function Home() {
   };
 
   const totalBytes = summary?.assets.reduce((sum, asset) => sum + asset.uncompressedSize, 0) || 0;
-  const issueCount = summary ? countFindings(summary.findings, "error") + countFindings(summary.findings, "warning") : 0;
+  const issueCount = bucketCounts.fix + bucketCounts.check;
   const openScreenshots = () => {
     setActiveTab("preview");
     window.setTimeout(() => iframeRef.current?.contentWindow?.postMessage({ type: "tqa:open-screenshots", token: BRIDGE_TOKEN }, "*"), 0);
@@ -249,16 +245,12 @@ export default function Home() {
     setActiveTab("preview");
     window.setTimeout(() => iframeRef.current?.contentWindow?.postMessage({ type: "tqa:focus-finding", token: BRIDGE_TOKEN, finding }, "*"), 0);
   };
-  const showSeverityFindings = (nextSeverity: Severity | "all") => {
-    setSeverity(nextSeverity);
-    setFindingCategory("all"); setFindingTab("all"); setFindingSize("all"); setFindingQuery("");
+  const showSeverityFindings = (nextSeverity: Severity) => {
+    setIssueFilters({ ...ALL_ISSUES, bucket: BUCKET_OF[nextSeverity] });
     setActiveTab("findings");
   };
-  const toggleFindingSeverity = (target: Severity) => {
-    showSeverityFindings(severity === target ? "all" : target);
-  };
   const openAssetFindings = (assetPath: string) => {
-    setSeverity("all"); setFindingCategory("Assets"); setFindingTab("all"); setFindingSize("all"); setFindingQuery(assetPath); setActiveTab("findings");
+    setIssueFilters({ ...ALL_ISSUES, category: "Assets", query: assetPath }); setActiveTab("findings");
   };
   const openCtvOtt = () => {
     setActiveTab("ctvOtt");
@@ -311,7 +303,7 @@ export default function Home() {
         <div className="workspace-tabs">
           <div className="workspace-nav"><div data-slot="tabs-list" className="native-tabs-list" role="tablist" aria-label="QA workspace">
             <button type="button" role="tab" data-slot="tabs-trigger" data-state={activeTab === "overview" ? "active" : "inactive"} aria-selected={activeTab === "overview"} onClick={() => setActiveTab("overview")}><Sparkles /> Overview</button>
-            <button type="button" role="tab" data-slot="tabs-trigger" data-state={activeTab === "findings" ? "active" : "inactive"} aria-selected={activeTab === "findings"} onClick={() => setActiveTab("findings")}><FileSearch /> Findings <span className="nav-count">{summary.findings.length}</span></button>
+            <button type="button" role="tab" data-slot="tabs-trigger" data-state={activeTab === "findings" ? "active" : "inactive"} aria-selected={activeTab === "findings"} onClick={() => setActiveTab("findings")}><FileSearch /> Findings <span className="nav-count">{issues.length}</span></button>
             <button type="button" role="tab" data-slot="tabs-trigger" data-state={activeTab === "assets" ? "active" : "inactive"} aria-selected={activeTab === "assets"} onClick={() => setActiveTab("assets")}><Files /> Assets <span className="nav-count">{summary.assets.length}</span></button>
             <button type="button" role="tab" data-slot="tabs-trigger" data-state={activeTab === "teasers" ? "active" : "inactive"} aria-selected={activeTab === "teasers"} onClick={() => setActiveTab("teasers")}><ImageIcon /> Teasers</button>
             <button type="button" role="tab" data-slot="tabs-trigger" data-state={activeTab === "preview" ? "active" : "inactive"} aria-selected={activeTab === "preview"} onClick={() => setActiveTab("preview")}><ImageIcon /> Main Unit <span className="preview-version">{PREVIEW_VERSION}</span></button>
@@ -329,9 +321,10 @@ export default function Home() {
             packageSizeBytes={sourcePackage?.size || totalBytes}
             teaserAvailable={Boolean(teaserWorkflow.teaserMedia)}
             ctvOttFormats={ctvOttWorkflow.formats}
-            errorCount={countFindings(summary.findings, "error")}
-            warningCount={countFindings(summary.findings, "warning")}
+            errorCount={bucketCounts.fix}
+            warningCount={bucketCounts.check}
             issueCount={issueCount}
+            findingIssueCount={issues.length}
             onOpenMainUnit={() => setActiveTab("preview")}
             onOpenTeasers={() => setActiveTab("teasers")}
             onOpenCtvOtt={openCtvOtt}
@@ -342,26 +335,20 @@ export default function Home() {
           />}
 
           {activeTab === "findings" && <FindingsSection
-            findingCount={summary.findings.length}
+            issues={issues}
+            filteredIssues={filteredIssues}
+            bucketCounts={bucketCounts}
+            progress={progress}
+            filters={issueFilters}
+            facets={issueFacets}
             sizeCount={summary.artboards.length}
-            tabCount={summary.tabCount}
-            errorCount={countFindings(summary.findings, "error")}
-            warningCount={countFindings(summary.findings, "warning")}
-            severity={severity}
-            query={findingQuery}
-            category={findingCategory}
-            tab={findingTab}
-            size={findingSize}
-            categories={findingCategories}
-            tabs={findingTabs}
-            sizes={findingSizes}
-            groups={findingGroups}
-            onSeverityToggle={toggleFindingSeverity}
-            onQueryChange={setFindingQuery}
-            onCategoryChange={setFindingCategory}
-            onTabChange={setFindingTab}
-            onSizeChange={setFindingSize}
+            consistency={summary.consistency}
+            findings={summary.findings}
+            marks={reviewMarks}
+            onFiltersChange={changes => setIssueFilters(current => ({ ...current, ...changes }))}
+            onMark={setReviewMark}
             onFocusFinding={focusFinding}
+            onOpenSize={openMainUnit}
           />}
 
           {activeTab === "assets" && <AssetsSection

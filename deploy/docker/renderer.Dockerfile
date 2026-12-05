@@ -9,8 +9,10 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --chown=node:node scripts/ctv-ott-renderer.mjs ./scripts/ctv-ott-renderer.mjs
-COPY --chown=node:node scripts/box-feedback-upload.mjs ./scripts/box-feedback-upload.mjs
+# The renderer imports sibling modules (feedback service, process supervisor,
+# render limits, ...). Copy every top-level script so a new import cannot be
+# left out of the image.
+COPY --chown=node:node scripts/*.mjs ./scripts/
 COPY --chown=node:node preview ./preview
 
 USER node

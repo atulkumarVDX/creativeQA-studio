@@ -60,15 +60,103 @@ test("reports artboards in the same document order used by Main Unit preview", (
   assert.deepEqual(summary.artboards, ["300x250", "300x600", "970x546"]);
 });
 
-test("preserves tab-wide element and copy consistency findings", () => {
+const styled = (layerID, copy, parentLayerID, style = {}) => ({
+  layerID, name: copy, parentLayerID,
+  textKey: { textKey: copy, textStyleRange: [{ from: 0, to: copy.length, textStyle: { fontPostScriptName: "Brand-Regular", color: { red: 10, grain: 20, blue: 30 }, ...style } }] },
+});
+const SIZES = ["970x250", "300x600", "300x250", "728x90"];
+// One artboard per size with tab1; `copyFor(size, index)` returns that size's text layers.
+function crossSizePackage(copyFor) {
+  const rawLayers = [];
+  SIZES.forEach((size, index) => {
+    const base = (index + 1) * 100;
+    rawLayers.push(group(base, size, -1, true), group(base + 1, "tab1", base));
+    copyFor(size, index).forEach((layer, offset) => rawLayers.push({ ...layer, layerID: base + 10 + offset, parentLayerID: layer.parentLayerID ?? base + 1 }));
+  });
+  return analyzePackage({ rawLayers }, [], "fixture.psd.zip");
+}
+
+test("flags a number that differs from the other sizes as an error on the affected size only", () => {
+  const summary = crossSizePackage(size => [styled(0, size === "728x90" ? "Take 50 mg once daily with food" : "Take 80 mg once daily with food")]);
+  const variants = summary.findings.filter(item => item.ruleId === "consistency.copy-variant");
+  assert.equal(variants.length, 1);
+  assert.equal(variants[0].severity, "error");
+  assert.equal(variants[0].artboard, "728x90");
+  assert.ok(variants[0].layerId);
+  assert.deepEqual(variants[0].comparison.expectedSizes.sort(), ["300x250", "300x600", "970x250"]);
+  assert.ok(!summary.findings.some(item => item.ruleId === "consistency.copy-missing"));
+  assert.equal(summary.consistency[0].rows[0].cells["728x90"], "differs");
+});
+
+test("reports a wording change without numbers as a review item", () => {
+  const summary = crossSizePackage(size => [styled(0, size === "300x250" ? "Ask your doctor about treatment today" : "Ask your doctor about treatments today")]);
+  const variant = summary.findings.find(item => item.ruleId === "consistency.copy-variant");
+  assert.equal(variant.severity, "warning");
+});
+
+test("reports capitals and symbol differences separately from wording", () => {
+  const summary = crossSizePackage(size => [styled(0, size === "300x600" ? "Soft mist inhaler" : "Soft Mist inhaler")]);
+  const format = summary.findings.filter(item => item.ruleId === "consistency.copy-format");
+  assert.deepEqual(format.map(item => item.artboard), ["300x600"]);
+});
+
+test("reports missing copy once per size, but not copy split across two text layers", () => {
+  const summary = crossSizePackage(size => size === "300x250" ? [] : size === "728x90"
+    ? [styled(0, "Talk to your doctor"), styled(0, "about your options")]
+    : [styled(0, "Talk to your doctor about your options")]);
+  const missing = summary.findings.filter(item => item.ruleId === "consistency.copy-missing");
+  assert.deepEqual(missing.map(item => item.artboard), ["300x250"]);
+  assert.equal(missing[0].layerId, undefined);
+});
+
+test("compares font and colour of the same copy across sizes", () => {
+  const summary = crossSizePackage(size => [styled(0, "Learn more about the study", undefined, size === "970x250"
+    ? { fontPostScriptName: "Other-Regular" } : size === "300x250" ? { color: { red: 200, grain: 20, blue: 30 } } : {})]);
+  assert.deepEqual(summary.findings.filter(item => item.ruleId === "consistency.font").map(item => item.artboard), ["970x250"]);
+  assert.deepEqual(summary.findings.filter(item => item.ruleId === "consistency.color").map(item => item.artboard), ["300x250"]);
+});
+
+test("ignores export rounding in colours and treats a size with its own design as one note", () => {
+  const own = ["Completely different headline", "Unrelated body copy here", "Another separate message"];
+  const shared = ["Shared headline for the tab", "Shared supporting copy line", "Shared call to action text"];
+  const summary = crossSizePackage(size => (size === "728x90" ? own : shared)
+    .map(copy => styled(0, copy, undefined, size === "300x600" ? { color: { red: 13, grain: 22, blue: 30 } } : {})));
+  assert.ok(!summary.findings.some(item => item.ruleId === "consistency.color"));
+  assert.deepEqual(summary.findings.filter(item => item.ruleId === "consistency.separate-design").map(item => item.artboard), ["728x90"]);
+  assert.ok(!summary.findings.some(item => item.ruleId === "consistency.copy-missing"));
+  assert.deepEqual(summary.consistency[0].separateDesignSizes, ["728x90"]);
+});
+
+test("accepts copy split over more slides but flags slides in a different order", () => {
+  const first = "First message on slides", second = "Second message on slides";
+  const plans = { "970x250": [first, second], "300x600": [first, second], "300x250": [second, first], "728x90": [first, "", second] };
+  const rawLayers = [];
+  SIZES.forEach((size, index) => {
+    const base = (index + 1) * 100;
+    rawLayers.push(group(base, size, -1, true), group(base + 1, "tab1", base));
+    plans[size].forEach((copy, slideIndex) => {
+      rawLayers.push(group(base + 10 + slideIndex * 2, `slide${slideIndex + 1}`, base + 1));
+      if (copy) rawLayers.push(styled(base + 11 + slideIndex * 2, copy, base + 10 + slideIndex * 2));
+    });
+  });
+  const summary = analyzePackage({ rawLayers }, [], "fixture.psd.zip");
+  assert.deepEqual(summary.findings.filter(item => item.ruleId === "consistency.slide-order").map(item => item.artboard), ["300x250"]);
+  assert.deepEqual(summary.findings.filter(item => item.ruleId === "consistency.slide-count").map(item => [item.artboard, item.severity]), [["728x90", "info"]]);
+});
+
+test("flags a placed image scaled out of proportion but not template controls", () => {
+  const placed = (layerID, name, parentLayerID, transform) => ({ layerID, name, parentLayerID, layerKind: 5,
+    smartObjectMore: { size: { width: 400, height: 200 }, transform } });
   const rawLayers = [
-    group(1, "300x250", -1, true), group(2, "tab1", 1), group(3, "cta", 2), text(4, "Shop now", 3),
-    group(5, "300x600", -1, true), group(6, "tab1", 5), group(7, "cta", 6), text(8, "Shop now", 7),
-    group(9, "970x250", -1, true), group(10, "tab1", 9),
+    group(1, "300x250", -1, true), group(2, "tab1", 1),
+    placed(3, "hero", 2, [0, 0, 300, 0, 300, 250, 0, 250]),
+    placed(4, "hero copy", 2, [0, 0, 200, 0, 200, 100, 0, 100]),
+    placed(5, "playIcon", 2, [0, 0, 100, 0, 100, 100, 0, 100]),
   ];
-  const summary = analyze(rawLayers);
-  assert.ok(summary.findings.some(item => item.ruleId === "consistency.element-presence" && item.artboard === "970x250"));
-  assert.ok(summary.findings.some(item => item.ruleId === "consistency.copy-presence" && item.artboard === "970x250"));
+  const stretched = analyze(rawLayers).findings.filter(item => item.ruleId === "assets.image-stretched");
+  assert.equal(stretched.length, 1);
+  assert.equal(stretched[0].layerId, 3);
+  assert.equal(stretched[0].category, "Assets");
 });
 
 test("CTA total uses Desktop Expandable only and preserves tab and slide instances", () => {

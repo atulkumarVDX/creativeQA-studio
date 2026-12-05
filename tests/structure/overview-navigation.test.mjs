@@ -13,7 +13,7 @@ test("overview routes each quick action to its matching workspace", () => {
 });
 
 test("overview video warnings lead to the matching asset findings", () => {
-  assert.match(page, /const openAssetFindings = \(assetPath: string\) => \{[\s\S]*?setFindingCategory\("Assets"\)[\s\S]*?setFindingQuery\(assetPath\)[\s\S]*?setActiveTab\("findings"\)/);
+  assert.match(page, /const openAssetFindings = \(assetPath: string\) => \{[\s\S]*?setIssueFilters\(\{ \.\.\.ALL_ISSUES, category: "Assets", query: assetPath \}\)[\s\S]*?setActiveTab\("findings"\)/);
   assert.match(overview, /onClick=\{\(\) => onOpenAssetFindings\(video\.path\)\}/);
 });
 

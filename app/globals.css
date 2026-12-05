@@ -657,3 +657,85 @@ html[data-theme="light"] .asset-status.error { color: #b42336; border-color: #dc
 
 .asset-status.warning { color: #ffc95c; border-color: #8c6a26; }
 html[data-theme="light"] .asset-status.warning { color: #805600; border-color: #ac852f; }
+
+/* Findings v2 (7.19.0): triage buckets, merged issue cards, size matrix. */
+.issue-buckets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.issue-bucket { display: grid; gap: 2px; padding: 12px 16px; border: 1px solid #27303a; background: #0e1217; color: #d9e4eb; text-align: left; cursor: pointer; }
+.issue-bucket span { font-size: 13px; color: #98a4af; }
+.issue-bucket strong { font-size: 26px; line-height: 1.1; }
+.issue-bucket small { font-size: 12px; color: #76828d; }
+.issue-bucket.fix strong { color: #ff777d; } .issue-bucket.check strong { color: #ffc95c; } .issue-bucket.fyi strong { color: #73c8ff; }
+.issue-bucket.active { border-color: #68b5c7; box-shadow: inset 0 0 0 1px #68b5c7; }
+.issue-bucket:focus-visible, .issue-size-chip:focus-visible, .issue-actions button:focus-visible, .size-matrix td button:focus-visible { outline: 2px solid #73d8ff; outline-offset: 2px; }
+.review-progress { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; color: #98a4af; font-size: 13px; }
+.review-progress-track { flex: 1; height: 6px; background: #1d252e; border-radius: 3px; overflow: hidden; }
+.review-progress-track div { height: 100%; background: #1877bd; transition: width .2s ease; }
+.findings-view-switch { display: flex; gap: 6px; margin-bottom: 12px; }
+.findings-view-switch button { padding: 6px 12px; border: 1px solid #35434e; border-radius: 6px; background: transparent; color: #b8c4ce; font-size: 13px; cursor: pointer; }
+.findings-view-switch button span { margin-left: 6px; color: #76828d; }
+.findings-view-switch button.active { border-color: #68b5c7; color: #07151a; background: #a9dce6; }
+.findings-view-switch button.active span { color: #24434b; }
+.issue-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.issue-filters .search-field { flex: 1 1 280px; }
+.issue-list { display: grid; gap: 10px; }
+.issue-card { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding: 16px; border: 1px solid #27303a; background: #0e1217; }
+.issue-card.reviewed { opacity: .72; }
+.issue-card.error .finding-icon { color: #ff777d; } .issue-card.warning .finding-icon { color: #ffc95c; } .issue-card.info .finding-icon { color: #73c8ff; }
+.issue-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.issue-heading > strong { font-size: 16px; line-height: 1.4; }
+.issue-card.error .issue-heading > strong { color: #ff777d; } .issue-card.warning .issue-heading > strong { color: #ffc95c; }
+.issue-meta { color: #87949f; font-size: 12px; }
+.issue-message { margin: 6px 0 0; color: #a4afb9; font-size: 14px; line-height: 1.45; }
+.issue-comparison { display: grid; gap: 4px; margin-top: 8px; }
+.issue-diff { margin: 0; color: #c6d0d8; font-size: 14px; line-height: 1.5; }
+.issue-diff-label { display: inline-block; min-width: 108px; margin-right: 8px; color: #87949f; font-size: 12px; }
+.issue-diff.actual mark { padding: 1px 3px; border-radius: 3px; background: rgba(255, 107, 107, .22); color: #ffb3b6; }
+.issue-diff.expected mark { padding: 1px 3px; border-radius: 3px; background: rgba(120, 245, 207, .16); color: #9ef2d6; }
+.issue-sizes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.issue-size-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid #303a45; border-radius: 6px; background: transparent; color: #9da8b2; font: 11px/1.3 var(--font-mono); }
+.issue-size-chip.affected { border-color: #6b3a3d; color: #ffb3b6; cursor: pointer; }
+.issue-size-chip.affected:hover { background: rgba(255, 107, 107, .12); }
+.issue-size-chip svg { width: 10px; height: 10px; fill: currentColor; stroke-width: 0; }
+.issue-size-details { margin-top: 8px; color: #98a4af; font-size: 13px; }
+.issue-size-details summary { cursor: pointer; color: #b8dce7; }
+.issue-size-details ul { margin: 6px 0 0; padding-left: 18px; }
+.issue-size-details strong { margin-right: 6px; font: 11px var(--font-mono); color: #d9e4eb; }
+.issue-evidence { display: block; margin-top: 8px; color: #76828d; }
+.issue-card .finding-fix { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; color: #d6e2e1; font-size: 14px; }
+.issue-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.issue-actions button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid #35434e; border-radius: 6px; background: transparent; color: #c6d0d8; font-size: 13px; cursor: pointer; }
+.issue-actions button svg { width: 14px; height: 14px; }
+.issue-actions button.active { border-color: #78f5cf; color: #07151a; background: #78f5cf; }
+.issue-fyi > button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; border: 1px dashed #35434e; background: transparent; color: #98a4af; font-size: 13px; cursor: pointer; }
+.issue-fyi > button svg { width: 16px; transition: transform .15s ease; transform: rotate(-90deg); }
+.issue-fyi > button svg.open { transform: rotate(0); }
+.issue-fyi > .issue-list { margin-top: 10px; }
+.size-matrix-list { display: grid; gap: 12px; }
+.size-matrix { border: 1px solid #27303a; background: #0e1217; }
+.size-matrix > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #27303a; }
+.size-matrix > header span { color: #98a4af; font-size: 12px; }
+.size-matrix-scroll { overflow-x: auto; }
+.size-matrix table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.size-matrix th, .size-matrix td { padding: 7px 8px; border-bottom: 1px solid #1d252e; text-align: center; white-space: nowrap; }
+.size-matrix thead th { color: #87949f; font: 11px var(--font-mono); font-weight: 400; }
+.size-matrix tbody th { max-width: 280px; overflow: hidden; text-overflow: ellipsis; color: #c6d0d8; font-weight: 400; text-align: left; }
+.size-matrix td.match { color: #5d6b76; }
+.size-matrix td button { min-width: 28px; padding: 2px 6px; border: 0; border-radius: 4px; background: transparent; font-size: 14px; cursor: pointer; }
+.size-matrix td.differs button { color: #ffc95c; background: rgba(255, 201, 92, .12); }
+.size-matrix td.missing button { color: #ff777d; background: rgba(255, 107, 107, .12); }
+.size-matrix-legend { margin: 0; color: #76828d; font-size: 12px; }
+@media (max-width: 720px) { .issue-buckets { grid-template-columns: 1fr; } .issue-diff-label { display: block; } }
+html[data-theme="light"] .issue-bucket, html[data-theme="light"] .issue-card, html[data-theme="light"] .size-matrix { border-color: #d4dee3; background: #fff; color: #26343a; }
+html[data-theme="light"] .issue-bucket.fix strong, html[data-theme="light"] .issue-card.error .issue-heading > strong, html[data-theme="light"] .issue-card.error .finding-icon { color: #b42332; }
+html[data-theme="light"] .issue-bucket.check strong, html[data-theme="light"] .issue-card.warning .issue-heading > strong, html[data-theme="light"] .issue-card.warning .finding-icon { color: #805600; }
+html[data-theme="light"] .issue-bucket.fyi strong, html[data-theme="light"] .issue-card.info .finding-icon { color: #166996; }
+html[data-theme="light"] .issue-message, html[data-theme="light"] .issue-diff, html[data-theme="light"] .size-matrix tbody th, html[data-theme="light"] .issue-actions button, html[data-theme="light"] .issue-card .finding-fix { color: #34434b; }
+html[data-theme="light"] .issue-diff.actual mark { background: #fde8e8; color: #8f1c28; }
+html[data-theme="light"] .issue-diff.expected mark { background: #dff5ec; color: #0d5e45; }
+html[data-theme="light"] .issue-size-chip.affected { border-color: #f0b8bd; color: #8f1c28; }
+html[data-theme="light"] .review-progress-track { background: #e3eaee; }
+html[data-theme="light"] .size-matrix th, html[data-theme="light"] .size-matrix td, html[data-theme="light"] .size-matrix > header { border-color: #e3eaee; }
+html[data-theme="light"] .size-matrix td.differs button { color: #805600; background: #fff3d6; }
+html[data-theme="light"] .size-matrix td.missing button { color: #b42332; background: #fde8e8; }
+html[data-theme="light"] .findings-view-switch button { border-color: #c7d3d9; color: #34434b; }
+html[data-theme="light"] .issue-actions button.active { border-color: #0f8a66; background: #0f8a66; color: #fff; }

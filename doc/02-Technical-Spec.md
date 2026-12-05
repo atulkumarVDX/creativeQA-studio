@@ -76,6 +76,14 @@ Key derived structures:
 - **`videoPlaylist`** — master's `videoPlaylist` folder, mapping `videoId → {fileName, posterSecondOffset}`.
 - **`assetMap`** — `data.customAssets` mapped by `layerID → fileName`, for layers whose rasterized filename doesn't follow the default `{name}-{layerID}.png` convention.
 
+### QA Studio cross-size consistency (7.19.0)
+
+`lib/qa-engine/consistency-analysis.ts` compares each tab across the interactive artboards (`\d+x\d+`, `mobile-instream`; CTV/OTT is out of scope). `consistency-units.ts` turns each non-excluded text layer into a unit: visible text, comparison key (`copy-compare.ts`: NFKC, lowercase, legal marks and punctuation removed), dominant style range (font PostScript name, colour, caps, raised ® ™), slide number and whether it sits in a `button` group. Units are clustered by key; clusters on at least half the compared sizes are references. A smaller cluster on the reference's missing sizes with ≥0.8 character similarity is a variant (`consistency.copy-variant`, error when the digit sequences differ). Sizes sharing under 35% of their copy are reported once as `consistency.separate-design` and left out of that tab's comparison. Slide order is checked by pairwise inversion against the size with the most slide-placed references.
+
+`image-distortion-analysis.ts` reads `smartObjectMore.transform` against `smartObjectMore.size` for placed layers (`layerKind` 5).
+
+Findings carry `issueKey` (identical across sizes for one problem) and optional `comparison`. `PackageSummary.consistency` is `ConsistencyTab[]` (sizes compared, separate-design sizes, differing rows with per-size cells `match | differs | missing`, count of fully matching elements). `features/findings/issue-model.ts` merges findings into issues (by `issueKey`, else rule + message with size names removed) with a stable FNV-1a id; `review-marks.ts` stores marks under `tqa:review-marks:v1:<source file>:<zip bytes>` and adds `review` to the JSON report (D155).
+
 ## 4. Rendering pipeline
 
 1. **`parseExport(data)`** — one-time structural parse (§3).

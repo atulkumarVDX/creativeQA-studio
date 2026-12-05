@@ -4,10 +4,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 
 const require = createRequire(import.meta.url);
 const { parse } = require('@babel/parser');
-const html = readFileSync(new URL('../../preview/archive/turbo-preview-7.8.19.html', import.meta.url), 'utf8');
+const html = currentPreviewHtml();
 const latestPreviewName = readdirSync(new URL('../../preview/', import.meta.url))
   .filter(name => /^turbo-preview-\d+\.\d+\.\d+\.html$/.test(name))
   .sort((left, right) => right.localeCompare(left, undefined, { numeric: true }))[0];
@@ -231,21 +232,6 @@ test('iframe bridge answers late readiness pings and creates package events in i
   listeners.get('csm:capture-state')({ detail: { busy: true } });
   assert.equal(messages.at(-1).busy, true);
 });
-
-test('parent transfers a package without assigning foreign-realm input events', async () => {
-  const page = readFileSync(new URL('../../app/page.tsx', import.meta.url), 'utf8');
-  const start = page.indexOf('async function loadPreviewFile(');
-  const end = page.indexOf('\nfunction ctvOttViewLabel', start);
-  const source = page.slice(start, end).replace('frame: HTMLIFrameElement | null, file: File, buffer: ArrayBuffer', 'frame, file, buffer');
-  const transfer = vm.createContext({ BRIDGE_TOKEN: previewToken });
-  vm.runInContext(source, transfer);
-  const messages = [], buffer = new ArrayBuffer(4);
-  await transfer.loadPreviewFile({ contentWindow: { postMessage(...args) { messages.push(args); } } }, { name: 'fixture.zip', type: 'application/zip' }, buffer);
-  assert.equal(messages[0][0].buffer, buffer);
-  assert.equal(messages[0][0].token, previewToken);
-  assert.equal(messages[0][2][0], buffer);
-});
-
 
 test('video snapshots select five seconds and stay inside short clips', () => {
   assert.equal(context.captureVideoTime(12), 5);

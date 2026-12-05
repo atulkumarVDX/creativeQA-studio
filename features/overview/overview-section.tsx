@@ -12,6 +12,8 @@ export type OverviewSectionProps = {
   errorCount: number;
   warningCount: number;
   issueCount: number;
+  /** Findings merged across sizes: one per problem. */
+  findingIssueCount: number;
   onOpenMainUnit: () => void;
   onOpenTeasers: () => void;
   onOpenCtvOtt: () => void;
@@ -29,6 +31,7 @@ export function OverviewSection({
   errorCount,
   warningCount,
   issueCount,
+  findingIssueCount,
   onOpenMainUnit,
   onOpenTeasers,
   onOpenCtvOtt,
@@ -45,7 +48,7 @@ export function OverviewSection({
           <h1>{summary.creativeName}</h1>
           <p>{issueCount ? `${issueCount} issue${issueCount === 1 ? "" : "s"} need review before handoff.` : "No errors or warnings were found by the current rule set."}</p>
         </div>
-        <Button variant="outline" onClick={onOpenFindings}>See all {summary.findings.length} findings <ChevronRight /></Button>
+        <Button variant="outline" onClick={onOpenFindings}>See all {findingIssueCount} findings <ChevronRight /></Button>
       </section>
       <section className="stat-grid overview-action-grid" aria-label="Quick access">
         <button className="quick-link overview-action-card" onClick={onOpenMainUnit}>
@@ -65,7 +68,7 @@ export function OverviewSection({
         </button>}
         <button className="quick-link overview-action-card findings-link" onClick={onOpenFindings}>
           <span className="quick-link-icon"><FileSearch /></span>
-          <span><strong>Review findings</strong><small>{summary.findings.length} items · highest priority first</small></span>
+          <span><strong>Review findings</strong><small>{findingIssueCount} items · highest priority first</small></span>
           <ChevronRight />
         </button>
       </section>
@@ -93,8 +96,8 @@ export function OverviewSection({
         <article className="panel review-summary">
           <div className="panel-heading"><div><span className="eyebrow">PACKAGE REVIEW</span><h2>Review summary</h2></div></div>
           <section className="stat-grid overview-metrics review-summary-metrics">
-            <button className="stat-card metric-error" onClick={() => onShowSeverity("error")}><p>Errors</p><strong>{errorCount}</strong><span>Critical issues to fix</span></button>
-            <button className="stat-card metric-warning" onClick={() => onShowSeverity("warning")}><p>Warnings</p><strong>{warningCount}</strong><span>Items for designer review</span></button>
+            <button className="stat-card metric-error" onClick={() => onShowSeverity("error")}><p>Must fix</p><strong>{errorCount}</strong><span>Blocks handoff</span></button>
+            <button className="stat-card metric-warning" onClick={() => onShowSeverity("warning")}><p>Check</p><strong>{warningCount}</strong><span>Needs a decision</span></button>
             <div className="stat-card metric-cta" title={summary.ctaReferenceArtboard ? `Counts CTA instances across tabs and slides in the Desktop Expandable reference size (${summary.ctaReferenceArtboard}). Repeated groups in other ad sizes are counted once.` : "Desktop Expandable (970x546) was not found, so CTAs cannot be calculated."}>
               <p>CTAs</p><strong>{summary.ctaCount ?? "—"}</strong><span>{summary.ctaReferenceArtboard ? `Desktop Expandable · ${summary.ctaReferenceArtboard}` : "Desktop Expandable unavailable"}</span>
             </div>

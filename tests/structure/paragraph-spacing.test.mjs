@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 
-const preview = readFileSync("preview/archive/turbo-preview-7.15.5.html", "utf8");
+const preview = currentPreviewHtml();
 const start = preview.indexOf("function getPsdFontCaps");
 const end = preview.indexOf("function textRangeSignature", start);
 assert.ok(start >= 0 && end > start, "Photoshop paragraph helpers must be present");

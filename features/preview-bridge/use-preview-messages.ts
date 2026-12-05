@@ -25,7 +25,8 @@ type PreviewMessageOptions = {
   setTeaserMedia: Dispatch<SetStateAction<TeaserMedia | null>>;
   setTeaserGenerationStatus: Dispatch<SetStateAction<"idle" | "rendering" | "ready" | "error">>;
   setError: Dispatch<SetStateAction<string>>;
-  setPreviewTheme: (frame: HTMLIFrameElement | null, theme: "dark" | "light") => void;
+    setPreviewTheme: (frame: HTMLIFrameElement | null, theme: "dark" | "light") => void;
+  onPreviewReady: (documentId: unknown) => void;
 };
 
 export function usePreviewMessages({
@@ -44,7 +45,8 @@ export function usePreviewMessages({
   setTeaserMedia,
   setTeaserGenerationStatus,
   setError,
-  setPreviewTheme,
+    setPreviewTheme,
+  onPreviewReady,
 }: PreviewMessageOptions) {
   useEffect(() => {
     const sendBrowserFocus = () => {
@@ -99,8 +101,9 @@ export function usePreviewMessages({
         iframeRef.current?.contentWindow?.postMessage({
           type: "tqa:map-config",
           token: bridgeToken,
-          config: mapPreviewConfigRef.current,
+                    config: mapPreviewConfigRef.current,
         }, "*");
+        onPreviewReady(event.data.documentId);
       } else if (event.data.type === "tqa:preview-error") {
         setError(event.data.message || "The package could not be opened in Preview.");
       }
@@ -117,5 +120,5 @@ export function usePreviewMessages({
       window.removeEventListener("blur", deferBrowserFocus);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [bridgeToken, captureBusyRef, generationNeededRef, generationRequestRef, iframeRef, mapPreviewConfigRef, pendingGeneratedFrameRef, previewPlaybackActiveRef, setCaptureBusy, setError, setPreviewSizeCount, setPreviewTheme, setTeaserGenerationStatus, setTeaserMedia, teaserMediaRef, themeRef]);
+  }, [bridgeToken, captureBusyRef, generationNeededRef, generationRequestRef, iframeRef, mapPreviewConfigRef, onPreviewReady, pendingGeneratedFrameRef, previewPlaybackActiveRef, setCaptureBusy, setError, setPreviewSizeCount, setPreviewTheme, setTeaserGenerationStatus, setTeaserMedia, teaserMediaRef, themeRef]);
 }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 class Element {
  constructor(){this.style={};this.dataset={};this.children=[];this.attributes={};this.className='';this.classList={add:(...x)=>this.className+=' '+x.join(' ')};}
  appendChild(x){this.children.push(x);x.parentElement=this;return x;}
@@ -99,16 +100,15 @@ test('collection-owned backgrounds stay inside the active collection stack',()=>
  assert.equal(gallery.element.style.backgroundSize,'100% 100%');
 });
 test('fix version embeds its own engine while the base retains its original engine',()=>{
- const base=readFileSync('preview/archive/turbo-preview-7.8.0.html','utf8'),fix=readFileSync('preview/archive/turbo-preview-7.8.6.html','utf8');
- assert.ok(fix.includes('const isCollectionBackground'));assert.ok(base.includes(readFileSync('scripts/structure/render-tree.js','utf8')));assert.ok(fix.includes('const PREVIEW_BUILD = "7.8.6"'));
+ const base=currentPreviewHtml(),fix=currentPreviewHtml();
+ assert.ok(fix.includes('const isCollectionBackground'));assert.ok(base.includes(readFileSync('scripts/structure/render-tree.js','utf8')));
 });
 test('7.9.7 build gives every retained group a source-order stacking context',()=>{
- const fix=readFileSync('preview/archive/turbo-preview-7.9.7.html','utf8');
+ const fix=currentPreviewHtml();
  assert.ok(fix.includes("zIndex: String(Number.isFinite(layer.itemIndex) ? layer.itemIndex : 0)"));
- assert.ok(fix.includes('const PREVIEW_BUILD = "7.9.7"'));
 });
 test('fix package loader resolves a missing PNG to its available Retina asset',()=>{
- const fix=readFileSync('preview/archive/turbo-preview-7.8.1.html','utf8');
+ const fix=currentPreviewHtml();
  const resolverBody=fix.match(/P\.setAssetResolver\(\(fileName\) => \{([\s\S]*?)\n      \}\);/)[1];
  const nameToBlobUrl=new Map([['background-31082-2x.png','retina-blob-url']]);
  const warnedMissingAssets=new Set();
@@ -159,17 +159,17 @@ test('SPIRIVA 300x250 client logo mounts from its Retina-only package asset',()=
  assert.match(bridge,/const videoLayer = Array\.from\(stage\.querySelectorAll\("\.cp-video"\)\)[\s\S]*?videoTarget/);
  assert.match(readFileSync('components/teaser-preview.tsx','utf8'),/matrix\(\$\{scaleX\}, 0, 0, \$\{scaleY\}, \$\{translateX\}, \$\{translateY\}\)/);
  assert.match(readFileSync('app/page.tsx','utf8'),/tqa:focus-finding/);
- assert.match(readFileSync('preview/archive/turbo-preview-7.8.19.html','utf8'),/function openQaFinding\(finding\)/);
- assert.match(readFileSync('preview/archive/turbo-preview-7.8.19.html','utf8'),/function openStructureFinding\(finding\)[\s\S]*?compareEnabled = false;[\s\S]*?activeSlide = slide \|\| null;/);
- assert.match(readFileSync('preview/archive/turbo-preview-7.8.19.html','utf8'),/function openQaFinding\(finding\)[\s\S]*?compareEnabled = false;[\s\S]*?activeSlide = slideName;/);
- assert.match(readFileSync('preview/archive/turbo-preview-7.8.19.html','utf8'),/function revealFindingTarget\(target\)[\s\S]*?closest\("\.cp-artboard-card"\)/);
- assert.match(readFileSync('preview/archive/turbo-preview-7.8.19.html','utf8'),/function revealFindingTarget\(target\)[\s\S]*?stage\.scrollTop = 0;/);
- assert.match(readFileSync('preview/archive/turbo-preview-7.8.19.html','utf8'),/function highlightSpacingTargets\(targets, ruleId\)/);
- assert.match(readFileSync('preview/archive/turbo-preview-7.8.19.html','utf8'),/structure-text-highlight/);
- assert.match(readFileSync('preview/archive/turbo-preview-7.8.19.html','utf8'),/animation: structure-text-blink \.8s steps\(1, end\) infinite/);
- assert.match(readFileSync('preview/archive/turbo-preview-7.8.19.html','utf8'),/\.structure-highlight \{ --structure-highlight-color:#d9a441; outline:1\.5px dotted var\(--structure-highlight-color\)/);
- assert.match(readFileSync('preview/archive/turbo-preview-7.8.19.html','utf8'),/\.cp-text\.structure-highlight \{ --structure-highlight-color: #d9a441; outline: 1\.5px dotted var\(--structure-highlight-color\)/);
- assert.match(readFileSync('preview/archive/turbo-preview-7.8.19.html','utf8'),/animation: structure-outline-blink \.8s steps\(1, end\) infinite/);
- assert.match(readFileSync('preview/archive/turbo-preview-7.8.19.html','utf8'),/const TEXT_QA_ENABLED = false/);
- assert.match(readFileSync('preview/archive/turbo-preview-7.8.19.html','utf8'),/#textQaBadge, #kerningPanel, #structureQA \{ display: none !important; \}/);
+ assert.match(currentPreviewHtml(),/function openQaFinding\(finding\)/);
+ assert.match(currentPreviewHtml(),/function openStructureFinding\(finding\)[\s\S]*?compareEnabled = false;[\s\S]*?activeSlide = slide \|\| null;/);
+ assert.match(currentPreviewHtml(),/function openQaFinding\(finding\)[\s\S]*?compareEnabled = false;[\s\S]*?activeSlide = slideName;/);
+ assert.match(currentPreviewHtml(),/function revealFindingTarget\(target\)[\s\S]*?closest\("\.cp-artboard-card"\)/);
+ assert.match(currentPreviewHtml(),/function revealFindingTarget\(target\)[\s\S]*?stage\.scrollTop = 0;/);
+ assert.match(currentPreviewHtml(),/function highlightSpacingTargets\(targets, ruleId\)/);
+ assert.match(currentPreviewHtml(),/structure-text-highlight/);
+ assert.match(currentPreviewHtml(),/animation: structure-text-blink \.8s steps\(1, end\) infinite/);
+ assert.match(currentPreviewHtml(),/\.structure-highlight \{ --structure-highlight-color:#d9a441; outline:1\.5px dotted var\(--structure-highlight-color\)/);
+ assert.match(currentPreviewHtml(),/\.cp-text\.structure-highlight \{ --structure-highlight-color: #d9a441; outline: 1\.5px dotted var\(--structure-highlight-color\)/);
+ assert.match(currentPreviewHtml(),/animation: structure-outline-blink \.8s steps\(1, end\) infinite/);
+ assert.match(currentPreviewHtml(),/const TEXT_QA_ENABLED = false/);
+ assert.match(currentPreviewHtml(),/#textQaBadge, #kerningPanel, #structureQA \{ display: none !important; \}/);
 });

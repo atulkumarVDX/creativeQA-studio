@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 
-const preview = readFileSync("preview/archive/turbo-preview-7.9.11.html", "utf8");
+const preview = currentPreviewHtml();
 const start = preview.indexOf("function getPsdFontCaps");
 const end = preview.indexOf("function textRangeSignature", start);
 assert.ok(start >= 0 && end > start, "Photoshop presentation helpers must be present");
@@ -45,14 +46,18 @@ test("maps implied and raw Photoshop paragraph indents per paragraph", () => {
     direction: "ltr",
     startIndent: 3.7,
     endIndent: 1.25,
-    firstLineIndent: -1.5
+    firstLineIndent: -1.5,
+    spaceBefore: 0,
+    spaceAfter: 0
   });
   assert.deepEqual({ ...styles[1] }, {
     align: "right",
     direction: "rtl",
     startIndent: 8,
     endIndent: 4,
-    firstLineIndent: 2
+    firstLineIndent: 2,
+    spaceBefore: 0,
+    spaceAfter: 0
   });
 });
 
@@ -84,5 +89,7 @@ test("production preview wires caps and logical indents into rendering and measu
   assert.match(preview, /paragraph\.style\.paddingInlineStart/);
   assert.match(preview, /paragraph\.style\.paddingInlineEnd/);
   assert.match(preview, /paragraph\.style\.textIndent/);
-  assert.doesNotMatch(preview, /measured\.paddingLeft \+ measured\.paddingRight \+ measured\.textIndent/);
+  // Since the vdx-container-turbo.js 3.13.12-0 alignment (Technical Spec §4), text sync
+  // candidates include both paddings and the most-negative indent, as production does.
+  assert.match(preview, /measured\.paddingLeft \+ measured\.paddingRight \+ measured\.textIndent/);
 });

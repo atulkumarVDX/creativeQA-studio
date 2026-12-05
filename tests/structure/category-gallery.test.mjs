@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 
-const preview = readFileSync("preview/archive/turbo-preview-7.13.7.html", "utf8");
+const preview = currentPreviewHtml();
 const script = preview.match(/<script>\s*(const PREVIEW_BUILD[\s\S]*?)<\/script>/)[1];
 const context = vm.createContext({
   window: {},

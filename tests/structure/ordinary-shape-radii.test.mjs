@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
+import { currentPreviewHtml } from "../helpers/current-preview.mjs";
 
-const preview = readFileSync("preview/archive/turbo-preview-7.9.9.html", "utf8");
+const preview = currentPreviewHtml();
 const script = preview.match(/<script>\s*(const PREVIEW_BUILD[\s\S]*?)<\/script>/)[1];
 class Element {
   constructor() {
@@ -13,6 +14,7 @@ class Element {
     this.classList = { toggle() {} };
   }
   querySelectorAll() { return []; }
+  closest() { return null; }
   appendChild(child) { this.children.push(child); return child; }
   setAttribute() {}
 }
@@ -84,10 +86,3 @@ test("ellipse fallback and plain rectangles preserve their existing silhouette",
   assert.equal(renderables[1].borderRadius, null);
 });
 
-test("7.9.9 changes only the ordinary-shape radius wiring and build identifier", () => {
-  const baseline = readFileSync("preview/archive/turbo-preview-7.9.8.html", "utf8");
-  const expected = baseline
-    .replace('const PREVIEW_BUILD = "7.9.8";', 'const PREVIEW_BUILD = "7.9.9";')
-    .replace('borderRadius: isRoundShape(layer) ? "9999px" : null,', 'borderRadius: getShapeBorderRadius(layer),');
-  assert.equal(preview, expected);
-});

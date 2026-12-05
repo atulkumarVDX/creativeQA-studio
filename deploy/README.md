@@ -1,66 +1,69 @@
 # Linux deployment package
 
-The release archive is built for the current preview version in `preview/current-preview.ts`. It includes the static `dist/` site, the matching CTV/OTT renderer and preview HTML, the renderer's Box helper, Nginx examples, and a Docker Compose deployment for the renderer. The Docker container needs no Node.js, FFmpeg, ffprobe, or unzip installation on the VM host; those runtime tools are inside the image.
+The release archive is built for the current preview version in `preview/current-preview.ts`. It contains the built app (`dist/`), the CTV/OTT renderer and every script module it imports, the matching preview HTML, and the Docker Compose, Nginx and systemd files under `deploy/`.
 
-Build the release from the source workspace with Node.js **22.13 or newer**:
+Build it from the source workspace with Node.js **22.13 or newer**:
 
 ```sh
-npm run build
 node deploy/build-static-server.mjs
 ```
 
-The archive is written to `outputs/turbo-qa-studio-<current-version>-static-server.tar.gz`. The builder reads the version from `preview/current-preview.ts`, then includes that pointer with the matching preview HTML. The renderer reads the pointer when it starts, so it automatically uses the promoted preview version. Do not upload the source workspace, `node_modules`, sample packages, or historical preview files to a public web root.
+This runs `npm run build` and writes `outputs/turbo-qa-studio-<version>-static-server.tar.gz`. The renderer reads `preview/current-preview.ts` at startup, so it always reports and serves the promoted preview version. Do not upload the source workspace, `node_modules`, sample packages or historical preview files to a server.
 
-## Docker renderer on a separate VM
+## Recommended: whole app on one VM with Docker Compose (D157)
 
-This deployment suits the setup where the static app remains on its existing host and the VM provides only the rendering API. It requires Docker Engine and the Compose plugin on the VM. The app's HTTPS host or its approved gateway must route `/api/ctv-ott/health`, `/api/ctv-ott/render`, `/api/ctv-ott/feedback/upload`, and `/api/ctv-ott/notion/feedback-submission` to the VM. Route `/api/ctv-ott/notion/pilot-session` only when pilot-session tracking is enabled. The renderer itself listens inside the container, while Compose publishes it only on host loopback at `127.0.0.1:4177`. Do not expose port 4177 directly to the network.
+`deploy/docker/compose.yaml` runs two containers:
 
-1. Copy the release archive to the VM and extract it to a versioned directory, for example:
+| Container | Role | Network |
+|---|---|---|
+| `turbo-qa-web` (Nginx, unprivileged) | Serves `dist/` over HTTPS and proxies `/api/ctv-ott/*` to the renderer | Host ports 80 (redirect) and 443 |
+| `turbo-qa-renderer` (Node 22 + FFmpeg) | CTV/OTT rendering and Notion/Box feedback | Internal; published only on `127.0.0.1:4177` for health checks |
 
-   ```sh
-   sudo mkdir -p /srv/turbo-qa-studio/releases
-   sudo tar -xzf turbo-qa-studio-<current-version>-static-server.tar.gz -C /srv/turbo-qa-studio/releases
-   cd /srv/turbo-qa-studio/releases/turbo-qa-studio-<current-version>
-   ```
+Access is limited to the company network/VPN. There is no login in front of the app: reviewers must be able to review without signing in. Sign-in will be optional and will only unlock account features (history, versions, tracking) in a later phase.
 
-2. Build and start the renderer using the engineer-approved Docker access:
+### What the VM needs
 
-   Copy your existing `.env.local` from the source workspace to this release directory using your approved secure transfer method, then restrict it to the administrator:
+- Docker Engine with the Compose plugin. Nothing else: Node.js, FFmpeg and unzip are inside the renderer image.
+- A hostname and an HTTPS certificate from the infrastructure team, placed at `/srv/turbo-qa-studio/certs/tls.crt` and `tls.key` (outside release folders, so upgrades keep them). Override the folder with `TURBO_CERT_DIR`.
+- Inbound 443 (and 80 for the redirect) open to the company network/VPN. Keep 4177 closed.
+- A `.env.local` in the release folder (mode 600) with `TURBO_APP_ORIGIN=https://<hostname>` and the Notion feedback values (`NOTION_API_TOKEN`, `NOTION_FEEDBACK_DATABASE_ID`). Add Box values only if feedback upload is enabled. Notion feedback is refused when `TURBO_APP_ORIGIN` does not match the address users open. Never commit or archive this file.
 
-   ```sh
-   sudo chmod 600 .env.local
-   ```
+### Install or upgrade
 
-   The file must contain `TURBO_APP_ORIGIN`, `NOTION_API_TOKEN`, and `NOTION_FEEDBACK_DATABASE_ID`. Include `NOTION_PILOT_DATABASE_ID` only when pilot-session tracking is enabled, and the Box values only when feedback-upload is enabled. Do not include `.env.local` in the release archive or commit it to Git.
+```sh
+sudo mkdir -p /srv/turbo-qa-studio/releases /srv/turbo-qa-studio/certs
+sudo tar -xzf turbo-qa-studio-<version>-static-server.tar.gz -C /srv/turbo-qa-studio/releases
+cd /srv/turbo-qa-studio/releases/turbo-qa-studio-<version>
+# copy .env.local here, then:
+sudo chmod 600 .env.local
+sudo docker compose -f deploy/docker/compose.yaml up -d --build
+```
 
-   Then build and start the container:
+The certificate key must be readable by the Nginx container user (uid 101): `sudo chown 101 /srv/turbo-qa-studio/certs/tls.key && sudo chmod 600 /srv/turbo-qa-studio/certs/tls.key`.
 
-   ```sh
-   sudo docker compose -f deploy/docker/compose.yaml up -d --build
-   sudo docker compose -f deploy/docker/compose.yaml ps
-   ```
+The container names are fixed, so starting a new release replaces the containers of the previous one. Keep earlier release folders. To roll back, run the same `up -d --build` command from the previous release folder.
 
-   The image uses Node.js 22, FFmpeg/ffprobe, and unzip on Debian. The renderer runs as the unprivileged `node` user. Keep `.env.local` readable only by the administrator and do not commit secrets to the release directory.
+### Verify
 
-3. Verify on the VM:
+```sh
+sudo docker compose -f deploy/docker/compose.yaml ps
+curl --fail http://127.0.0.1:4177/health
+curl --fail -k https://127.0.0.1/api/ctv-ott/health
+curl -sk -o /dev/null -D - -H 'Accept-Encoding: gzip' "https://127.0.0.1/$(grep -o 'assets/[^"]*\.js' dist/index.html | head -1)" | grep -i content-encoding
+sudo docker logs --tail=100 turbo-qa-renderer
+sudo docker logs --tail=100 turbo-qa-web
+```
 
-   ```sh
-   curl --fail http://127.0.0.1:4177/health
-   sudo docker logs --tail=100 turbo-qa-renderer
-   ```
+Both health responses must report the release's version. The `content-encoding` line must say `gzip` (run it from the release folder). Then open `https://<hostname>/` from a company machine and render a CTV and an OTT package.
 
-   The health response must report the same current version as the release directory. Test CTV and OTT renders through the authenticated HTTPS app endpoint after the gateway route is configured.
+### Limits
 
-4. For a later release, build and extract the new version into a new directory, then run `sudo docker compose -f deploy/docker/compose.yaml up -d --build` from that directory. Keep the prior release directory for rollback; use its Compose file to rebuild/restart that version if needed.
+The renderer accepts packages up to 600 MiB and source videos up to 270 seconds. Nginx allows 1 GiB request bodies, two concurrent renders (`limit_conn`) and a 20-minute render timeout. Compose sets `TURBO_MAX_CONCURRENT_RENDERS=2` to match; keep the two values equal. The app renders a package's formats one at a time (D151), so one user holds one slot. The renderer buffers each package in memory; load-test before raising concurrency. `TURBO_RENDER_THREADS` (default: a quarter of the CPU threads) and `TURBO_RENDER_NICENESS` (default 10) bound each render's CPU use (D150). The renderer removes its temporary files after each render and sweeps orphaned render processes and stale temp folders at startup (D149). Nginx gzips the app's static files; the spell-check dictionaries are the largest (up to 7 MB each, loaded only for the copy's language). Leave enough free disk for Docker images, render temp files and Nginx request buffering.
 
-The renderer accepts packages up to 600 MiB and source videos up to 270 seconds. The Nginx example allows two concurrent renders and uses a 20-minute upstream timeout; the Compose and systemd files set `TURBO_MAX_CONCURRENT_RENDERS=2` so the renderer admits the same number (it defaults to 1 for local use and answers HTTP 429 beyond the limit). Keep the two values equal when changing either. The renderer buffers each package in memory, so retain bounded concurrency and load-test before increasing it. Ensure the VM has sufficient free disk for Docker images, temporary render files, and proxy request buffering. The application cleans temporary render files after completion or failure. On startup it also stops orphaned render processes and removes `turbo-video-render-*`/`turbo-preview-request-*` temp folders older than 30 minutes (D149); keep an operational check for leftovers after interrupted processes, because the slim container image has no `ps`. Each render uses `TURBO_RENDER_THREADS` FFmpeg threads per pipeline stage (default: a quarter of the CPU threads visible to the renderer) at niceness `TURBO_RENDER_NICENESS` (default 10) (D150). On a dedicated render VM the default leaves cores idle; raising threads shortens renders but should be load-tested together with `TURBO_MAX_CONCURRENT_RENDERS`.
+## Alternative: app on another host, renderer-only VM
 
-## Nginx example
+If the app stays on an existing static host, run only the renderer (`sudo docker compose -f deploy/docker/compose.yaml up -d --build ctv-ott-renderer`) and have that host or the company gateway proxy `/api/ctv-ott/health`, `/render`, `/feedback/upload` and `/notion/feedback-submission` (plus `/notion/pilot-session` only when pilot tracking is enabled) to the VM, with the same body-size, concurrency and timeout limits. The app calls `/api/ctv-ott/...` at the domain root. `deploy/nginx/turbo-qa-site.conf` and `turbo-qa-limits.conf` are examples for a host-installed Nginx.
 
-`nginx/turbo-qa-site.conf` is an example for a VM that also serves the static site. If the static site remains on another host, do not copy that site's `root`/`try_files` setup to the renderer VM. Instead, configure the existing HTTPS host or company gateway to proxy the listed API routes to the VM's private HTTPS endpoint. Preserve authentication, the 1 GiB request limit, bounded render concurrency, and the 20-minute render timeout. Protect the health endpoint behind the same approved access control.
+## Alternative: without Docker
 
-The existing Nginx examples keep TCP 4177 private, require HTTPS, and show Basic authentication as a placeholder; replace it with the company-approved authentication gateway. The app calls `/api/ctv-ott/...` at the domain root, so that route must work on the app's domain even when static files are served from a subdirectory.
-
-## Non-Docker alternative
-
-For a server where Node.js 22.13+, FFmpeg, ffprobe, and unzip are installed directly on the host, the archive also includes `turbo-qa-renderer.service` and the example Nginx files. Create a dedicated unprivileged `turboqa` account, point `/srv/turbo-qa-studio/current` at the selected release directory, then install and enable the systemd service as described in the service file and Nginx examples.
+On a host with Node.js 22.13+, FFmpeg, ffprobe and unzip installed, create an unprivileged `turboqa` account, point `/srv/turbo-qa-studio/current` at the release folder, and install `deploy/turbo-qa-renderer.service` together with the host Nginx examples.
