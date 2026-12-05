@@ -1,4 +1,4 @@
-import previewSource from "./turbo-preview-7.20.0.html?raw";
+import previewSource from "./turbo-preview-7.20.1.html?raw";
 
 /**
  * The single QA Studio preview release pointer.
@@ -8,7 +8,7 @@ import previewSource from "./turbo-preview-7.20.0.html?raw";
  * imported here.
  */
 export const currentPreview = {
-  version: "7.20.0",
-  path: "preview/turbo-preview-7.20.0.html",
+  version: "7.20.1",
+  path: "preview/turbo-preview-7.20.1.html",
   source: previewSource,
 } as const;

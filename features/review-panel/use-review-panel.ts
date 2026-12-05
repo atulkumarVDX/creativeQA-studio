@@ -15,10 +15,11 @@ type ReviewPanelOptions = {
   issues: FindingIssue[];
   marks: ReviewMarks;
   setMark: (issueId: string, mark: ReviewMark | null) => void;
+  clearMarks: () => void;
   onOpenFinding: (finding: Finding) => void;
 };
 
-export function useReviewPanel({ iframeRef, bridgeToken, active, issues, marks, setMark, onOpenFinding }: ReviewPanelOptions) {
+export function useReviewPanel({ iframeRef, bridgeToken, active, issues, marks, setMark, clearMarks, onOpenFinding }: ReviewPanelOptions) {
   const [open, setOpen] = useState(true);
   const [pane, setPane] = useState<ReviewPane>("findings");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -114,7 +115,7 @@ export function useReviewPanel({ iframeRef, bridgeToken, active, issues, marks, 
 
   return {
     open, setOpen, pane, setPane, view, numbered, inView, listed, selected, onScreen, elementKey,
-    showPins, setShowPins, inspecting, setInspecting, inspectedLayerId, marks,
+    showPins, setShowPins, inspecting, setInspecting, inspectedLayerId, marks, clearMarks,
     select, openIssue, clearElement: () => setElementKey(null), mark, handleKey, reveal,
   };
 }

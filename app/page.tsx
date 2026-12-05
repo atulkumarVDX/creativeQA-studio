@@ -219,7 +219,7 @@ export default function Home() {
   const filteredIssues = useMemo(() => filterIssues(issues, issueFilters), [issues, issueFilters]);
   const issueFacets = useMemo(() => getIssueFacets(issues), [issues]);
   const bucketCounts = useMemo(() => countBuckets(issues), [issues]);
-  const { marks: reviewMarks, setMark: setReviewMark } = useReviewMarks(summary ? reviewMarksStorageKey(summary.sourceFile, sourcePackage?.size || 0) : null);
+  const { marks: reviewMarks, setMark: setReviewMark, clearMarks: clearReviewMarks } = useReviewMarks(summary ? reviewMarksStorageKey(summary.sourceFile, sourcePackage?.size || 0) : null);
   const progress = useMemo(() => reviewProgress(issues, reviewMarks), [issues, reviewMarks]);
   const filteredAssets = useMemo(() => filterAssets(summary?.assets || [], assetQuery, assetScope), [summary, assetQuery, assetScope]);
 
@@ -256,6 +256,7 @@ export default function Home() {
     issues,
     marks: reviewMarks,
     setMark: setReviewMark,
+    clearMarks: clearReviewMarks,
     onOpenFinding: focusFinding,
   });
   const reviewIssue = (issueId: string | null) => {

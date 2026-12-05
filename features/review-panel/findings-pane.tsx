@@ -3,6 +3,7 @@ import type { Finding } from "@/lib/qa-engine";
 import { IssueDetail } from "@/features/findings/issue-detail";
 import { isCurrentState, issueTarget, stateLabel, type NumberedIssue } from "@/features/findings/issue-pins";
 import { IssueRow } from "@/features/findings/issue-row";
+import { ResetMarksButton } from "@/features/review-panel/reset-marks-button";
 import type { ReviewPanelState } from "@/features/review-panel/use-review-panel";
 
 type FindingsPaneProps = {
@@ -69,6 +70,7 @@ export function FindingsPane({ state, sizeCount, onOpenFinding, onOpenSize }: Fi
   return <>
     <div className="review-scope">
       <div><span>{scopeLabel(state)}</span><strong>{open} open · {state.inView.length - open} reviewed</strong></div>
+      <ResetMarksButton count={Object.keys(state.marks).length} onReset={state.clearMarks} />
       <button type="button" className="review-icon-button" aria-pressed={state.showPins} onClick={() => state.setShowPins(!state.showPins)}
         title={state.showPins ? "Hide issue markers on the ad" : "Show issue markers on the ad"}>{state.showPins ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}<span className="sr-only">Show issue markers</span></button>
     </div>

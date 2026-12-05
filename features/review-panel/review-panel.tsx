@@ -39,7 +39,7 @@ export function ReviewPanel({ state, sizeCount, layerIndex, onOpenFinding, onOpe
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
-      if (event.target instanceof HTMLElement && event.target.closest("input, select, textarea, [contenteditable='true'], [role='dialog'], [role='menu']")) return;
+      if (event.target instanceof HTMLElement && event.target.closest("input, select, textarea, [contenteditable='true'], [role='dialog'], [role='alertdialog'], [role='menu']")) return;
       const key = KEYS[event.key.toLowerCase()];
       if (!key) return;
       event.preventDefault();

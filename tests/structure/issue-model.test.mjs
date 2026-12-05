@@ -10,7 +10,7 @@ function load(path) {
   return loaded.exports;
 }
 const { buildIssues, filterIssues, countBuckets, getIssueFacets } = load("features/findings/issue-model.ts");
-const { parseReviewMarks, reviewProgress, reviewReport, reviewMarksStorageKey } = load("features/findings/review-marks.ts");
+const { parseReviewMarks, reviewProgress, reviewReport, reviewMarksStorageKey, saveReviewMarks } = load("features/findings/review-marks.ts");
 const { diffWords } = load("features/findings/word-diff.ts");
 
 const SIZES = ["970x250", "300x600", "300x250"];
@@ -84,6 +84,17 @@ test("review marks parse safely and progress counts only Must fix and Check", ()
   assert.equal(report.issues.length, 3);
   assert.equal(report.issues[0].mark, "to-designer");
   assert.equal(reviewMarksStorageKey("a.zip", 10), "tqa:review-marks:v1:a.zip:10");
+});
+
+test("saving no marks removes the package entry; storage errors are reported, not thrown", () => {
+  const store = new Map();
+  const storage = { setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
+  assert.equal(saveReviewMarks(storage, "k", { a: "intentional" }), true);
+  assert.equal(store.get("k"), '{"a":"intentional"}');
+  assert.equal(saveReviewMarks(storage, "k", {}), true);
+  assert.equal(store.has("k"), false, "Reset marks leaves no empty record behind");
+  const full = { setItem() { throw new Error("QuotaExceededError"); }, removeItem() {} };
+  assert.equal(saveReviewMarks(full, "k", { a: "to-designer" }), false);
 });
 
 test("word diff highlights only the changed words", () => {

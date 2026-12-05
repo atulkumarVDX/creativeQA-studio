@@ -1523,3 +1523,17 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 **Validation:** `tests/structure/review-panel.test.mjs` (8 tests: numbering, view filter, count pins and reviewed state, Single-view pins, jump target and state label, J/K and next-open queue, layer description, bridge source). Browser-checked with IONIS Tryngolza, Natera Signatera and Dotter-Vivarin: summary → Main Unit selection, jump to tab/slide with scroll, pin outline, Single-view filtering, I/D marking from the panel and from inside the preview, reviewed pins grey, Component picking (CTA, client logo). Full suite 379 tests, 376 pass; failing: the two open render-tree items (D156) and `punctuation-grammar` (harper.js cannot load its wasm from a path containing a space; environment).
 
 **Not verified:** a count pin in the browser (none of the three packages has two issues on one element; covered by unit test); dark theme by eye.
+
+## D159 — [Findings] Reset marks for the open package (2026-12-05)
+
+**Evidence (confirmed):** Review marks persist per package version in `localStorage` (D155). Natera showed 24 of 24 issues reviewed from marks left by earlier testing in the same browser, and the app offered no way to clear them except toggling each mark off. Storage size is not a concern: one package version is about 1–1.5 KB of marks; 6 creatives × 8 revisions is about 50–75 KB of a roughly 5 MB browser budget, and the app reads one entry per package open.
+
+**Decision (user-approved, 2026-12-05):**
+- The review panel header gets **Reset marks**, which clears all marks of the open package after a confirmation dialog. Other packages are untouched; findings are unchanged.
+- Rejected: clearing history automatically once every issue is marked (a fully marked package is the state worth keeping, and a mark is a decision, not proof of a fix); capping history at two versions per creative with a prompt at upload (asks for a storage decision when review starts, for a problem reviewers do not feel).
+- Not built for now: an app-wide **Clear review history** action, and automatic cleanup. If cleanup is added later it should run only when stored data passes about 70% of the browser budget, removing the least recently opened entries and never the open package.
+- Saving an empty set of marks removes the package's entry (`saveReviewMarks`), so a reset or un-marking the last issue leaves no empty record.
+
+**Versioning:** patch build 7.20.1 (user choice). The preview HTML carries 7.20.0 forward with only `PREVIEW_BUILD` updated.
+
+**Validation:** `tests/structure/issue-model.test.mjs` adds a test for `saveReviewMarks` (writes marks, removes the entry when empty, reports a full or blocked storage instead of throwing). Browser-checked with Natera Signatera and IONIS Tryngolza: the dialog lists the mark count ("Reset 1 review mark?" singular), review keys are ignored while it is open, Cancel keeps the marks, Reset removes the stored entry and shows 0 reviewed, the button is then disabled, and the other package's marks are kept. Full suite 380 tests, 377 pass; failing: the two open render-tree items (D156) and `punctuation-grammar` (environment, D158).

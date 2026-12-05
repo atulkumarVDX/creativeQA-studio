@@ -22,6 +22,21 @@ export function parseReviewMarks(raw: string | null): ReviewMarks {
   }
 }
 
+/**
+ * Save a package's marks; with none left the entry is removed, so a reset
+ * package does not keep an empty record. Storage errors (full or blocked)
+ * are reported, not thrown: the marks then live for this visit only.
+ */
+export function saveReviewMarks(storage: Pick<Storage, "setItem" | "removeItem">, key: string, marks: ReviewMarks) {
+  try {
+    if (Object.keys(marks).length) storage.setItem(key, JSON.stringify(marks));
+    else storage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Progress over the issues that need a decision (Must fix and Check). */
 export function reviewProgress(issues: FindingIssue[], marks: ReviewMarks) {
   const actionable = issues.filter(issue => issue.bucket !== "fyi");
