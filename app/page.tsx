@@ -36,6 +36,9 @@ import { filterAssets } from "@/features/findings/finding-view-model";
 import { BUCKET_OF, buildIssues, countBuckets, filterIssues, getIssueFacets, type IssueFilters } from "@/features/findings/issue-model";
 import { reviewMarksStorageKey, reviewProgress, reviewReport } from "@/features/findings/review-marks";
 import { useReviewMarks } from "@/features/findings/use-review-marks";
+import { buildLayerIndex } from "@/features/component-inspector/describe-layer";
+import { ReviewPanel } from "@/features/review-panel/review-panel";
+import { useReviewPanel } from "@/features/review-panel/use-review-panel";
 
 type Theme = "dark" | "light";
 const ALL_ISSUES: IssueFilters = { query: "", bucket: "all", category: "all", tab: "all", size: "all" };
@@ -245,6 +248,21 @@ export default function Home() {
     setActiveTab("preview");
     window.setTimeout(() => iframeRef.current?.contentWindow?.postMessage({ type: "tqa:focus-finding", token: BRIDGE_TOKEN, finding }, "*"), 0);
   };
+  const layerIndex = useMemo(() => buildLayerIndex(feedbackPackageData?.exportData.rawLayers), [feedbackPackageData]);
+  const reviewPanel = useReviewPanel({
+    iframeRef,
+    bridgeToken: BRIDGE_TOKEN,
+    active: Boolean(summary) && activeTab === "preview",
+    issues,
+    marks: reviewMarks,
+    setMark: setReviewMark,
+    onOpenFinding: focusFinding,
+  });
+  const reviewIssue = (issueId: string | null) => {
+    setActiveTab("preview");
+    const target = issueId ?? reviewPanel.numbered.find(issue => !reviewMarks[issue.id])?.id;
+    if (target) reviewPanel.openIssue(target);
+  };
   const showSeverityFindings = (nextSeverity: Severity) => {
     setIssueFilters({ ...ALL_ISSUES, bucket: BUCKET_OF[nextSeverity] });
     setActiveTab("findings");
@@ -346,7 +364,8 @@ export default function Home() {
             findings={summary.findings}
             marks={reviewMarks}
             onFiltersChange={changes => setIssueFilters(current => ({ ...current, ...changes }))}
-            onMark={setReviewMark}
+            onReviewIssue={reviewIssue}
+            onDownloadReport={downloadReport}
             onFocusFinding={focusFinding}
             onOpenSize={openMainUnit}
           />}
@@ -370,7 +389,9 @@ export default function Home() {
           </div>}
 
           {activeTab === "teasers" && teaserWorkflow.teaserMedia && <div role="tabpanel"><TeaserPreview artboards={summary.artboards} media={teaserWorkflow.teaserMedia} layouts={teaserWorkflow.teaserLayouts} generationStatus={teaserWorkflow.teaserGenerationStatus} onOpen={openMainUnit} /></div>}
-          {activeTab === "preview" && <div role="tabpanel" className="preview-content"><div className="preview-placeholder" /></div>}
+          {activeTab === "preview" && <div role="tabpanel" className="preview-content"><div className="preview-placeholder" />
+            <ReviewPanel state={reviewPanel} sizeCount={summary.artboards.length} layerIndex={layerIndex} onOpenFinding={focusFinding} onOpenSize={openMainUnit} />
+          </div>}
         </div>
       ) : null}
 

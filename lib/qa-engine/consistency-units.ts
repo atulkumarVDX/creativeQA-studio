@@ -23,7 +23,8 @@ export type CopyUnit = {
 
 type StyleRange = NonNullable<NonNullable<Layer["textKey"]>["textStyleRange"]>[number];
 
-function dominantStyle(layer: Layer) {
+/** The text style covering the most characters of a text layer. */
+export function dominantStyle(layer: Layer) {
   const ranges = layer.textKey?.textStyleRange || [];
   let best: StyleRange | undefined;
   let bestLength = -1;
@@ -40,7 +41,8 @@ function channel(value: unknown) {
   return Math.round(Math.max(0, Math.min(255, number <= 1 && !Number.isInteger(number) ? number * 255 : number)));
 }
 
-function styleColor(style: Record<string, unknown>) {
+/** A text style's colour as #RRGGBB, or "" when it has none. */
+export function styleColor(style: Record<string, unknown>) {
   const color = style.color as Record<string, unknown> | undefined;
   if (!color) return "";
   const channels = [color.red ?? color.redFloat, color.grain ?? color.green ?? color.greenFloat, color.blue ?? color.blueFloat].map(channel);

@@ -176,6 +176,9 @@ test('iframe bridge answers late readiness pings and creates package events in i
   const mapBridgeAst = parse(mapBridgeModule, { sourceType: 'module', plugins: ['typescript'] });
   const declaration = pageAst.program.body.find(node => node.type === 'ExportNamedDeclaration' && node.declaration?.id?.name === 'buildPreviewBridgeScript');
   const mapDeclaration = mapBridgeAst.program.body.find(node => node.type === 'ExportNamedDeclaration' && node.declaration?.id?.name === 'buildMapPreviewBridgeSource');
+  const pinBridgeModule = readFileSync(new URL('../../features/preview-bridge/issue-pin-bridge.ts', import.meta.url), 'utf8');
+  const pinBridgeAst = parse(pinBridgeModule, { sourceType: 'module', plugins: ['typescript'] });
+  const pinDeclaration = pinBridgeAst.program.body.find(node => node.type === 'ExportNamedDeclaration' && node.declaration?.id?.name === 'buildIssuePinBridgeSource');
   const listeners = new Map(), messages = [], dispatched = [], themeClicks = [], playbackCalls = [];
   const previewDataset = {};
   const input = { files: null, dispatchEvent(event) { dispatched.push(event.type); } };
@@ -193,7 +196,7 @@ test('iframe bridge answers late readiness pings and creates package events in i
         setBrowserActive(active) { playbackCalls.push(['browser', active]); },
       },
     },
-    document: { documentElement: { dataset: previewDataset }, getElementById(id) { return elements[id] || null; } },
+    document: { documentElement: { dataset: previewDataset }, getElementById(id) { return elements[id] || null; }, addEventListener() {} },
     File: class { constructor(parts, name, options) { this.parts = parts; this.name = name; this.type = options.type; } },
     Event: class { constructor(type) { this.type = type; } },
     DataTransfer: class { constructor() { this.files = []; this.items = { add: file => this.files.push(file) }; } },
@@ -206,7 +209,11 @@ test('iframe bridge answers late readiness pings and creates package events in i
     mapBridgeModule.slice(mapDeclaration.start, mapDeclaration.end).replace(/^export\s+/, ''),
     { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2020 } },
   ).outputText;
-  vm.runInContext(mapBridgeBuilder + '\n' + bridgeBuilder + '\nwindow.testBridge = buildPreviewBridgeScript(BRIDGE_TOKEN);', frame);
+  const pinBridgeBuilder = ts.transpileModule(
+    pinBridgeModule.slice(pinDeclaration.start, pinDeclaration.end).replace(/^export\s+/, ''),
+    { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2020 } },
+  ).outputText;
+  vm.runInContext(mapBridgeBuilder + '\n' + pinBridgeBuilder + '\n' + bridgeBuilder + '\nwindow.testBridge = buildPreviewBridgeScript(BRIDGE_TOKEN);', frame);
   const bridgeJs = frame.window.testBridge.replace(/^\s*<script>/, '').replace(/<\/script>\s*$/, '');
   vm.runInContext(bridgeJs, frame);
   const notify = listeners.get('message');

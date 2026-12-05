@@ -658,7 +658,7 @@ html[data-theme="light"] .asset-status.error { color: #b42336; border-color: #dc
 .asset-status.warning { color: #ffc95c; border-color: #8c6a26; }
 html[data-theme="light"] .asset-status.warning { color: #805600; border-color: #ac852f; }
 
-/* Findings v2 (7.19.0): triage buckets, merged issue cards, size matrix. */
+/* Findings (7.19.0 buckets and size matrix; 7.20.0 one-line issue rows and shared issue detail). */
 .issue-buckets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
 .issue-bucket { display: grid; gap: 2px; padding: 12px 16px; border: 1px solid #27303a; background: #0e1217; color: #d9e4eb; text-align: left; cursor: pointer; }
 .issue-bucket span { font-size: 13px; color: #98a4af; }
@@ -678,12 +678,30 @@ html[data-theme="light"] .asset-status.warning { color: #805600; border-color: #
 .issue-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
 .issue-filters .search-field { flex: 1 1 280px; }
 .issue-list { display: grid; gap: 10px; }
-.issue-card { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding: 16px; border: 1px solid #27303a; background: #0e1217; }
-.issue-card.reviewed { opacity: .72; }
-.issue-card.error .finding-icon { color: #ff777d; } .issue-card.warning .finding-icon { color: #ffc95c; } .issue-card.info .finding-icon { color: #73c8ff; }
-.issue-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.issue-heading > strong { font-size: 16px; line-height: 1.4; }
-.issue-card.error .issue-heading > strong { color: #ff777d; } .issue-card.warning .issue-heading > strong { color: #ffc95c; }
+.findings-title { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.findings-title-actions { display: flex; gap: 8px; }
+.findings-title-actions button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid #35434e; border-radius: 6px; background: transparent; color: #c6d0d8; font-size: 13px; cursor: pointer; }
+.findings-title-actions button svg { width: 14px; height: 14px; }
+.findings-title-actions .findings-primary { border-color: #a9dce6; background: #a9dce6; color: #07151a; }
+.issue-rows { display: grid; border: 1px solid #27303a; background: #0e1217; }
+.issue-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 0; border-bottom: 1px solid #1d252e; background: transparent; color: #d9e4eb; font-size: 13px; text-align: left; cursor: pointer; }
+.issue-row:hover { background: #131920; }
+.issue-row.selected { background: #16202a; }
+.issue-row:focus-visible { outline: 2px solid #73d8ff; outline-offset: -2px; }
+.issue-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.issue-row.reviewed .issue-row-title { color: #76828d; text-decoration: line-through; }
+.issue-row-meta { color: #87949f; font-size: 11px; white-space: nowrap; }
+.issue-row-mark { padding: 1px 7px; border-radius: 8px; background: rgba(120, 245, 207, .14); color: #9ef2d6; font-size: 11px; white-space: nowrap; }
+.issue-row-mark.to-designer { background: rgba(115, 200, 255, .14); color: #b8dcff; }
+.issue-number { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #1d252e; color: #98a4af; font: 600 10px/1 var(--font-sans); }
+.issue-number.error { background: #d92d3a; color: #fff; } .issue-number.warning { background: #f5b524; color: #3a2600; }
+.issue-number.info { width: 8px; height: 8px; margin: 0 6px; background: #73c8ff; }
+.issue-row.reviewed .issue-number { background: #4b5761; color: #e6ecf0; }
+.issue-detail { display: grid; gap: 4px; }
+.issue-fyi-item .issue-detail { padding: 12px 16px 14px; border-bottom: 1px solid #1d252e; }
+.issue-heading { display: flex; align-items: center; gap: 8px; }
+.issue-heading > strong { flex: 1; font-size: 15px; line-height: 1.4; }
+.issue-detail.error .issue-heading > strong { color: #ff777d; } .issue-detail.warning .issue-heading > strong { color: #ffc95c; }
 .issue-meta { color: #87949f; font-size: 12px; }
 .issue-message { margin: 6px 0 0; color: #a4afb9; font-size: 14px; line-height: 1.45; }
 .issue-comparison { display: grid; gap: 4px; margin-top: 8px; }
@@ -701,7 +719,7 @@ html[data-theme="light"] .asset-status.warning { color: #805600; border-color: #
 .issue-size-details ul { margin: 6px 0 0; padding-left: 18px; }
 .issue-size-details strong { margin-right: 6px; font: 11px var(--font-mono); color: #d9e4eb; }
 .issue-evidence { display: block; margin-top: 8px; color: #76828d; }
-.issue-card .finding-fix { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; color: #d6e2e1; font-size: 14px; }
+.issue-detail .finding-fix { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; color: #d6e2e1; font-size: 14px; }
 .issue-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .issue-actions button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid #35434e; border-radius: 6px; background: transparent; color: #c6d0d8; font-size: 13px; cursor: pointer; }
 .issue-actions button svg { width: 14px; height: 14px; }
@@ -725,11 +743,21 @@ html[data-theme="light"] .asset-status.warning { color: #805600; border-color: #
 .size-matrix td.missing button { color: #ff777d; background: rgba(255, 107, 107, .12); }
 .size-matrix-legend { margin: 0; color: #76828d; font-size: 12px; }
 @media (max-width: 720px) { .issue-buckets { grid-template-columns: 1fr; } .issue-diff-label { display: block; } }
-html[data-theme="light"] .issue-bucket, html[data-theme="light"] .issue-card, html[data-theme="light"] .size-matrix { border-color: #d4dee3; background: #fff; color: #26343a; }
-html[data-theme="light"] .issue-bucket.fix strong, html[data-theme="light"] .issue-card.error .issue-heading > strong, html[data-theme="light"] .issue-card.error .finding-icon { color: #b42332; }
-html[data-theme="light"] .issue-bucket.check strong, html[data-theme="light"] .issue-card.warning .issue-heading > strong, html[data-theme="light"] .issue-card.warning .finding-icon { color: #805600; }
-html[data-theme="light"] .issue-bucket.fyi strong, html[data-theme="light"] .issue-card.info .finding-icon { color: #166996; }
-html[data-theme="light"] .issue-message, html[data-theme="light"] .issue-diff, html[data-theme="light"] .size-matrix tbody th, html[data-theme="light"] .issue-actions button, html[data-theme="light"] .issue-card .finding-fix { color: #34434b; }
+html[data-theme="light"] .issue-bucket, html[data-theme="light"] .issue-rows, html[data-theme="light"] .size-matrix { border-color: #d4dee3; background: #fff; color: #26343a; }
+html[data-theme="light"] .issue-bucket.fix strong, html[data-theme="light"] .issue-detail.error .issue-heading > strong { color: #b42332; }
+html[data-theme="light"] .issue-bucket.check strong, html[data-theme="light"] .issue-detail.warning .issue-heading > strong { color: #805600; }
+html[data-theme="light"] .issue-bucket.fyi strong { color: #166996; }
+html[data-theme="light"] .issue-message, html[data-theme="light"] .issue-diff, html[data-theme="light"] .size-matrix tbody th, html[data-theme="light"] .issue-actions button, html[data-theme="light"] .issue-detail .finding-fix { color: #34434b; }
+html[data-theme="light"] .issue-row { border-color: #e3eaee; color: #26343a; }
+html[data-theme="light"] .issue-row:hover { background: #f5f8fa; } html[data-theme="light"] .issue-row.selected { background: #eaf2f6; }
+html[data-theme="light"] .issue-row.reviewed .issue-row-title, html[data-theme="light"] .issue-row-meta { color: #60717c; }
+html[data-theme="light"] .issue-row-mark { background: #dff5ec; color: #0d5e45; } html[data-theme="light"] .issue-row-mark.to-designer { background: #e3efff; color: #0c4a8a; }
+html[data-theme="light"] .issue-number { background: #e3eaee; color: #4b5b65; }
+html[data-theme="light"] .issue-number.error { background: #d92d3a; color: #fff; } html[data-theme="light"] .issue-number.warning { background: #f5b524; color: #3a2600; }
+html[data-theme="light"] .issue-row.reviewed .issue-number { background: #9aa8b1; color: #fff; }
+html[data-theme="light"] .issue-fyi-item .issue-detail { border-color: #e3eaee; }
+html[data-theme="light"] .findings-title-actions button { border-color: #c7d3d9; color: #34434b; }
+html[data-theme="light"] .findings-title-actions .findings-primary { border-color: #0c7698; background: #0c7698; color: #fff; }
 html[data-theme="light"] .issue-diff.actual mark { background: #fde8e8; color: #8f1c28; }
 html[data-theme="light"] .issue-diff.expected mark { background: #dff5ec; color: #0d5e45; }
 html[data-theme="light"] .issue-size-chip.affected { border-color: #f0b8bd; color: #8f1c28; }

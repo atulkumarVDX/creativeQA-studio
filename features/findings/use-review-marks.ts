@@ -16,7 +16,8 @@ export function useReviewMarks(storageKey: string | null) {
     setState(current => {
       const base = current.key === storageKey ? current.marks : readStorage(storageKey);
       const next = { ...base };
-      if (mark && next[issueId] !== mark) next[issueId] = mark; else delete next[issueId];
+      // Set exactly what was asked (null clears), so a repeated call is harmless.
+      if (mark) next[issueId] = mark; else delete next[issueId];
       if (storageKey) {
         try { window.localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* storage full or blocked: keep in memory */ }
       }
