@@ -1533,6 +1533,7 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 - Rejected: clearing history automatically once every issue is marked (a fully marked package is the state worth keeping, and a mark is a decision, not proof of a fix); capping history at two versions per creative with a prompt at upload (asks for a storage decision when review starts, for a problem reviewers do not feel).
 - Not built for now: an app-wide **Clear review history** action, and automatic cleanup. If cleanup is added later it should run only when stored data passes about 70% of the browser budget, removing the least recently opened entries and never the open package.
 - Saving an empty set of marks removes the package's entry (`saveReviewMarks`), so a reset or un-marking the last issue leaves no empty record.
+- **Marker toggle fix (same build, user-approved 2026-12-05):** hiding issue markers with the eye toggle left the selected issue's element outline (`tqa-pin-target`) on the ad, because `drawPins()` placed it without checking `pinState.visible`. It now follows the toggle like the pins. Component picking boxes (`tqa-inspect-box`) and the always-on text-QA outlines (D042) are not issue markers and stay. Selecting an issue while markers are hidden still scrolls to its element, without an outline.
 
 **Versioning:** patch build 7.20.1 (user choice). The preview HTML carries 7.20.0 forward with only `PREVIEW_BUILD` updated.
 

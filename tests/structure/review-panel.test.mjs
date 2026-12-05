@@ -138,6 +138,7 @@ test("the pin bridge parses, finds layers by rendered id and never changes packa
   assert.match(source, /tqa:pin-select/);
   assert.match(source, /tqa:inspect-layer/);
   assert.match(source, /elementFromPoint/, "pins under preview chrome are hidden");
+  assert.match(source, /if \(pinState\.visible\) targets\.forEach/, "hiding markers also removes the selected element's outline");
   assert.doesNotMatch(source, /fileInputZip|export\.json/);
   const script = buildPreviewBridgeScript("token-x");
   assert.match(script, /if \(handleIssuePinMessage\(event\.data\)\) return;/);

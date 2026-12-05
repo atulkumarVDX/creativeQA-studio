@@ -163,7 +163,7 @@ export function buildIssuePinBridgeSource(): string {
       }
     }
     for (const node of pinNodes.values()) if (!shown.has(node)) node.remove();
-    targets.forEach(target => target.box && placeBox(layer, "tqa-pin-target", target.box));
+    if (pinState.visible) targets.forEach(target => target.box && placeBox(layer, "tqa-pin-target", target.box));
     if (stageWrap && pinState.inspect && hoverElement && stageWrap.contains(hoverElement)) {
       const box = visibleBox(renderedBox(hoverElement), stageWrap);
       if (box) placeBox(layer, "tqa-inspect-box", box);
