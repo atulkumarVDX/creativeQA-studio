@@ -24,6 +24,13 @@ const compiledPreviewBridge = ts.transpileModule(readFileSync("features/preview-
 const previewBridgeModule = { exports: {} };
 new Function("exports", "module", "require", compiledPreviewBridge)(previewBridgeModule.exports, previewBridgeModule, specifier => {
   if (specifier === "@/features/preview-bridge/map-preview-bridge") return mapBridgeModule.exports;
+  if (specifier === "@/features/preview-bridge/issue-pin-bridge") {
+    const pinBridgeModule = { exports: {} };
+    new Function("exports", "module", ts.transpileModule(readFileSync("features/preview-bridge/issue-pin-bridge.ts", "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+    }).outputText)(pinBridgeModule.exports, pinBridgeModule);
+    return pinBridgeModule.exports;
+  }
   throw new Error(`Unexpected preview bridge import: ${specifier}`);
 });
 

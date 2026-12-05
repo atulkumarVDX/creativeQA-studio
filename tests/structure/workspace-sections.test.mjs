@@ -21,16 +21,19 @@ test("workspace page delegates Overview, Findings, and Assets rendering to featu
   assert.match(page, /filteredAssets = useMemo\(\(\) => filterAssets/);
 });
 
-test("Findings section lists merged issues with typed callbacks and review marks", () => {
-  const card = readFileSync("features/findings/issue-card.tsx", "utf8");
+test("Findings section summarises merged issues and opens them in Main Unit", () => {
+  const detail = readFileSync("features/findings/issue-detail.tsx", "utf8");
   assert.match(findings, /export type FindingsSectionProps = \{/);
   assert.match(findings, /onFiltersChange: \(filters: Partial<IssueFilters>\) => void/);
   assert.match(findings, /onFocusFinding: \(finding: Finding\) => void/);
+  assert.match(findings, /onReviewIssue: \(issueId: string \| null\) => void/);
+  assert.match(findings, /onSelect=\{\(\) => onReviewIssue\(issue\.id\)\}/);
   assert.match(findings, /onChange=\{event => onFiltersChange\(\{ query: event\.target\.value \}\)\}/);
   assert.match(findings, /No matching issues/);
   assert.match(findings, /<SizeMatrix /);
-  assert.match(card, /onClick=\{\(\) => target \? onFocusFinding\(target\) : onOpenSize\(size\)\}/);
-  assert.match(card, /aria-pressed=\{mark === value\}/);
+  assert.match(page, /onReviewIssue=\{reviewIssue\}/);
+  assert.match(detail, /onClick=\{\(\) => target \? onOpenFinding\(target\) : onOpenSize\(size\)\}/);
+  assert.match(detail, /aria-pressed=\{mark === value\}/);
 });
 
 test("Overview and Assets retain their navigation, summaries, and inventory controls", () => {

@@ -1505,3 +1505,21 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 **Validation:** 7.19.0 release built; the renderer started from the extracted archive and `/health` reported `7.19.0`. Typecheck passes; test suite 356 tests, 354 pass, 2 fail (the open render-tree item in D156, unrelated).
 
 **Not verified:** the Nginx container, HTTPS routing and gzip responses (Docker Desktop could not start on the build Mac; first run is on the VM), CTV/OTT renders through the VM, and Notion feedback from the new origin. The current 7.15.7 release folder stays on the VM for rollback.
+
+## D158 — [Findings] Review panel with pins over the ad; Findings becomes a summary (2026-12-05)
+
+**Evidence (confirmed):** With merged issues (D155) the Findings page still showed every issue as a full card (IONIS: 2 Must fix, 14 Check, 29 FYI), so a reviewer read a long page away from the ad and had to jump to Main Unit per card to see the element. Design review tools (Figma comments, Markup.io, Pastel, Linear triage) put numbered markers on the artwork and a detail panel beside it, with keyboard triage.
+
+**Decision (user-approved mockup, 2026-12-05):** a mix of a detail panel with keyboard triage (concept A) and numbered pins on the ad (concept B).
+- Main Unit gets a right-side **review panel** with **Findings** and **Component** tabs, collapsible to a rail. Findings follow the view: Compare shows issues on sizes on screen plus package-level issues; Single view shows only that size's issues.
+- Must fix and Check issues are numbered once per package and pinned on their element in the preview; several issues on one element **merge into one count pin** ("1 +2"). Issues on a tab or slide not on screen get a **jump link** in the panel that switches the preview there. FYI is not pinned.
+- Triage keys J/K/I/D/Esc. I and D set marks rather than toggle (`setMark` no longer toggles), so a repeated key cannot undo a mark; the Intentional / To designer buttons still toggle.
+- The Findings page **stays as a summary** (counts, progress, filters, size matrix, report); rows open Main Unit with the issue selected. This replaces the full issue cards of D155 (marked cards dimmed → reviewed rows and pins grey).
+- The **Component** tab is **read-only** first: picks a layer in the preview and shows its export properties and issues. Editing is out of scope.
+- Generic: pins locate elements only by the rendered `data-structure-layer-id` and the finding's artboard; nothing is keyed to a package. The preview bridge (`features/preview-bridge/issue-pin-bridge.ts`) only draws an overlay and reads preview controls; it never changes package data.
+
+**Versioning:** minor build 7.20.0 (user choice). The preview HTML carries 7.19.0 forward with only `PREVIEW_BUILD` updated; all changes are host-side plus the injected bridge.
+
+**Validation:** `tests/structure/review-panel.test.mjs` (8 tests: numbering, view filter, count pins and reviewed state, Single-view pins, jump target and state label, J/K and next-open queue, layer description, bridge source). Browser-checked with IONIS Tryngolza, Natera Signatera and Dotter-Vivarin: summary → Main Unit selection, jump to tab/slide with scroll, pin outline, Single-view filtering, I/D marking from the panel and from inside the preview, reviewed pins grey, Component picking (CTA, client logo). Full suite 379 tests, 376 pass; failing: the two open render-tree items (D156) and `punctuation-grammar` (harper.js cannot load its wasm from a path containing a space; environment).
+
+**Not verified:** a count pin in the browser (none of the three packages has two issues on one element; covered by unit test); dark theme by eye.

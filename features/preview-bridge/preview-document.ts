@@ -1,4 +1,5 @@
 import { buildMapPreviewBridgeSource } from "@/features/preview-bridge/map-preview-bridge";
+import { buildIssuePinBridgeSource } from "@/features/preview-bridge/issue-pin-bridge";
 export function buildPreviewBridgeScript(bridgeToken: string): string {
   return (String.raw`
 <script>
@@ -10,8 +11,10 @@ export function buildPreviewBridgeScript(bridgeToken: string): string {
   const documentId = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
   const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
   ${buildMapPreviewBridgeSource()}
+  ${buildIssuePinBridgeSource()}
   window.addEventListener("message", async (event) => {
     if (!event.data || event.data.token !== "__TQA_BRIDGE_TOKEN__") return;
+    if (handleIssuePinMessage(event.data)) return;
     if (event.data.type === "tqa:map-config") {
       handleMapConfig(event.data.config);
       return;
