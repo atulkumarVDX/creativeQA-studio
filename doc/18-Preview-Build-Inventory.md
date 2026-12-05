@@ -1,13 +1,13 @@
 # Preview Build Inventory
 
 **Runtime pointer:** `preview/current-preview.ts`
-**Inventory date:** 2026-12-05
+**Inventory date:** 2026-12-06
 
 The current CTV/OTT design and technical contract is [CTV/OTT Consolidated Spec](CTV-OTT-Consolidated-Spec.md). Version numbers below identify both the embedded HTML and companion renderer; an HTML-only comparison cannot establish motion parity.
 
 ## Runtime and archive policy
 
-QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.20.1`) and the comparison builds `7.20.0`, `7.19.0` and `7.17.9`. 7.16.14 through 7.17.8 are stored under `preview/archive/`; older HTML builds were removed in commit `42d40d4` and remain in Git history. Regression tests read the current build through `tests/helpers/current-preview.mjs`, not archived files (D156); archived builds are kept for manual comparison only.
+QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.21.0`) and the comparison builds `7.20.1`, `7.20.0`, `7.19.0` and `7.17.9`. 7.16.14 through 7.17.8 are stored under `preview/archive/`; older HTML builds were removed in commit `42d40d4` and remain in Git history. Regression tests read the current build through `tests/helpers/current-preview.mjs`, not archived files (D156); archived builds are kept for manual comparison only.
 
 “Unique” below means the complete HTML has a content hash not shared by another inventoried build after normalizing only the `const PREVIEW_BUILD = "…"` declaration. It is a byte-level implementation distinction, not a claim that every difference is behaviorally meaningful.
 
@@ -15,7 +15,8 @@ QA Studio imports only the source named by `preview/current-preview.ts`. The act
 
 | Filename | Bytes | Declared build | Location | Role |
 |---|---:|---:|---|---|
-| `turbo-preview-7.20.1.html` | 745,359 | 7.20.1 | `preview/` | Current PATCH on `fix/reset-marks`. Carries 7.20.0 forward with only `PREVIEW_BUILD` updated; the host adds Reset marks for the open package in the review panel (D159). |
+| `turbo-preview-7.21.0.html` | 746,859 | 7.21.0 | `preview/` | Current MINOR. Carries 7.20.1 forward; `button-jump*` layers (for example the mobile-expandable tab-1 down arrow) are painted from their PNG and select the tab named by `[tabComponent-N]` on click or Enter (D160). |
+| `turbo-preview-7.20.1.html` | 745,359 | 7.20.1 | `preview/` | Retained PATCH on `fix/reset-marks`. Carries 7.20.0 forward with only `PREVIEW_BUILD` updated; the host adds Reset marks for the open package in the review panel (D159). |
 | `turbo-preview-7.20.0.html` | 745,359 | 7.20.0 | `preview/` | Retained MINOR from `feature/review-panel` (merged to `main`). Carries 7.19.0 forward with only `PREVIEW_BUILD` updated; the host adds the Main Unit review panel (Findings and read-only Component tabs), numbered issue pins over the ad injected through the preview bridge, J/K/I/D triage, and turns the Findings page into a summary (D158). |
 | `turbo-preview-7.19.0.html` | 745,359 | 7.19.0 | `preview/` | Retained MINOR on `feature/findings-v2`. Carries 7.17.9 forward with `PREVIEW_BUILD` updated and the embedded structure-rule registry refreshed from `doc/layer-structure/rules.json` (D156); the host adds cross-size consistency checks, merged Findings issues with Must fix / Check / FYI, a size matrix and review marks (D155). To be rebased onto 7.18.0. |
 | `turbo-preview-7.17.9.html` | 745,294 | 7.17.9 | `preview/` | Retained PATCH. Carries 7.17.8 forward with only `PREVIEW_BUILD` updated; the companion renderer decodes still artwork once instead of every frame (frame-identical output), caps FFmpeg threads per stage (`TURBO_RENDER_THREADS`, default a quarter of the CPU threads), runs its subprocesses at lower priority (`TURBO_RENDER_NICENESS`, default 10), and encodes with libx264 preset `faster` instead of `medium` (D150). The app renders a package's CTV and OTT formats one after the other and cancels a replaced package's render, fixing the HTTP 429 failure of two-format packages introduced with the 7.17.8 render limit (D151). Cancelled renders stop their subprocesses immediately (SIGKILL) instead of after a 3 s grace that FFmpeg spent encoding (D150). |
@@ -134,7 +135,7 @@ The groups above were compared across the full file after normalizing only the b
 
 ## Cleanup disposition
 
-- **Runtime and quick-comparison retained:** `preview/turbo-preview-7.20.1.html`, `preview/turbo-preview-7.20.0.html`, `preview/turbo-preview-7.19.0.html`, `preview/turbo-preview-7.17.9.html`, and `preview/current-preview.ts`. The pointer selects 7.20.1.
+- **Runtime and quick-comparison retained:** `preview/turbo-preview-7.21.0.html`, `preview/turbo-preview-7.20.1.html`, `preview/turbo-preview-7.20.0.html`, `preview/turbo-preview-7.19.0.html`, `preview/turbo-preview-7.17.9.html`, and `preview/current-preview.ts`. The pointer selects 7.21.0.
 - **Archived after cleanup review (2026-12-05, after 7.20.1):** Builds 7.17.7 and 7.17.8 were moved to `preview/archive/` with user approval, not deleted. Their HTML is identical to 7.17.9 after normalizing `PREVIEW_BUILD`, and they had no runtime or test imports.
 - **Archived after cleanup review (2026-12-04, after 7.17.9):** Builds 7.17.5 and 7.17.6 were moved to `preview/archive/` with user approval, not deleted. They were outside the comparison window and had no runtime or test imports.
 - **Archived after cleanup review (2026-12-03, after 7.17.7):** Builds 7.17.3 and 7.17.4 were moved to `preview/archive/` with user approval, not deleted. They were outside the comparison window and had no runtime or test imports.

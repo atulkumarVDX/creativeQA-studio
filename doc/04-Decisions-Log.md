@@ -137,6 +137,8 @@ Explicitly tried excluding shapes by name (e.g. "frame", "isi") twice; both time
 
 `NEVER_RASTERIZED_NAME_PATTERNS` (`tabbuttons`, `navigation_bottom_border`, `navigation_preview*`, `button-jump*`, `playicon`, and `isi` as of 7.4.1) are interactive UI-chrome components that stay live/clickable in the real exported ad rather than being flattened to an image — confirmed against a real package that no PNG exists for these under any layer ID. These are legitimate smart objects (layerKind 5), so the exclusion must be by name, unlike the layerKind===4 shape skip.
 
+**Revised in 7.21.0 (D160):** `button-jump*` is no longer excluded. Every sample package checked ships a PNG for it, so the original "no PNG exists" evidence does not hold for that pattern. The other patterns are unchanged.
+
 ## D027 — [Video] Video source resolved via master's `videoPlaylist` folder naming convention (all versions)
 
 Each `videoPlaylist` entry is a layer literally named `"{videoId} : {videoFileName} [{posterSecondOffset}]"` (confirmed real example: `"v1 : video1.mp4 [0]"`). A `video [v1]` (or `video [v1, v2]`) marker layer resolves its first videoId against this map rather than guessing a filename from its own name.
@@ -1538,3 +1540,17 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 **Versioning:** patch build 7.20.1 (user choice). The preview HTML carries 7.20.0 forward with only `PREVIEW_BUILD` updated.
 
 **Validation:** `tests/structure/issue-model.test.mjs` adds a test for `saveReviewMarks` (writes marks, removes the entry when empty, reports a full or blocked storage instead of throwing). Browser-checked with Natera Signatera and IONIS Tryngolza: the dialog lists the mark count ("Reset 1 review mark?" singular), review keys are ignored while it is open, Cancel keeps the marks, Reset removes the stored entry and shows 0 reviewed, the button is then disabled, and the other package's marks are kept. Full suite 380 tests, 377 pass; failing: the two open render-tree items (D156) and `punctuation-grammar` (environment, D158).
+
+## D160 — [Rendering] Jump buttons render and open their target tab (2026-12-06)
+
+**Evidence (confirmed):** The down arrow on tab 1 of mobile expandable (`428x622`) creatives did not show in any package. It is the layer `button-jump1 [tabComponent-2]` (layerKind 5). The preview skipped it because D026 listed `button-jump*` as never rasterized. All 8 sample packages checked ship its PNG: Cosentyx DTC (only the `-2x` file), Cosentyx HCP, Ipsen, ipsen_new, Sanofi Alprolix, TRYPTYR (also `[tabComponent-3]`), 51294 Tryngolza and IONIS Tryngolza. The preview also had no click behavior for it; in production a click opens the referenced tab.
+
+**Decision (user-approved, 2026-12-06):**
+- `button-jump*` is removed from `NEVER_RASTERIZED_NAME_PATTERNS` (D026 revised). The layer paints like any image layer, including the existing `-2x` retry (D024) and mobile-expandable positioning.
+- `jumpTabFromLayerName()` reads `[tabComponent-N]` from the layer name. `markJumpButton()` runs in the image and shape paint paths (not inside `createStructuralMount`, which stays self-contained) and gives the element `data-jump-tab="tabN"`, `role="button"` and keyboard focus. The stage's existing click/Enter delegate selects that tab if the tab exists in the current controls. Other bracket targets render without a click.
+- Generic: keyed only to the `button-jump` naming convention, never to a package; applies to every size and to gallery slides that use the same pattern.
+
+**Versioning:** minor build 7.21.0 (user choice), from 7.20.1.
+
+**Validation:** `tests/structure/jump-button.test.mjs` covers the target parser, the removed exclusion and the click delegate. Browser-checked at 428x622 in Single view (2026-12-06): Cosentyx HCP, IONIS Tryngolza and Cosentyx DTC (`-2x` file only) show the tab-1 arrow and open tab 2 on click; TRYPTYR's tab-1 arrow opens tab 2 and its `rmGallery` slide arrow `[tabComponent-3]` opens tab 3. Full suite 381 pass; the 3 failing tests also fail on 7.20.1.
+

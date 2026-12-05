@@ -102,6 +102,7 @@ Review panel (D158): `features/findings/issue-pins.ts` numbers Must fix/Check is
 | `slideProgress` group or its direct `progressBar` / `circularBar` group | Requires `visible === true`; its dot marker is ignored. Hidden/missing visibility disables the subtree (D083). |
 | Name starts with `.` | Skipped entirely elsewhere (D023) |
 | Name matches never-rasterized patterns | Skipped (D026), except `playIcon`, `muteIcon`, or `unmuteIcon` within a visible `circularBar`, reconstructed from recovered production SVG paths (D034) |
+| Name starts with `button-jump` | Painted from its PNG; `[tabComponent-N]` in the name makes it a button that selects `tabN` (D160) |
 | Is a group layer (`layerSection === layerSectionStart`) | Recursed into, not rendered itself |
 | Name matches `video [id, ...]` and resolves via `videoPlaylist` | Rendered as `<video>` (D027) |
 | `layerKind === 4` (shape) | Rendered as a filled/bordered/shadowed `<div>` using exported per-corner radii through `getShapeBorderRadius()` (D066), or skipped if no fill data; a fill-less `circularBar/indicator` uses its exported path bounds and stroke width, colour, opacity and alignment (D084; legacy fallback D033) |
@@ -229,9 +230,10 @@ GALLERY_ARROW_COMPONENTS = {rmgallery, colorpickergallery, hotspotgallery, stati
 IGNORED_ARTBOARD_PATTERN = /^(master|ctv|ott|ctvott)/i
 NO_EXPORT_PREFIX         = "."
 NEVER_RASTERIZED_NAME_PATTERNS = [tabbuttons, navigation_bottom_border,
-                                   navigation_preview*, button-jump*, playicon,
+                                   navigation_preview*, playicon,
                                    muteicon, unmuteicon
                                    (+ isi — 7.4.1 only)]
+                                   // button-jump* removed in 7.21.0 (D160)
 PSD_SYNC_MAX_CANDIDATES   = 5     // recovered production limit (D031)
 PSD_SYNC_MAX_WIDTH_STEP_PX = 10   // recovered production cap (D031)
 // circularBar indicator is an SVG 1px source-bounds stroke (D033)
