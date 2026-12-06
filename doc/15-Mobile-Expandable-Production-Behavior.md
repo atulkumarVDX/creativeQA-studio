@@ -266,6 +266,24 @@ and alternate content is selected through the same tab buttons used by the
 other artboards. Tab selection must not be replaced with a scrollable creative
 or an internal vertical scroller.
 
+**Production scroll evidence (Showcase `#old9pA/16`, Vivarin, 2026-12-06).**
+Confirmed in the expanded 375×622 creative inside the Showcase device skin:
+
+- all tabs form one vertical stack that scrolls continuously under a fixed
+  header (logo and close control); there is no snapping, and a partial wheel
+  scroll rests between tabs;
+- the next tab's header bar is visible at the bottom of the first screen;
+- once the last tab docks under the header, further scrolling moves nested
+  scrollers inside it (the retailer list);
+- the tab-1 down arrow (`button-jump1 [tabComponent-2]`) smooth-scrolls the
+  stack until tab 2 docks under the header.
+
+The preview keeps tab selection (7.21.0, D160: the arrow selects the target
+tab, which is the same end state without the scroll animation). An opt-in
+Scroll mode for focused `428x622` Preview is approved as a later build; until it
+ships, the policy above stands. Not yet measured: the exact first-screen offset
+of the next tab and the scroll easing.
+
 The current fixed-artboard preview change follows this policy: the browser
 viewport can scroll around the artboard instead of making the artboard itself
 responsive.
@@ -277,6 +295,29 @@ is a responsive component inside the clipped host: x=0, width=375, with its
 content scrolling vertically. Vertical video reflow follows §4.4: shift the
 qualifying sibling branch once, never individual leaves selected by a boundary
 test.
+
+### Device skin (7.22.0, D161)
+
+The Showcase draws the 375×622 creative inside a device skin: one 2× PNG
+(`showcase.vdx.tv/assets/iphone_x_bezel-KEzGMXTU.png`, 866×1706, SHA-256
+`bc15a4827bf12f6ef4b343b4c127a9279efe77b618f1fe3c2a59babe89c07316`) drawn at
+433×850 with `background-size: contain`, holding the status bar, URL bar
+(`creative.vdx.tv`) and Safari toolbar. The creative iframe sits at left 29,
+top 115 inside it.
+
+Focused (Single view) `428x622` Preview frames the creative the same way:
+
+- **Fit (375):** the production PNG, unmodified, at 433×850 with the screen
+  window at (29, 115).
+- **1× (428):** production has no 428 skin. Turbo uses the same PNG widened by
+  53px (486×850): columns that are uniform from top to bottom (x=198 and x=684
+  at 2×) are repeated, so the bezel, notch, URL text and home indicator keep
+  their size and stay centered; in the toolbar icon band the extra width is
+  spread across the four gaps between icons. Same screen offset.
+
+Compare mode, the layout audit and screenshot capture never draw the skin, so
+their geometry is unchanged. The skin is presentation only; it does not alter
+the 375 responsive rules in §4–§5.
 
 ## 8. Parity checklist for every mobile expandable state
 

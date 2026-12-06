@@ -1554,3 +1554,17 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 
 **Validation:** `tests/structure/jump-button.test.mjs` covers the target parser, the removed exclusion and the click delegate. Browser-checked at 428x622 in Single view (2026-12-06): Cosentyx HCP, IONIS Tryngolza and Cosentyx DTC (`-2x` file only) show the tab-1 arrow and open tab 2 on click; TRYPTYR's tab-1 arrow opens tab 2 and its `rmGallery` slide arrow `[tabComponent-3]` opens tab 3. Full suite 381 pass; the 3 failing tests also fail on 7.20.1.
 
+## D161 — [UI] Production device skin for mobile expandable Single view (2026-12-06)
+
+**Evidence (confirmed):** The production Showcase (`showcase.vdx.tv/cc/q/0/#old9pA/16`) shows the mobile expandable inside a device skin: `div.w-[433px].h-[850px]` with background `iphone_x_bezel-KEzGMXTU.png` (866×1706 PNG, 54,966 bytes, SHA-256 `bc15a482…c07316`) and the 375×622 creative iframe at left 29, top 115. The PNG already contains the status bar, URL bar and Safari toolbar. Production has no 428 skin. The same visit recorded the production scroll behavior (doc 15 §7).
+
+**Decision (user-approved, 2026-12-06):**
+- The production PNG is downloaded (user-approved) and embedded in the preview as a data URI, keeping the HTML self-contained.
+- Focused Single view frames `428x622` in the skin: Fit (375) uses the production PNG unmodified; 1× (428) uses a 486×850 variant built from the same PNG by repeating uniform columns (doc 15 "Device skin"). The user asked for a frame on both views.
+- `buildArtboardEl` takes `deviceSkin`, passed only from Single view's `paintCards`; `wrapInDeviceSkin()` places the existing screen element in the skin's screen window. Compare, layout audit and screenshot capture do not pass it, so their geometry is unchanged.
+- Production scroll (continuous stack under a fixed header) is **not** implemented here; an opt-in Scroll mode is approved for a later build. Doc 15 §7 policy stands until then.
+
+**Versioning:** minor build 7.22.0 (user choice), from 7.21.0.
+
+**Validation:** `tests/structure/device-skin.test.mjs` (5 tests: the 375 skin's hash and size, the 428 skin's size, screen window offset and scaling, unsupported sizes, Single-view-only use). Browser-checked with Cosentyx HCP (375 and 428, arrow still opens tab 2 inside the frame, Compare unframed), IONIS Tryngolza and Cosentyx DTC (375). Full suite 386 pass; the 3 failing tests also fail on 7.20.1.
+

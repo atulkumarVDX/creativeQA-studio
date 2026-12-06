@@ -240,6 +240,7 @@ PSD_SYNC_MAX_WIDTH_STEP_PX = 10   // recovered production cap (D031)
 UNDERLINE_EPSILON_PX     = 4 (index.html) / 2 (artifact_5 and current Artifact source)
 WIDE_BENTO_MIN_WIDTH     = 1988   // v7.6.0, single compare-layout breakpoint source (D038/D039)
 MOBILE_INSTREAM_DISPLAY_SCALE = 0.5 // v7.7.0, focused Preview presentation only (D043)
+MOBILE_EXPANDABLE_DEVICE_SKINS = {375: 433x850, 428: 486x850; screen at 29,115} // v7.22.0, Single view only (D161)
 TEXT_QA_ENABLED          = (?textQA=1) // gates full audit/badge, not baseline markers or panel (D042)
 ```
 
