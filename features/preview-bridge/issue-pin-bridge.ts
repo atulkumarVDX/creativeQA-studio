@@ -78,8 +78,15 @@ export function buildIssuePinBridgeSource(): string {
     const rect = element.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) return null;
     if (typeof element.checkVisibility === "function" && !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null;
-    const stage = element.closest(".cp-stage");
-    return stage ? clipBox(rect, stage.getBoundingClientRect()) : clipBox(rect, rect);
+        const stage = element.closest(".cp-stage");
+    let box = clipBox(rect, rect);
+    // Ancestors that clip their content (the mobile tab stack, scroll boxes)
+    // hide the parts outside them, so no marker or outline is drawn there.
+    for (let node = element.parentElement; box && node && node !== stage; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.overflowX !== "visible" || style.overflowY !== "visible") box = clipBox(box, node.getBoundingClientRect());
+    }
+    return box && stage ? clipBox(box, stage.getBoundingClientRect()) : box;
   }
 
   // The part of a rendered layer inside the viewport and not covered by

@@ -171,6 +171,9 @@ video branch itself receives no vertical delta. Descendants keep their authored
 local coordinates relative to the shifted branch, so the branch moves as one
 unit and internal spacing remains unchanged.
 
+The same delta shortens that tab's card in the production tab stack (§7,
+"375 card height").
+
 Do not identify affected leaves by comparing each leaf's top with the resized
 video bottom. That threshold approach can split one visual cluster when some
 children start above the boundary and others start below it. Do not apply this
@@ -258,31 +261,62 @@ The preview must maintain these distinct modes:
    dimensions. A smaller browser window may reveal less of the fixed artboard,
    but must not compress, stretch, or reflow it.
 
-### Local preview interaction policy
+### Local preview interaction policy (7.23.0, D162)
 
-The local preview does not implement the production stack's internal scroll
-interaction. The expanded `428x622` artboard is clipped to its preview viewport,
-and alternate content is selected through the same tab buttons used by the
-other artboards. Tab selection must not be replaced with a scrollable creative
-or an internal vertical scroller.
+Focused (Single view) `428x622` Preview reproduces the production stack by
+default; there is no separate Scroll mode. Compare mode keeps tab selection
+through the tab buttons and never stacks.
 
 **Production scroll evidence (Showcase `#old9pA/16`, Vivarin, 2026-12-06).**
 Confirmed in the expanded 375×622 creative inside the Showcase device skin:
 
-- all tabs form one vertical stack that scrolls continuously under a fixed
-  header (logo and close control); there is no snapping, and a partial wheel
-  scroll rests between tabs;
+- all tabs form one vertical stack that scrolls under a fixed header (logo and
+  close control); a short wheel scroll rests between tabs;
 - the next tab's header bar is visible at the bottom of the first screen;
 - once the last tab docks under the header, further scrolling moves nested
   scrollers inside it (the retailer list);
 - the tab-1 down arrow (`button-jump1 [tabComponent-2]`) smooth-scrolls the
   stack until tab 2 docks under the header.
 
-The preview keeps tab selection (7.21.0, D160: the arrow selects the target
-tab, which is the same end state without the scroll animation). An opt-in
-Scroll mode for focused `428x622` Preview is approved as a later build; until it
-ships, the policy above stands. Not yet measured: the exact first-screen offset
-of the next tab and the scroll easing.
+**Production stack source (`vdx-components2.js`, stack component).** Each tab is
+one stack item the height of the tab component's frame; the root is sized to
+frame top + items × frame height. `to(i)` scrolls over
+`|Δ| / viewport height × 500ms`. On scroll, in portrait, after 250ms without
+scrolling the stack moves to the most visible item **only if it differs from the
+current item** — which is why a short scroll rests between tabs. Inactive items
+take no pointer events. Each item is `height: 100%` of the stack element.
+
+**375 card height (Showcase `#old9pA/16`, Vivarin, measured 2026-12-06).** On
+opening at 375×622, the full-width video measured ≈210px tall (y≈60–270) and
+tab 2's "Buy Online" title bar started at y≈588–591 (pixel measurement, ±3px),
+so tab 1's card is ≈530px instead of the frame's 561. Tab 2, which has no video,
+docked at y=61. Rule: **at 375, a tab whose direct child is a full-width video
+gets a card shorter by that video's rounded height delta (§4.4, −30 for a
+241px video)**, so the next tab's top shows at the bottom of the first screen.
+Other tabs, and every tab at 428, keep the frame height. The stack's scroll
+ends when the last card's bottom reaches the frame's bottom.
+
+**Preview implementation:**
+
+- The window is the `frame` shape that is a direct child of `tabComponent`
+  (`model.tabStackFrame`, artboard-relative). Packages without one, or with a
+  single tab, keep tab selection.
+- The active tab stays the real, fully interactive render (pins, bindings,
+  media, gallery). Every other tab is painted from a copy of the entry in the
+  state a tab switch would open it in (first slide; a category gallery's
+  home), marked `inert`, with its media paused.
+- The wheel over the stage scrolls the stack, uses the same visibility ratio
+  and 250ms rule as production, and hands the wheel back to the page at either
+  end or to a nested scroller that can still move.
+- Tab buttons, the next-tab arrow and jump buttons animate the stack to the
+  target tab with production's distance-scaled duration; the target then
+  becomes the active tab.
+- The stack works in Fit (375) and 1× (428), inside the device skin. Card
+  heights follow the 375 rule above (`mobileExpandableTabFlowDelta`), and the
+  resting position is kept relative to the active card when Fit/1× changes
+  the heights.
+
+Not yet measured: production's easing curve (the preview uses ease-in-out).
 
 The current fixed-artboard preview change follows this policy: the browser
 viewport can scroll around the artboard instead of making the artboard itself

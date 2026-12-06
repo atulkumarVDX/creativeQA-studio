@@ -241,6 +241,10 @@ UNDERLINE_EPSILON_PX     = 4 (index.html) / 2 (artifact_5 and current Artifact s
 WIDE_BENTO_MIN_WIDTH     = 1988   // v7.6.0, single compare-layout breakpoint source (D038/D039)
 MOBILE_INSTREAM_DISPLAY_SCALE = 0.5 // v7.7.0, focused Preview presentation only (D043)
 MOBILE_EXPANDABLE_DEVICE_SKINS = {375: 433x850, 428: 486x850; screen at 29,115} // v7.22.0, Single view only (D161)
+TAB_STACK_SNAP_DELAY_MS  = 250   // v7.23.0, production stack snap delay (D162)
+TAB_STACK_DURATION_MS    = 500   // v7.23.0, per viewport height of travel (D162)
+model.tabStackFrame      = tabComponent's direct `frame` child, artboard-relative; null = no stack (D162)
+stack card height        = frame height + mobileExpandableTabFlowDelta(tab) // 375 only: tab's direct full-width video delta (D162)
 TEXT_QA_ENABLED          = (?textQA=1) // gates full audit/badge, not baseline markers or panel (D042)
 ```
 

@@ -76,8 +76,11 @@ test("sizes without a matching skin are returned unwrapped", () => {
 });
 
 test("only Single view requests the skin; Compare, audit and capture do not", () => {
-  assert.match(html, /mobileExpandableOriginal: !compareEnabled && mobileExpandableOriginalScale,\s*deviceSkin: !compareEnabled\s*\}\);/);
-  assert.equal((html.match(/deviceSkin:/g) || []).length, 1);
+  assert.match(html, /const cardOptions = \{[^}]*mobileExpandableOriginal: !compareEnabled && mobileExpandableOriginalScale,\s*deviceSkin: !compareEnabled\s*\};\s*const card = P\.buildArtboardEl\(entry, scale, cardOptions\);/);
+  // Tab-stack copies (D162) reuse the options with the skin switched off.
+  assert.match(html, /P\.buildArtboardEl\(copy, entry\.scale, \{ \.\.\.cardOptions, deviceSkin: false \}\)/);
+  assert.equal((html.match(/deviceSkin: !compareEnabled/g) || []).length, 1);
+  assert.doesNotMatch(html, /deviceSkin: true/);
   assert.match(html, /options\.deviceSkin === true\s*\? wrapInDeviceSkin\(viewport, MOBILE_EXPANDABLE_VIEWPORT_WIDTH, model\.height, scale\)/);
   assert.match(html, /else if \(isMobileExpandable && options\.deviceSkin === true\) \{\s*card\.appendChild\(wrapInDeviceSkin\(stage, model\.width, model\.height, scale\)\);/);
 });
