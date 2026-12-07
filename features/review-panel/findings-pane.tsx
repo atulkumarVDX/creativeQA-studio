@@ -29,7 +29,7 @@ function rowMeta(issue: NumberedIssue, state: ReviewPanelState) {
   return `${issue.sizes.length} size${issue.sizes.length === 1 ? "" : "s"}`;
 }
 
-function Location({ issue, state, onOpenSize }: { issue: NumberedIssue; state: ReviewPanelState; onOpenSize: (size: string) => void }) {
+export function Location({ issue, state, onOpenSize }: { issue: NumberedIssue; state: ReviewPanelState; onOpenSize: (size: string) => void }) {
   if (state.onScreen) return <p className="review-location on-screen"><span>Marked on the ad</span><button type="button" onClick={() => state.reveal(issue)}>Scroll to it</button></p>;
   if (!issue.sizes.length) return <p className="review-location">Package-level issue · no marker on the ad</p>;
   if (!issue.findings.some(finding => finding.layerId != null && finding.artboard)) {
@@ -45,7 +45,7 @@ function Location({ issue, state, onOpenSize }: { issue: NumberedIssue; state: R
   return <p className="review-location"><span>Not on screen</span><button type="button" onClick={() => state.reveal(issue)}>{label}<ChevronRight aria-hidden="true" /></button></p>;
 }
 
-function IssueList({ state }: { state: ReviewPanelState }) {
+export function IssueList({ state }: { state: ReviewPanelState }) {
   const groups = [{ id: "fix", label: "Must fix" }, { id: "check", label: "Check" }] as const;
   if (!state.listed.length) {
     return <div className="review-empty"><CircleCheck aria-hidden="true" /><strong>{state.inView.length || state.numbered.length ? "Nothing to review here" : "No issues found"}</strong><span>{state.view?.mode === "single" ? "This size has no Must fix or Check issues." : "Must fix and Check issues appear here."}</span></div>;

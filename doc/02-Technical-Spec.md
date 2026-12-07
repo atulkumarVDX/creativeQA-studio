@@ -88,12 +88,14 @@ Review panel (D158): `features/findings/issue-pins.ts` numbers Must fix/Check is
 
 ## 4. Rendering pipeline
 
+> **Production parity reference (D164):** rendering must match the five production files listed in [25-Production-Parity-Reference.md](25-Production-Parity-Reference.md) (`vdx-container-turbo.js`, `vdx-components-turbo.js`, `creative.css`, `creative.js` and the TRYNGOLZA ad response). Check any change to this pipeline against them; doc 25 §3 lists the known differences.
+
 1. **`parseExport(data)`** — one-time structural parse (§3).
 2. **`collectRenderablesWithSelection(model, ..., activeTab, activeSlide, ...)`** — re-walks the layer tree on *every* tab/slide selection change, overriding ancestor visibility for the selected tab/slide rather than trusting `export.json`'s snapshot `visible` flags (which reflect whatever was active at export time, not the user's current UI selection). Produces a flat list of renderable items tagged `isShape` / `isText` / `isVideo` / `isIsi` (7.4.1) / plain-image.
 3. Also synthesizes, appended to that list:
    - The nav bar (tab pills + labels + bottom border), remapped from `masterNav` onto this artboard's `tabButtonsPlaceholder` — horizontal or vertical orientation (7.4.1) depending on placeholder aspect ratio (D017).
    - The ISI/disclaimer panel (Artifact line only), from `isiPlaceholder` + the package's own `disclaimer.html` (D016).
-4. **`paintArtboard(entry, activeTab, activeSlide)`** — clears previous `.cp-layer` DOM nodes from the stage and creates new absolutely-positioned `div`/`img`/`video` elements from the renderable list, at scale `1` (D028).
+4. **`paintArtboard(entry, activeTab, activeSlide)`** — clears previous `.cp-layer` DOM nodes from the stage and creates new absolutely-positioned `div`/`img`/`video` elements from the renderable list, at scale `1` (D028). From 7.23.2 a gallery slide change passes `{ galleryScope }`, which repaints only that gallery's subtree in the live stage, reuses its wrappers and keeps the slide items the caller passes (D166).
 
 ### 4.1 Layer classification (in walk order)
 

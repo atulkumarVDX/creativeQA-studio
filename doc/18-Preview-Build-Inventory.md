@@ -1,13 +1,13 @@
 # Preview Build Inventory
 
 **Runtime pointer:** `preview/current-preview.ts`
-**Inventory date:** 2026-12-06
+**Inventory date:** 2026-12-07
 
 The current CTV/OTT design and technical contract is [CTV/OTT Consolidated Spec](CTV-OTT-Consolidated-Spec.md). Version numbers below identify both the embedded HTML and companion renderer; an HTML-only comparison cannot establish motion parity.
 
 ## Runtime and archive policy
 
-QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.23.0`) and the comparison builds `7.22.0`, `7.21.0` and `7.20.1`. 7.16.14 through 7.17.9, 7.19.0 and 7.20.0 are stored under `preview/archive/`; older HTML builds were removed in commit `42d40d4` and remain in Git history. Regression tests read the current build through `tests/helpers/current-preview.mjs`, not archived files (D156); archived builds are kept for manual comparison only.
+QA Studio imports only the source named by `preview/current-preview.ts`. The active folder retains the current release (`7.23.2`) and the comparison builds `7.23.1`, `7.23.0`, `7.22.0`, `7.21.0` and `7.20.1`. 7.16.14 through 7.17.9, 7.19.0 and 7.20.0 are stored under `preview/archive/`; older HTML builds were removed in commit `42d40d4` and remain in Git history. Regression tests read the current build through `tests/helpers/current-preview.mjs`, not archived files (D156); archived builds are kept for manual comparison only.
 
 “Unique” below means the complete HTML has a content hash not shared by another inventoried build after normalizing only the `const PREVIEW_BUILD = "…"` declaration. It is a byte-level implementation distinction, not a claim that every difference is behaviorally meaningful.
 
@@ -15,7 +15,9 @@ QA Studio imports only the source named by `preview/current-preview.ts`. The act
 
 | Filename | Bytes | Declared build | Location | Role |
 |---|---:|---:|---|---|
-| `turbo-preview-7.23.0.html` | 906,465 | 7.23.0 | `preview/` | Current MINOR. Carries 7.22.0 forward; focused `428x622` Preview scrolls the tabs as a production-style stack inside the tab frame (wheel, 250ms snap, animated tab/arrow navigation) at Fit and 1×; at 375 a tab with a full-width video gets a shorter card, so the next tab's title bar shows. Compare keeps tab selection (D162). |
+| `turbo-preview-7.23.2.html` | 916,408 | 7.23.2 | `preview/` | Current PATCH. Carries 7.23.1 forward; a gallery slide change repaints only that gallery and moves the real slides with production timing (1000 ms quadratic ease-out, timer held during the move), with no stage rebuild (D166). |
+| `turbo-preview-7.23.1.html` | 906,465 | 7.23.1 | `preview/` | Retained PATCH. Carries 7.23.0 forward with only `PREVIEW_BUILD` updated; the host keeps the open package's preview delivery for the whole session, so Main Unit no longer goes blank after a window switch (D165). |
+| `turbo-preview-7.23.0.html` | 906,465 | 7.23.0 | `preview/` | Retained MINOR. Carries 7.22.0 forward; focused `428x622` Preview scrolls the tabs as a production-style stack inside the tab frame (wheel, 250ms snap, animated tab/arrow navigation) at Fit and 1×; at 375 a tab with a full-width video gets a shorter card, so the next tab's title bar shows. Compare keeps tab selection (D162). |
 | `turbo-preview-7.22.0.html` | 894,282 | 7.22.0 | `preview/` | Retained MINOR. Carries 7.21.0 forward; focused `428x622` Preview draws the production Showcase device skin (embedded PNG) at Fit/375 and a widened copy at 1×/428. Compare, layout audit and capture are unframed (D161). |
 | `turbo-preview-7.21.0.html` | 746,859 | 7.21.0 | `preview/` | Retained MINOR. Carries 7.20.1 forward; `button-jump*` layers (for example the mobile-expandable tab-1 down arrow) are painted from their PNG and select the tab named by `[tabComponent-N]` on click or Enter (D160). |
 | `turbo-preview-7.20.1.html` | 745,359 | 7.20.1 | `preview/` | Retained PATCH on `fix/reset-marks`. Carries 7.20.0 forward with only `PREVIEW_BUILD` updated; the host adds Reset marks for the open package in the review panel (D159). |
@@ -137,7 +139,7 @@ The groups above were compared across the full file after normalizing only the b
 
 ## Cleanup disposition
 
-- **Runtime and quick-comparison retained:** `preview/turbo-preview-7.23.0.html`, `preview/turbo-preview-7.22.0.html`, `preview/turbo-preview-7.21.0.html`, `preview/turbo-preview-7.20.1.html`, and `preview/current-preview.ts`. The pointer selects 7.23.0.
+- **Runtime and quick-comparison retained:** `preview/turbo-preview-7.23.1.html`, `preview/turbo-preview-7.23.0.html`, `preview/turbo-preview-7.22.0.html`, `preview/turbo-preview-7.21.0.html`, `preview/turbo-preview-7.20.1.html`, and `preview/current-preview.ts`. The pointer selects 7.23.0.
 - **Archived after cleanup review (2026-12-06, after 7.23.0):** Builds 7.17.9, 7.19.0 and 7.20.0 were moved to `preview/archive/` with user approval, not deleted. 7.19.0 and 7.20.0 are identical to 7.20.1 after normalizing `PREVIEW_BUILD`; none of the three had runtime or test imports.
 - **Archived after cleanup review (2026-12-05, after 7.20.1):** Builds 7.17.7 and 7.17.8 were moved to `preview/archive/` with user approval, not deleted. Their HTML is identical to 7.17.9 after normalizing `PREVIEW_BUILD`, and they had no runtime or test imports.
 - **Archived after cleanup review (2026-12-04, after 7.17.9):** Builds 7.17.5 and 7.17.6 were moved to `preview/archive/` with user approval, not deleted. They were outside the comparison window and had no runtime or test imports.

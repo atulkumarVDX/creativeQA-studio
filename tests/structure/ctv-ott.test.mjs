@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { workspaceSource } from "../helpers/workspace-source.mjs";
 
 const currentPreviewPointer = readFileSync("preview/current-preview.ts", "utf8");
 const currentPreviewPath = currentPreviewPointer.match(/path:\s*"([^"]+)"/)?.[1];
 if (!currentPreviewPath) throw new Error("Could not resolve the current preview path.");
 const preview = readFileSync(currentPreviewPath, "utf8");
-const app = readFileSync("app/page.tsx", "utf8");
+const app = workspaceSource();
 const workflow = readFileSync("features/ctv-ott/use-ctv-ott-workflow.ts", "utf8");
 const hostService = readFileSync("features/ctv-ott/render-package.ts", "utf8");
 const formatDetection = readFileSync("features/ctv-ott/detect-package-formats.ts", "utf8");
@@ -191,4 +192,18 @@ test("CTV scanAnchor scales within a fixed overlay canvas instead of sliding or 
   assert.match(renderer, /const height = `\$\{largeQr\.height\}\+\(\$\{anchor\.height\}-\$\{largeQr\.height\}\)\*\$\{spread\}`/);
   assert.match(renderer, /pad=\$\{anchor\.width\}:\$\{anchor\.height\}:x='\(ow-iw\)\/2':y='\(oh-ih\)\/2':eval=frame:color=black@0/);
   assert.match(renderer, /input\.dynamicOverlay = \{ x: String\(anchor\.x\), y: String\(anchor\.y\) \}/);
+});
+
+test("a CTV/OTT render can be cancelled and started again", () => {
+  const section = readFileSync("features/ctv-ott/ctv-ott-section.tsx", "utf8");
+  const card = readFileSync("features/ux-prototype/prototype-overview.tsx", "utf8");
+  // Cancel aborts only a running render and leaves a state that Render again accepts.
+  assert.match(workflow, /const cancel = \(\) => \{\s*if \(status !== "rendering"\) return;\s*cancelRender\(\);\s*setStatus\("cancelled"\);/);
+  assert.match(workflow, /status !== "error" && status !== "cancelled"/);
+  assert.match(app, /const retryCtvOtt = \(\) => ctvOttWorkflow\.retry\(pendingFileRef\.current\)/);
+  // The shared page offers the actions only when the shell passes them, so the live app is unchanged.
+  assert.match(section, /\{onCancel && <button[^>]*onClick=\{onCancel\}>Cancel<\/button>\}/);
+  assert.match(section, /Rendering cancelled/);
+  assert.match(card, /session\.ctvOttWorkflow\.cancel/);
+  assert.match(card, /Render again/);
 });

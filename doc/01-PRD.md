@@ -89,6 +89,10 @@ See `05-Docs-Maintenance.md` for the semver policy. The active QA Studio build u
 - The current artifact filename, `PREVIEW_BUILD`, build badge, and all five core-doc `Reflects build` headers must agree.
 
 
+## Studio shell redesign — proposed, under UX test (D163)
+
+A prototype page (`prototype.html`) tests the approved shell with the QA team; the app is unchanged. If accepted, it ships in phases with one review each. The §9 invariant holds in the prototype: the preview's Review text control (`#structureQA`) is never hidden.
+
 ## Screenshot capture addendum — 7.8.0
 
 The Preview tool must export individual PNGs for every available size/tab/gallery-slide state into one ad-size ZIP. All sizes is the default; selected preview sizes is an alternative scope. Output defaults to 2× and supports explicit 1×, 2×, and 3× resolution at authored canvas geometry. Every planned state must have an outcome, and incomplete images must be distinguished from failed capture.

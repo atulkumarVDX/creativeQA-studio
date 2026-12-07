@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { workspaceSource } from "../helpers/workspace-source.mjs";
 
-const page = readFileSync("app/page.tsx", "utf8");
+const page = workspaceSource();
 const bundleService = readFileSync("features/feedback/create-feedback-bundle.ts", "utf8");
 const submissionService = readFileSync("features/feedback/submit-feedback.ts", "utf8");
 const feedbackDialog = readFileSync("features/feedback/feedback-dialog.tsx", "utf8");

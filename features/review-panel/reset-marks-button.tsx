@@ -8,17 +8,22 @@ type ResetMarksButtonProps = {
   /** Marks saved for the open package, in every view. */
   count: number;
   onReset: () => void;
+  /** Trigger style: the review panel's icon button (default) or a labelled button. */
+  trigger?: "icon" | "label";
+  triggerClassName?: string;
 };
 
 /** Clears the open package's review marks after a confirmation. */
-export function ResetMarksButton({ count, onReset }: ResetMarksButtonProps) {
+export function ResetMarksButton({ count, onReset, trigger = "icon", triggerClassName }: ResetMarksButtonProps) {
   const label = `${count} review mark${count === 1 ? "" : "s"}`;
   return <AlertDialog>
     <AlertDialogTrigger asChild>
-      <button type="button" className="review-icon-button" disabled={!count}
-        title={count ? "Reset marks for this package" : "No marks to reset"}>
-        <RotateCcw aria-hidden="true" /><span className="sr-only">Reset marks</span>
-      </button>
+      {trigger === "label"
+        ? <button type="button" className={triggerClassName} disabled={!count} title={count ? undefined : "No marks to reset"}>Reset marks</button>
+        : <button type="button" className="review-icon-button" disabled={!count}
+          title={count ? "Reset marks for this package" : "No marks to reset"}>
+          <RotateCcw aria-hidden="true" /><span className="sr-only">Reset marks</span>
+        </button>}
     </AlertDialogTrigger>
   <AlertDialogContent size="sm">
       <AlertDialogHeader>

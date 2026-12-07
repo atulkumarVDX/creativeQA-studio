@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { workspaceSource } from "../helpers/workspace-source.mjs";
 
 const hookSource = readFileSync(new URL("../../features/preview-bridge/use-preview-messages.ts", import.meta.url), "utf8");
 const playbackSource = readFileSync(new URL("../../lib/preview-playback.ts", import.meta.url), "utf8");
 const documentBridgeSource = readFileSync(new URL("../../features/preview-bridge/preview-document.ts", import.meta.url), "utf8");
-const pageSource = readFileSync(new URL("../../app/page.tsx", import.meta.url), "utf8");
+const pageSource = workspaceSource();
 const teaserSource = readFileSync(new URL("../../features/teasers/use-teaser-workflow.ts", import.meta.url), "utf8");
 test("host preview message handling stays in the preview bridge hook", () => {
   assert.match(hookSource, /window\.addEventListener\("message", listener\)/);

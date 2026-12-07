@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { workspaceSource } from "../helpers/workspace-source.mjs";
 
-const page = readFileSync("app/page.tsx", "utf8");
+const page = workspaceSource();
 const overview = readFileSync("features/overview/overview-section.tsx", "utf8");
 const findings = readFileSync("features/findings/findings-section.tsx", "utf8");
 const assets = readFileSync("features/assets/assets-section.tsx", "utf8");

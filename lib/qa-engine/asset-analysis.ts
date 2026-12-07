@@ -1,5 +1,8 @@
 /* Raw export descriptors remain heterogeneous across Photoshop plugin versions. */
 import { MAX_PACKAGE_SIZE_BYTES } from "@/config/package";
+
+/** First-view weight at which a size is reported over the budget. */
+export const FIRST_VIEW_BUDGET_BYTES = 500_000;
 import type { PackageCustomAsset, PackageFont } from "@/types/package";
 import { makeFinding } from "@/lib/qa-engine/findings";
 import { formatBytes } from "@/lib/qa-engine/format";
@@ -244,7 +247,7 @@ export function analyzePackageAssets(input: { layers: Layer[]; contexts: LayerCo
 
   const firstViews = [...scopePaths.keys()].map(artboard => {
     const totalBytes = assets.filter(a => a.firstViewScopes.includes(artboard) && !a.firstViewBudgetExcluded).reduce((sum, a) => sum + a.uncompressedSize, 0);
-    return { artboard, totalBytes, status: totalBytes >= 500_000 ? "over-limit" as const : "review" as const };
+    return { artboard, totalBytes, status: totalBytes >= FIRST_VIEW_BUDGET_BYTES ? "over-limit" as const : "review" as const };
   });
   const budgetFinding = (
     ruleId: string,

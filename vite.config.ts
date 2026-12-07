@@ -32,5 +32,12 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
+    // The UX prototype ships beside the app as its own page (prototype.html).
+    rollupOptions: {
+      input: {
+        main: path.resolve(import.meta.dirname, "index.html"),
+        prototype: path.resolve(import.meta.dirname, "prototype.html"),
+      },
+    },
   },
 });

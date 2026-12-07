@@ -12,7 +12,7 @@ export function buildIssuePinBridgeSource(): string {
   return String.raw`
   const PIN_STYLE = "#tqaPinLayer{position:fixed;inset:0;pointer-events:none;z-index:2147483000}" +
     ".tqa-pin{position:absolute;transform:translate(-50%,-50%);min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;border:2px solid #fff;" +
-    "font:600 11px/1 system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:auto;cursor:pointer;" +
+    "font:600 11px/1 Inter,sans-serif;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:auto;cursor:pointer;" +
     "box-shadow:0 1px 4px rgba(0,0,0,.45);color:#fff;background:#d92d3a}" +
     ".tqa-pin.warning{background:#f5b524;color:#3a2600}.tqa-pin.reviewed{background:#7b8790;color:#fff}.tqa-pin.dim{opacity:.4}" +
     ".tqa-pin.selected{outline:2px solid #2f8cff;outline-offset:2px;opacity:1;z-index:2}.tqa-pin:focus-visible{outline:2px solid #2f8cff;outline-offset:2px}" +

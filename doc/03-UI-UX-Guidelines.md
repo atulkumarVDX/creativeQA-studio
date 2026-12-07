@@ -57,7 +57,9 @@ The package snapshot can include video filenames and sizes, tab labels, recogniz
 | Body | `"Inter", -apple-system, "Segoe UI", sans-serif` (400/500/600) | Everything else UI-chrome |
 | Mono | `"IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace` (400/500) | Eyebrow labels, control-row labels, error banner, package meta, build tag, kerning-panel rows. |
 
-Loaded via Google Fonts `<link>` with `preconnect` hints. **Note:** this is the tool's own *UI chrome* font — unrelated to the creative's own authored fonts, which come from the package's `export.json` `fonts` array and are injected separately (see Tech Spec §4.2, D009/D010).
+Loaded via Google Fonts `<link>` with `preconnect` hints.
+
+**Studio app and UX prototype shell (D167, 2026-12-07):** Inter only, for every role: headings, body, buttons, counts, the build tag, keyboard hints and the size/state line the prototype writes above each ad. Digits that change in place use `font-variant-numeric: tabular-nums` instead of a monospace font. Inter is bundled with the app (`@fontsource-variable/inter`, SIL Open Font License), so every reviewer sees the same type; no system-font names (Avenir Next, Segoe UI, Arial) are used. The table above still describes the preview document's own chrome when it is opened on its own. **Note:** this is the tool's own *UI chrome* font — unrelated to the creative's own authored fonts, which come from the package's `export.json` `fonts` array and are injected separately (see Tech Spec §4.2, D009/D010).
 
 ## 3. Signature visual motif: registration marks
 
@@ -225,3 +227,15 @@ The Findings page is a summary: counts, progress, filters, the size matrix and t
 The **Size matrix** view lists, per tab, only the elements that differ: ✓ matches most sizes, ≠ differs, — missing. A size with its own design is named in the tab header instead of filling the matrix. Selecting a ≠ or — cell opens that size in Main Unit.
 
 Overview counts follow the buckets: Errors and Warnings are labelled **Must fix** and **Check** and count merged issues (D155).
+
+## Studio shell redesign — proposed, under UX test (D163)
+
+Not live. The QA team tests this layout on `prototype.html` before any of it reaches the app. Until D163 is accepted, the sections above describe the app.
+
+- **Header:** app name, build chip, app menu (Download report; Screenshots and review PDF; Run layout audit (Beta); Replace ZIP…; Report feedback; Theme).
+- **Navigation:** Overview · Main Unit · Teasers · CTV/OTT. No Findings or Assets tabs; both open in place with a Back link.
+- **Main Unit:** segmented Single view / Compare, size chips (radio in Single, checkbox in Compare, All chip, "+N more"); the tab and slide are named next to the ad's size label above the ad. No tab or slide buttons; a focus-revealed tab/slide picker keeps them reachable by keyboard.
+- **Right panel:** Issues / Element / Component, collapsible to a rail. Scope, **Reset marks**, **Pins: On/Off** (labelled buttons) and package progress at the top of Issues; the shortcut legend is fixed at the bottom and shows only on Issues.
+- **Component tab:** selects the component on the current size and tab automatically (dynamic first); component facts, plus Dynamic data for dynamic components; Dotter's **Upload data token (JSON)** lives here, also for an `rmGallery` with a Dotter template.
+- **Overview:** component counts are unique per layer name across sizes, not summed.
+- **Tokens:** `features/ux-prototype/prototype.css` (`--p-*`, light and dark).

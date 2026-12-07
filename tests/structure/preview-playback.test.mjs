@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 import { createPreviewMediaLifecycle } from '../../lib/preview-media.js';
+import { workspaceSource } from "../helpers/workspace-source.mjs";
 
 const currentPreviewPath = readFileSync('preview/current-preview.ts', 'utf8')
   .match(/path: "preview\/([^"]+)"/)?.[1];
@@ -210,7 +211,7 @@ test('current preview artifact embeds the tested lifecycle and caches video by s
   assert.match(html, /if \(firstUse\) video\.src = resolveAssetUrl/);
   assert.match(html, /P\.pauseMediaInTree\(stageWrap\);\s*stageWrap\.innerHTML = ""/);
   assert.match(html, /pauseMediaInTree\(stageEl\);\s*stageEl\.querySelectorAll/);
-  const page = readFileSync('app/page.tsx', 'utf8');
+  const page = workspaceSource();
   assert.match(page, /allow="autoplay"/);
   assert.match(page, /onClick=\{\(\) => setActiveTab\("preview"\)\}><ImageIcon \/> Main Unit/);
   const css = readFileSync('app/globals.css', 'utf8');
@@ -338,7 +339,7 @@ test('current preview artifact applies the Compare mute policy before painting v
   const source = readFileSync('lib/preview-media.js', 'utf8').replace('export function', 'function');
   assert.ok(html.includes(source));
   assert.match(html, /setCompareMuted: muted => previewMedia\(\)\.setCompareMuted\(muted\)/);
-  assert.match(html, /P\.setCompareMuted\(compareEnabled\);\s*P\.setComparePlayback\(compareEnabled\);\s*const selection =/);
+  assert.match(html, /P\.setCompareMuted\(compareEnabled\);\s*P\.setComparePlayback\(compareEnabled\);\s*clearStaleLayoutSelection\(included\);/);
   assert.match(html, /P\.setComparePlayback\(compareEnabled\);/);
   assert.match(html, /const audible = previewVideoAudioEnabled && !scanStage;/);
 });

@@ -34,7 +34,7 @@ const preview = readFileSync(previewPath, "utf8");
 const flowStart = preview.indexOf("  function mobileExpandableVideoFlowDelta(");
 const flowEnd = preview.indexOf("\n  function buildArtboardEl", flowStart);
 assert.ok(flowStart >= 0 && flowEnd > flowStart, "mobile video-flow helpers must be present");
-const mountStart = preview.indexOf("function createStructuralMount(entry) {");
+const mountStart = preview.indexOf("function createStructuralMount(entry, options = {}) {");
 const mountEnd = preview.indexOf("\n}\n", mountStart);
 assert.ok(mountStart >= 0 && mountEnd > mountStart, "structural mount must be present");
 

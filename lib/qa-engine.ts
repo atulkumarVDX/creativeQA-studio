@@ -1,6 +1,7 @@
 /* Raw export.json descriptors are intentionally heterogeneous and versioned externally. */
 import type { PackageCustomAsset, PackageExportData, PackageFont } from "@/types/package";
 import { makeFinding } from "@/lib/qa-engine/findings";
+import { COMPONENT_NAME_PATTERN } from "@/lib/qa-engine/component-names";
 import { analyzeTextFindings, getText, normalizeLayerText } from "@/lib/qa-engine/text-analysis";
 import { analyzeConsistencyFindings } from "@/lib/qa-engine/consistency-analysis";
 import { analyzePackageAssets } from "@/lib/qa-engine/asset-analysis";
@@ -82,7 +83,8 @@ export type PackageSummary = {
   ctaCount: number | null;
   ctaReferenceArtboard: string | null;
   tabs: string[];
-  components: { name: string; count: number }[];
+  /** Per component type: `count` instances on every size; `unique` distinct component names across sizes. */
+  components: { name: string; count: number; unique: number }[];
   fonts: string[];
   colorCount: number;
   colors: { hex: string; count: number }[];
@@ -241,12 +243,18 @@ export function analyzePackage(data: PackageExportData, zipAssets: ZipAsset[], s
   const ctaCount = ctaReferenceArtboard
     ? contexts.filter(context => context.artboard === ctaReferenceArtboard && isCtaGroup(context.layer, context)).length
     : null;
-  const componentPattern = /^(tabComponent|videoComponent|rmGallery|colorPickerGallery|hotSpotGallery|categoryGallery|dotterGallery|locationMap|plugShareMap|view360|comparisonSlider|productGallery|staticProductGallery|countdown|dynamicCopy|scrollPane)(?:[-_ ]?\d+)?$/i;
   const componentCounts = new Map<string, number>();
+  const componentNames = new Map<string, Set<string>>();
   contexts.forEach(context => {
     if (context.layer.layerSection?._value !== "layerSectionStart" || context.excluded || !context.artboard) return;
-    const match = normalizeLayerText(context.layer.name).match(componentPattern);
-    if (match) componentCounts.set(match[1], (componentCounts.get(match[1]) || 0) + 1);
+    const name = normalizeLayerText(context.layer.name);
+    const match = name.match(COMPONENT_NAME_PATTERN);
+    if (!match) return;
+    componentCounts.set(match[1], (componentCounts.get(match[1]) || 0) + 1);
+    // The same component repeats on every size; its name identifies it across sizes.
+    const names = componentNames.get(match[1]) ?? new Set<string>();
+    names.add(name.toLowerCase());
+    componentNames.set(match[1], names);
   });
   const fonts = new Set<string>();
   fontsData.forEach(font => { if (font.fontFamily) fonts.add(normalizeLayerText(font.fontFamily)); });
@@ -295,7 +303,7 @@ export function analyzePackage(data: PackageExportData, zipAssets: ZipAsset[], s
     ctaCount,
     ctaReferenceArtboard,
     tabs,
-    components: [...componentCounts].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name)),
+    components: [...componentCounts].map(([name, count]) => ({ name, count, unique: componentNames.get(name)?.size ?? 0 })).sort((a, b) => a.name.localeCompare(b.name)),
     fonts: [...fonts].filter(Boolean).sort((a, b) => a.localeCompare(b)),
     colorCount: colorCounts.size,
     colors: [...colorCounts].map(([hex, count]) => ({ hex, count })).sort((a, b) => b.count - a.count).slice(0, 8),
