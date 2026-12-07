@@ -5,7 +5,7 @@ import type { LayerIndex } from "@/features/component-inspector/describe-layer";
 import { ComponentPane } from "@/features/review-panel/component-pane";
 import { FindingsPane } from "@/features/review-panel/findings-pane";
 import type { ReviewPane, ReviewPanelState } from "@/features/review-panel/use-review-panel";
-import type { ReviewKey } from "@/features/review-panel/use-review-bridge";
+import { useReviewShortcuts } from "@/features/review-panel/use-review-shortcuts";
 import "@/features/review-panel/review-panel.css";
 
 type ReviewPanelProps = {
@@ -20,7 +20,6 @@ const PANES: { id: ReviewPane; label: string; Icon: typeof FileSearch }[] = [
   { id: "findings", label: "Findings", Icon: FileSearch },
   { id: "component", label: "Component", Icon: SlidersHorizontal },
 ];
-const KEYS: Record<string, ReviewKey> = { j: "j", k: "k", i: "i", d: "d", escape: "escape" };
 
 /** Main Unit's right-hand panel: one place for findings and element settings. */
 export function ReviewPanel({ state, sizeCount, layerIndex, onOpenFinding, onOpenSize }: ReviewPanelProps) {
@@ -33,21 +32,7 @@ export function ReviewPanel({ state, sizeCount, layerIndex, onOpenFinding, onOpe
     return () => { delete document.documentElement.dataset.reviewPanel; };
   }, [open]);
 
-  // Review shortcuts work anywhere in Main Unit; keys typed inside the preview
-  // frame arrive through the bridge instead (tqa:review-key).
-  const { handleKey } = state;
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
-      if (event.target instanceof HTMLElement && event.target.closest("input, select, textarea, [contenteditable='true'], [role='dialog'], [role='menu']")) return;
-      const key = KEYS[event.key.toLowerCase()];
-      if (!key) return;
-      event.preventDefault();
-      handleKey(key);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleKey]);
+  useReviewShortcuts(state.handleKey);
 
   const showPane = (id: ReviewPane) => { state.setPane(id); state.setOpen(true); };
 

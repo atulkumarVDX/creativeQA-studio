@@ -43,7 +43,8 @@ export function buildLayerIndex(rawLayers: unknown): LayerIndex {
   return index;
 }
 
-function ancestry(index: LayerIndex, layer: Layer) {
+/** The layer and its ancestors, outermost first. */
+export function ancestry(index: LayerIndex, layer: Layer) {
   const path: Layer[] = [];
   const seen = new Set<number>();
   let current: Layer | undefined = layer;

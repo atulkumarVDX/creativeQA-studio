@@ -236,9 +236,11 @@ export function buildMapPreviewBridgeSource(): string {
   const previewApi = window.CSM_PREVIEW;
   if (previewApi && typeof previewApi.paintArtboard === 'function') {
     const paintArtboard = previewApi.paintArtboard;
-    previewApi.paintArtboard = function(entry, activeTab, activeSlide, activeCategory) {
+    // Forward every argument: the preview adds optional ones (for example
+    // the gallery-scoped repaint options, D166) that this wrapper must not drop.
+    previewApi.paintArtboard = function(entry, activeTab, activeSlide, ...rest) {
       clearMapOverlays(entry?.stageEl);
-      const result = paintArtboard.call(this, entry, activeTab, activeSlide, activeCategory);
+      const result = paintArtboard.call(this, entry, activeTab, activeSlide, ...rest);
       mapPaints.set(entry.stageEl, { entry, activeTab, activeSlide });
       mapPaints.forEach((paint, stage) => { if (!stage.isConnected) mapPaints.delete(stage); });
       requestAnimationFrame(() => renderMapOverlays(entry, activeTab, activeSlide));

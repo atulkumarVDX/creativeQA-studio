@@ -1,4 +1,4 @@
-/* Main Unit review panel (7.20.0). The preview frame shrinks to make room. */
+/* Main Unit review panel (7.20.0; Reset marks 7.20.1). The preview frame shrinks to make room. */
 :root { --review-panel-width: 340px; --review-rail-width: 44px; --review-top: 104px; }
 html[data-review-panel="open"] .preview-frame { width: calc(100% - var(--review-panel-width)); }
 html[data-review-panel="rail"] .preview-frame { width: calc(100% - var(--review-rail-width)); }
@@ -17,11 +17,12 @@ html[data-review-panel="rail"] .preview-frame { width: calc(100% - var(--review-
 .review-tabs .review-icon-button { margin-left: auto; }
 .review-icon-button { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #98a4af; cursor: pointer; }
 .review-icon-button:hover, .review-icon-button[aria-pressed="false"] { border-color: #35434e; color: #eef3f7; }
+.review-icon-button:disabled { opacity: .4; cursor: default; pointer-events: none; }
 .review-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .review-panel button:focus-visible { outline: 2px solid #73d8ff; outline-offset: 2px; }
 
 .review-scope { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #1d252e; }
-.review-scope div { display: grid; gap: 2px; }
+.review-scope div { display: grid; gap: 2px; margin-right: auto; }
 .review-scope span { color: #87949f; font-size: 11px; }
 .review-scope strong { font-size: 13px; font-weight: 600; }
 .review-filter { display: flex; align-items: center; justify-content: space-between; margin: 8px 12px 0; padding: 4px 4px 4px 10px; border: 1px solid #2f8cff; border-radius: 6px; color: #b8dce7; font-size: 12px; }

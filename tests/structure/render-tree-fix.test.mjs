@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { currentPreviewHtml } from "../helpers/current-preview.mjs";
+import { workspaceSource } from "../helpers/workspace-source.mjs";
 class Element {
  constructor(){this.style={};this.dataset={};this.children=[];this.attributes={};this.className='';this.classList={add:(...x)=>this.className+=' '+x.join(' ')};}
  appendChild(x){this.children.push(x);x.parentElement=this;return x;}
@@ -150,15 +151,15 @@ test('SPIRIVA 300x250 client logo mounts from its Retina-only package asset',()=
  assert.ok(Number(logo.style.zIndex)>757,'the logo must paint above the full-canvas image');
  assert.equal(logo.style.width,value(logoGroup.boundsNoEffects.width)+'px');
  assert.equal(logo.style.height,value(logoGroup.boundsNoEffects.height)+'px');
- assert.match(readFileSync('app/page.tsx','utf8'),/import \{ currentPreview \} from "\.\.\/preview\/current-preview"/);
- assert.doesNotMatch(readFileSync('app/page.tsx','utf8'),/import\.meta\.glob/);
- assert.match(readFileSync('app/page.tsx','utf8'),/onClick=\{\(\) => setActiveTab\("preview"\)\}><ImageIcon \/> Main Unit/);
+ assert.match(workspaceSource(),/import \{ currentPreview \} from "(?:\.\.|@)\/preview\/current-preview"/);
+ assert.doesNotMatch(workspaceSource(),/import\.meta\.glob/);
+ assert.match(workspaceSource(),/onClick=\{\(\) => setActiveTab\("preview"\)\}><ImageIcon \/> Main Unit/);
  assert.match(bridge,/const selectedSize = Array\.from\(document\.querySelectorAll\("#sizePicker \.chip"\)\)/);
  assert.match(bridge,/Teaser generation temporarily selects mobile-instream/);
  assert.match(bridge,/const previousTransform = stage\.style\.transform;[\s\S]*?stage\.style\.transform = "none";[\s\S]*?stage\.style\.transform = previousTransform;/);
  assert.match(bridge,/const videoLayer = Array\.from\(stage\.querySelectorAll\("\.cp-video"\)\)[\s\S]*?videoTarget/);
  assert.match(readFileSync('components/teaser-preview.tsx','utf8'),/matrix\(\$\{scaleX\}, 0, 0, \$\{scaleY\}, \$\{translateX\}, \$\{translateY\}\)/);
- assert.match(readFileSync('app/page.tsx','utf8'),/tqa:focus-finding/);
+ assert.match(workspaceSource(),/tqa:focus-finding/);
  assert.match(currentPreviewHtml(),/function openQaFinding\(finding\)/);
  assert.match(currentPreviewHtml(),/function openStructureFinding\(finding\)[\s\S]*?compareEnabled = false;[\s\S]*?activeSlide = slide \|\| null;/);
  assert.match(currentPreviewHtml(),/function openQaFinding\(finding\)[\s\S]*?compareEnabled = false;[\s\S]*?activeSlide = slideName;/);

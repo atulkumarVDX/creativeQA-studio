@@ -249,3 +249,15 @@ test("shows a failure state when every basemap tile request fails", () => {
   assert.match(tileBlock, /tileErrorCount > 0 && !hasLoadedTiles/);
   assert.match(tileBlock, /Map tiles failed to load\. Check the configured Mapbox public token and its allowed website address\./);
 });
+
+test("the map bridge forwards every paintArtboard argument (D166 gallery-scoped repaint)", () => {
+  const calls = [];
+  const stageEl = { isConnected: true, querySelectorAll: () => [] };
+  const previewApi = { paintArtboard(...args) { calls.push(args); return args[4]?.galleryScope ? true : undefined; } };
+  const context = vm.createContext({ window: { CSM_PREVIEW: previewApi }, requestAnimationFrame: () => 0, document: {}, Promise });
+  vm.runInContext(mapBridgeModule.exports.buildMapPreviewBridgeSource(), context);
+  const options = { galleryScope: { galleryLayerId: 10, keptItems: [], skipSlideLayerIds: [] } };
+  const result = previewApi.paintArtboard({ stageEl }, "tab2", "slide2", null, options);
+  assert.equal(calls[0][4], options);
+  assert.equal(result, true);
+});

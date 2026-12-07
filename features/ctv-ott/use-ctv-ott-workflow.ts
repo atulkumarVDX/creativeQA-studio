@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { ctvOttRenderErrorMessage, renderCtvOttVideos, type CtvOttFormat, type CtvOttVideos } from "@/features/ctv-ott/render-package";
 
-export type CtvOttStatus = "idle" | "rendering" | "ready" | "error" | "missing";
+export type CtvOttStatus = "idle" | "rendering" | "ready" | "error" | "missing" | "cancelled";
 
 type CtvOttWorkflowOptions = {
   generationRequestRef: MutableRefObject<string>;
@@ -66,8 +66,16 @@ export function useCtvOttWorkflow({ generationRequestRef }: CtvOttWorkflowOption
     }
   };
 
+  /** Stop the render the reviewer no longer wants; Render again starts it over. */
+  const cancel = () => {
+    if (status !== "rendering") return;
+    cancelRender();
+    setStatus("cancelled");
+    setError("");
+  };
+
   const retry = (file: File | null) => {
-    if (status !== "error" || !file || !formats.length) return;
+    if ((status !== "error" && status !== "cancelled") || !file || !formats.length) return;
     void renderPackage(file, formats, generationRequestRef.current);
   };
 
@@ -76,5 +84,5 @@ export function useCtvOttWorkflow({ generationRequestRef }: CtvOttWorkflowOption
     objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
   }, []);
 
-  return { formats, videos, status, error, beginPackage, renderPackage, retry };
+  return { formats, videos, status, error, beginPackage, renderPackage, retry, cancel };
 }

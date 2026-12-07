@@ -6,7 +6,7 @@ import { mobileInstreamMotion } from "@/lib/teaser-layout";
 import { orderByMainUnitArtboards } from "@/lib/teaser-order";
 import type { TeaserMedia, TeaserPackageLayout, TeaserPackageLayouts } from "@/features/teasers/types";
 
-type TeaserSize = {
+export type TeaserSize = {
   id: string;
   label: string;
   product: string;
@@ -36,7 +36,7 @@ function TeaserWarning({ title, children }: { title: string; children: React.Rea
   </div>;
 }
 
-function TeaserCard({ size, media, layout, fit, muted, showBranding, showPrequal, onMute, onOpen }: {
+function TeaserCard({ size, media, layout, fit, muted, showBranding, showPrequal, onMute, onOpen, still = false }: {
   size: TeaserSize;
   media: TeaserMedia;
   layout: TeaserPackageLayout | null;
@@ -46,6 +46,8 @@ function TeaserCard({ size, media, layout, fit, muted, showBranding, showPrequal
   showPrequal: boolean;
   onMute: () => void;
   onOpen: () => void;
+  /** A still: the first frame, nothing plays and nothing is interactive. */
+  still?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const backdropRef = useRef<HTMLVideoElement>(null);
@@ -66,7 +68,7 @@ function TeaserCard({ size, media, layout, fit, muted, showBranding, showPrequal
 
   useEffect(() => {
     const node = videoRef.current;
-    if (!node) return;
+    if (!node || still) return;
     const observer = new IntersectionObserver(entries => {
       for (const player of [node, backdropRef.current]) {
         if (!player) continue;
@@ -76,13 +78,13 @@ function TeaserCard({ size, media, layout, fit, muted, showBranding, showPrequal
     }, { threshold: 0.5 });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [video, effectiveFit, showPrequal]);
+  }, [video, effectiveFit, showPrequal, still]);
 
   useEffect(() => { if (videoRef.current) videoRef.current.muted = muted; }, [muted]);
 
   useEffect(() => {
     const node = videoRef.current;
-    if (!node || !generatedInstream) return;
+    if (!node || !generatedInstream || still) return;
     let frame = 0;
     const update = () => {
       const motion = mobileInstreamMotion(node.currentTime, node.duration);
@@ -107,7 +109,8 @@ function TeaserCard({ size, media, layout, fit, muted, showBranding, showPrequal
       node.style.removeProperty("transform-origin");
       delete node.dataset.peekPhase;
     };
-  }, [generatedInstream, media.generatedVideoTarget, size.height, size.width, video]);
+  }, [generatedInstream, media.generatedVideoTarget, size.height, size.width, video, still]);
+  const videoSrc = still && video ? `${video}#t=0.1` : video || undefined;
 
   const stage = <div className={`teaser-stage teaser-fit-${effectiveFit}${size.kind === "instream" ? " teaser-instream" : ""}`}
       style={{ width: size.width, aspectRatio: `${size.width} / ${size.height}` }}>
@@ -121,22 +124,23 @@ function TeaserCard({ size, media, layout, fit, muted, showBranding, showPrequal
       <div className="teaser-creative" style={creativeStyle}>
         {generatedInstream && media.generatedFrame && <img className="teaser-generated-frame" src={media.generatedFrame} alt="Rendered mobile instream main-unit screen" />}
         {video ? <>
-          {effectiveFit === "contain" && !generatedInstream && <video ref={backdropRef} className="teaser-video-backdrop" src={video} muted autoPlay loop playsInline aria-hidden="true" tabIndex={-1} />}
-          <video ref={videoRef} className={`teaser-video${generatedInstream ? " teaser-generated-video" : ""}`} src={video} poster={poster || undefined} muted={muted} autoPlay loop playsInline preload="metadata" onTimeUpdate={event => {
+          {effectiveFit === "contain" && !generatedInstream && <video ref={backdropRef} className="teaser-video-backdrop" src={videoSrc} muted autoPlay={!still} loop playsInline aria-hidden="true" tabIndex={-1} />}
+          <video ref={videoRef} className={`teaser-video${generatedInstream ? " teaser-generated-video" : ""}`} src={videoSrc} poster={poster || undefined} muted={muted} autoPlay={!still} loop playsInline preload="metadata" onTimeUpdate={event => {
             const backdrop = backdropRef.current;
             if (backdrop && Math.abs(backdrop.currentTime - event.currentTarget.currentTime) > 0.12) backdrop.currentTime = event.currentTarget.currentTime;
           }} />
         </> : <div className="teaser-media-missing">{size.kind === "instream" ? "teaserVideo.mp4 is missing from this package" : "video1.mp4 is missing from this package"}</div>}
         {prequal && <img className="teaser-prequal" src={prequal} alt={`${size.label} pre-qualifier`} />}
-        <button className="teaser-open" type="button" aria-label={`Open ${size.mainUnit} main unit from ${size.label} ${size.product} teaser`} onClick={onOpen} />
+        {!still && <button className="teaser-open" type="button" aria-label={`Open ${size.mainUnit} main unit from ${size.label} ${size.product} teaser`} onClick={onOpen} />}
         <div className={`teaser-peel${size.kind === "adhesion" ? " teaser-peel-adhesion" : ""}`}>
           {media.logo ? <div className="teaser-peel-logo"><img src={media.logo} alt="" /></div> : media.peelLogo ? <img className="teaser-peel-logo-art" src={media.peelLogo} alt="" /> : <div className="teaser-peel-logo"><span>Teaser logo missing</span></div>}
           <img className="teaser-peel-frame" src={media.peel || "/teaser-peel-frame.png"} alt="" />
-          <div className="teaser-peel-footer"><span className={showBranding ? "" : "teaser-peel-message"}>{showBranding ? "VDX.TV" : size.kind === "adhesion" || size.kind === "instream" ? "TAP TO EXPLORE" : "ROLL OVER TO EXPLORE"}</span><button type="button" disabled={!video} aria-label={video ? muted ? `Unmute ${size.label} teaser` : `Mute ${size.label} teaser` : `${size.label} teaser sound unavailable`} onClick={event => { event.stopPropagation(); onMute(); }}>{muted ? <VolumeX /> : <Volume2 />}</button></div>
+          <div className="teaser-peel-footer"><span className={showBranding ? "" : "teaser-peel-message"}>{showBranding ? "VDX.TV" : size.kind === "adhesion" || size.kind === "instream" ? "TAP TO EXPLORE" : "ROLL OVER TO EXPLORE"}</span>{!still && <button type="button" disabled={!video} aria-label={video ? muted ? `Unmute ${size.label} teaser` : `Mute ${size.label} teaser` : `${size.label} teaser sound unavailable`} onClick={event => { event.stopPropagation(); onMute(); }}>{muted ? <VolumeX /> : <Volume2 />}</button>}</div>
         </div>
       </div>
     </div>;
 
+  if (still) return stage;
   return <article className={`teaser-card teaser-card-${size.id}`}>
     <div className="teaser-card-heading"><strong>{size.label}</strong><span>{size.product}</span></div>
     {size.kind === "instream" ? <div
@@ -145,6 +149,17 @@ function TeaserCard({ size, media, layout, fit, muted, showBranding, showPrequal
     >{stage}</div> : stage}
     <p className="teaser-card-destination">Opens {size.mainUnit} main unit</p>
   </article>;
+}
+
+/** The teaser a still stands for: Desktop expandable when the package has it, else the first teaser size. */
+export function pickStillTeaserSize(artboards: string[]): TeaserSize | null {
+  const sizes = orderByMainUnitArtboards(artboards, SIZES);
+  return sizes.find(size => size.id === "desktop-expandable") ?? sizes.find(size => size.kind !== "instream") ?? null;
+}
+
+/** One teaser size, drawn as in the Teasers page but held on its first frame. */
+export function TeaserStill({ size, media, layouts }: { size: TeaserSize; media: TeaserMedia; layouts: TeaserPackageLayouts }) {
+  return <TeaserCard size={size} media={media} layout={layouts[size.label.replace("×", "x")] || null} fit="contain" muted showBranding showPrequal={false} onMute={() => {}} onOpen={() => {}} still />;
 }
 
 export function TeaserPreview({ artboards, media, layouts, onOpen, generationStatus = "idle" }: {

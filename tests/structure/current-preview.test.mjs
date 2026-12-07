@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { workspaceSource } from "../helpers/workspace-source.mjs";
 
 const pointer = readFileSync("preview/current-preview.ts", "utf8");
-const page = readFileSync("app/page.tsx", "utf8");
+const page = workspaceSource();
 const currentFile = pointer.match(/path: "preview\/(turbo-preview-[^"]+\.html)"/)?.[1];
 const currentVersion = pointer.match(/version: "([^"]+)"/)?.[1];
 assert.ok(currentFile && currentVersion, "current preview pointer must declare its file and version");
@@ -13,7 +14,7 @@ test("QA Studio uses one explicit current-preview pointer", () => {
   assert.match(pointer, new RegExp(`import previewSource from "\\.\\/${currentFile.replaceAll(".", "\\.")}\\?raw"`));
   assert.match(pointer, new RegExp(`version: "${currentVersion}"`));
   assert.match(pointer, new RegExp(`path: "preview/${currentFile.replaceAll(".", "\\.")}"`));
-  assert.match(page, /import \{ currentPreview \} from "\.\.\/preview\/current-preview"/);
+  assert.match(page, /import \{ currentPreview \} from "(?:\.\.|@)\/preview\/current-preview"/);
   assert.doesNotMatch(page, /import\.meta\.glob/);
   assert.doesNotMatch(page, /preview\/archive/);
 });
@@ -69,7 +70,8 @@ test("gallery arrows wrap slide state and animate manual transitions only", () =
   assert.match(current, /function addGalleryArrowHitAreas\(entry\)/);
   assert.match(current, /aria-label", direction > 0 \? "Next gallery slide" : "Previous gallery slide"/);
   assert.match(current, /function animateGallerySlide\(entry, direction, outgoing\)/);
-  assert.match(current, /prefers-reduced-motion: reduce/);
+  assert.match(current, /const GALLERY_TRANSITION_MS = 1000;/);
+  assert.match(current, /function changeGallerySlide\(nextSlide, direction\)/);
   assert.match(current, /function bindGalleryArrow\(entry, element, direction, componentFamily\)/);
   assert.match(current, /aria-keyshortcuts", "Enter Space"/);
   assert.match(current, /gallery\.componentFamily/);

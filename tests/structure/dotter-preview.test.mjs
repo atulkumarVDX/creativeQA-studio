@@ -258,7 +258,7 @@ test("products without usable retailer offers hide authored placeholder cards", 
 });
 
 test("Dotter token updates preserve styled spans and literal suffix text", () => {
-  assert.equal(currentPreviewPath, "preview/turbo-preview-7.20.0.html");
+  assert.equal(currentPreviewPath, "preview/turbo-preview-7.23.2.html");
   const { node, spans } = makeTextNode(["$reviewCount$", " reviews"]);
 
   applyDotterText(node, "121");

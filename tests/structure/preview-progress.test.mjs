@@ -93,3 +93,15 @@ test('runtime centering uses ring bounds across circles and non-square indicator
     assert.equal(aligned.color, icon.color); assert.equal(icon.left, 38);
   }
 });
+
+test('a held clock keeps its intent but does not advance or complete (slide move, D166)', () => {
+  let held = false;
+  const f = fixture({ isHeld: () => held }); f.clock.start(); f.step(1000);
+  held = true; f.step(5000);
+  assert.equal(f.frames.at(-1).fraction, 1000 / 3000);
+  assert.equal(f.frames.at(-1).playing, true);
+  assert.equal(f.completions, 0);
+  held = false; f.step(0); f.step(2000);
+  assert.equal(f.frames.at(-1).fraction, 1);
+  assert.equal(f.completions, 1);
+});

@@ -186,8 +186,13 @@ export function buildPreviewBridgeScript(bridgeToken: string): string {
 </scr` + `ipt>`).replaceAll("__TQA_BRIDGE_TOKEN__", bridgeToken);
 }
 
-export function buildPreviewDocument(previewSource: string, bridgeToken: string): string {
-  const bridgeScript = buildPreviewBridgeScript(bridgeToken);
+/**
+ * The preview build with the host bridge injected. `extraBridgeSource` is an
+ * optional complete script element added after the bridge, for shells that
+ * need more control over the preview than the Studio app.
+ */
+export function buildPreviewDocument(previewSource: string, bridgeToken: string, extraBridgeSource = ""): string {
+  const bridgeScript = buildPreviewBridgeScript(bridgeToken) + extraBridgeSource;
   // Insert before the document's final body tag because the bundled source contains literal closing-body text in comments.
   // Force JSZip's MessageChannel fallback to avoid cross-realm MutationObserver instances.
   const observerProbe = "var r,n,e=t.MutationObserver||t.WebKitMutationObserver;if(e){";

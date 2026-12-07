@@ -82,18 +82,20 @@ Key derived structures:
 
 `image-distortion-analysis.ts` reads `smartObjectMore.transform` against `smartObjectMore.size` for placed layers (`layerKind` 5).
 
-Findings carry `issueKey` (identical across sizes for one problem) and optional `comparison`. `PackageSummary.consistency` is `ConsistencyTab[]` (sizes compared, separate-design sizes, differing rows with per-size cells `match | differs | missing`, count of fully matching elements). `features/findings/issue-model.ts` merges findings into issues (by `issueKey`, else rule + message with size names removed) with a stable FNV-1a id; `review-marks.ts` stores marks under `tqa:review-marks:v1:<source file>:<zip bytes>` and adds `review` to the JSON report (D155).
+Findings carry `issueKey` (identical across sizes for one problem) and optional `comparison`. `PackageSummary.consistency` is `ConsistencyTab[]` (sizes compared, separate-design sizes, differing rows with per-size cells `match | differs | missing`, count of fully matching elements). `features/findings/issue-model.ts` merges findings into issues (by `issueKey`, else rule + message with size names removed) with a stable FNV-1a id; `review-marks.ts` stores marks under `tqa:review-marks:v1:<source file>:<zip bytes>` and adds `review` to the JSON report (D155). `saveReviewMarks` removes the entry when no marks remain; `useReviewMarks` exposes `clearMarks` for Reset marks (D159).
 
 Review panel (D158): `features/findings/issue-pins.ts` numbers Must fix/Check issues, filters them by the preview view state and groups them into pins keyed `artboard|layerId`; `review-queue.ts` holds J/K stepping and next-open selection; `features/component-inspector/describe-layer.ts` describes a layer from `exportData.rawLayers`. `features/preview-bridge/issue-pin-bridge.ts` is injected after the map bridge and handles token-checked messages from the host: `tqa:set-pins` (pins, visibility, selected keys, inspect mode, inspected layer), `tqa:show-state` (Compare, tab, slide; drives the preview's own controls) and `tqa:request-view-state`. It posts `tqa:view-state` (mode, sizes, tab, slide), `tqa:pin-visibility` (keys actually drawn), `tqa:pin-select`, `tqa:inspect-layer` and `tqa:review-key`. Pins are fixed-position buttons in `#tqaPinLayer`, placed on elements found by `data-structure-layer-id` inside the matching `.cp-artboard-card`, drawn only when painted and hit-tested inside `#stageWrap`. `features/review-panel/` (`use-review-bridge.ts`, `use-review-panel.ts`, panes, CSS) composes it in Main Unit.
 
 ## 4. Rendering pipeline
+
+> **Production parity reference (D164):** rendering must match the five production files listed in [25-Production-Parity-Reference.md](25-Production-Parity-Reference.md) (`vdx-container-turbo.js`, `vdx-components-turbo.js`, `creative.css`, `creative.js` and the TRYNGOLZA ad response). Check any change to this pipeline against them; doc 25 §3 lists the known differences.
 
 1. **`parseExport(data)`** — one-time structural parse (§3).
 2. **`collectRenderablesWithSelection(model, ..., activeTab, activeSlide, ...)`** — re-walks the layer tree on *every* tab/slide selection change, overriding ancestor visibility for the selected tab/slide rather than trusting `export.json`'s snapshot `visible` flags (which reflect whatever was active at export time, not the user's current UI selection). Produces a flat list of renderable items tagged `isShape` / `isText` / `isVideo` / `isIsi` (7.4.1) / plain-image.
 3. Also synthesizes, appended to that list:
    - The nav bar (tab pills + labels + bottom border), remapped from `masterNav` onto this artboard's `tabButtonsPlaceholder` — horizontal or vertical orientation (7.4.1) depending on placeholder aspect ratio (D017).
    - The ISI/disclaimer panel (Artifact line only), from `isiPlaceholder` + the package's own `disclaimer.html` (D016).
-4. **`paintArtboard(entry, activeTab, activeSlide)`** — clears previous `.cp-layer` DOM nodes from the stage and creates new absolutely-positioned `div`/`img`/`video` elements from the renderable list, at scale `1` (D028).
+4. **`paintArtboard(entry, activeTab, activeSlide)`** — clears previous `.cp-layer` DOM nodes from the stage and creates new absolutely-positioned `div`/`img`/`video` elements from the renderable list, at scale `1` (D028). From 7.23.2 a gallery slide change passes `{ galleryScope }`, which repaints only that gallery's subtree in the live stage, reuses its wrappers and keeps the slide items the caller passes (D166).
 
 ### 4.1 Layer classification (in walk order)
 
@@ -102,6 +104,7 @@ Review panel (D158): `features/findings/issue-pins.ts` numbers Must fix/Check is
 | `slideProgress` group or its direct `progressBar` / `circularBar` group | Requires `visible === true`; its dot marker is ignored. Hidden/missing visibility disables the subtree (D083). |
 | Name starts with `.` | Skipped entirely elsewhere (D023) |
 | Name matches never-rasterized patterns | Skipped (D026), except `playIcon`, `muteIcon`, or `unmuteIcon` within a visible `circularBar`, reconstructed from recovered production SVG paths (D034) |
+| Name starts with `button-jump` | Painted from its PNG; `[tabComponent-N]` in the name makes it a button that selects `tabN` (D160) |
 | Is a group layer (`layerSection === layerSectionStart`) | Recursed into, not rendered itself |
 | Name matches `video [id, ...]` and resolves via `videoPlaylist` | Rendered as `<video>` (D027) |
 | `layerKind === 4` (shape) | Rendered as a filled/bordered/shadowed `<div>` using exported per-corner radii through `getShapeBorderRadius()` (D066), or skipped if no fill data; a fill-less `circularBar/indicator` uses its exported path bounds and stroke width, colour, opacity and alignment (D084; legacy fallback D033) |
@@ -229,15 +232,21 @@ GALLERY_ARROW_COMPONENTS = {rmgallery, colorpickergallery, hotspotgallery, stati
 IGNORED_ARTBOARD_PATTERN = /^(master|ctv|ott|ctvott)/i
 NO_EXPORT_PREFIX         = "."
 NEVER_RASTERIZED_NAME_PATTERNS = [tabbuttons, navigation_bottom_border,
-                                   navigation_preview*, button-jump*, playicon,
+                                   navigation_preview*, playicon,
                                    muteicon, unmuteicon
                                    (+ isi — 7.4.1 only)]
+                                   // button-jump* removed in 7.21.0 (D160)
 PSD_SYNC_MAX_CANDIDATES   = 5     // recovered production limit (D031)
 PSD_SYNC_MAX_WIDTH_STEP_PX = 10   // recovered production cap (D031)
 // circularBar indicator is an SVG 1px source-bounds stroke (D033)
 UNDERLINE_EPSILON_PX     = 4 (index.html) / 2 (artifact_5 and current Artifact source)
 WIDE_BENTO_MIN_WIDTH     = 1988   // v7.6.0, single compare-layout breakpoint source (D038/D039)
 MOBILE_INSTREAM_DISPLAY_SCALE = 0.5 // v7.7.0, focused Preview presentation only (D043)
+MOBILE_EXPANDABLE_DEVICE_SKINS = {375: 433x850, 428: 486x850; screen at 29,115} // v7.22.0, Single view only (D161)
+TAB_STACK_SNAP_DELAY_MS  = 250   // v7.23.0, production stack snap delay (D162)
+TAB_STACK_DURATION_MS    = 500   // v7.23.0, per viewport height of travel (D162)
+model.tabStackFrame      = tabComponent's direct `frame` child, artboard-relative; null = no stack (D162)
+stack card height        = frame height + mobileExpandableTabFlowDelta(tab) // 375 only: tab's direct full-width video delta (D162)
 TEXT_QA_ENABLED          = (?textQA=1) // gates full audit/badge, not baseline markers or panel (D042)
 ```
 

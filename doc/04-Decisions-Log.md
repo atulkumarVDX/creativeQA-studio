@@ -137,6 +137,8 @@ Explicitly tried excluding shapes by name (e.g. "frame", "isi") twice; both time
 
 `NEVER_RASTERIZED_NAME_PATTERNS` (`tabbuttons`, `navigation_bottom_border`, `navigation_preview*`, `button-jump*`, `playicon`, and `isi` as of 7.4.1) are interactive UI-chrome components that stay live/clickable in the real exported ad rather than being flattened to an image — confirmed against a real package that no PNG exists for these under any layer ID. These are legitimate smart objects (layerKind 5), so the exclusion must be by name, unlike the layerKind===4 shape skip.
 
+**Revised in 7.21.0 (D160):** `button-jump*` is no longer excluded. Every sample package checked ships a PNG for it, so the original "no PNG exists" evidence does not hold for that pattern. The other patterns are unchanged.
+
 ## D027 — [Video] Video source resolved via master's `videoPlaylist` folder naming convention (all versions)
 
 Each `videoPlaylist` entry is a layer literally named `"{videoId} : {videoFileName} [{posterSecondOffset}]"` (confirmed real example: `"v1 : video1.mp4 [0]"`). A `video [v1]` (or `video [v1, v2]`) marker layer resolves its first videoId against this map rather than guessing a filename from its own name.
@@ -607,6 +609,8 @@ Evidence: gallery slide visibility is already reconstructed from the selected ta
 Decision: for galleries with at least two authored slides, make recognized left/right, previous/next, back/forward arrow groups clickable with transparent keyboard-accessible hit areas. Arrow activation updates the existing global slide state, wraps at either end, and animates the incoming artboard layers in the travel direction. Respect reduced-motion preferences. Do not add autoplay or circular progress interaction.
 
 Validation: all 150 project tests, TypeScript, lint and the production build pass; lint reports 12 warnings in unrelated files. Gallery arrow hierarchy and bounds were checked in four sample exports: Navigation Prototype Demo, La Roche, Ipsen and Natrelle. Live click behavior still needs a loaded creative in the preview.
+
+> **Superseded in part by D166 (7.23.2):** slide moves now use production's 1000 ms quadratic ease-out and run with reduced motion on.
 
 Transition follow-up: retain the current 7.12.5 build and align its manual slide motion with production's short horizontal ease-out transition. The preview uses a 500ms `ease-out` animation and keeps the transition scoped to incoming/outgoing slide collection items; autoplay and circular progress remain unchanged.
 
@@ -1523,3 +1527,140 @@ Trade-off: a two-format package takes roughly the sum of both render times inste
 **Validation:** `tests/structure/review-panel.test.mjs` (8 tests: numbering, view filter, count pins and reviewed state, Single-view pins, jump target and state label, J/K and next-open queue, layer description, bridge source). Browser-checked with IONIS Tryngolza, Natera Signatera and Dotter-Vivarin: summary → Main Unit selection, jump to tab/slide with scroll, pin outline, Single-view filtering, I/D marking from the panel and from inside the preview, reviewed pins grey, Component picking (CTA, client logo). Full suite 379 tests, 376 pass; failing: the two open render-tree items (D156) and `punctuation-grammar` (harper.js cannot load its wasm from a path containing a space; environment).
 
 **Not verified:** a count pin in the browser (none of the three packages has two issues on one element; covered by unit test); dark theme by eye.
+
+## D159 — [Findings] Reset marks for the open package (2026-12-05)
+
+**Evidence (confirmed):** Review marks persist per package version in `localStorage` (D155). Natera showed 24 of 24 issues reviewed from marks left by earlier testing in the same browser, and the app offered no way to clear them except toggling each mark off. Storage size is not a concern: one package version is about 1–1.5 KB of marks; 6 creatives × 8 revisions is about 50–75 KB of a roughly 5 MB browser budget, and the app reads one entry per package open.
+
+**Decision (user-approved, 2026-12-05):**
+- The review panel header gets **Reset marks**, which clears all marks of the open package after a confirmation dialog. Other packages are untouched; findings are unchanged.
+- Rejected: clearing history automatically once every issue is marked (a fully marked package is the state worth keeping, and a mark is a decision, not proof of a fix); capping history at two versions per creative with a prompt at upload (asks for a storage decision when review starts, for a problem reviewers do not feel).
+- Not built for now: an app-wide **Clear review history** action, and automatic cleanup. If cleanup is added later it should run only when stored data passes about 70% of the browser budget, removing the least recently opened entries and never the open package.
+- Saving an empty set of marks removes the package's entry (`saveReviewMarks`), so a reset or un-marking the last issue leaves no empty record.
+- **Marker toggle fix (same build, user-approved 2026-12-05):** hiding issue markers with the eye toggle left the selected issue's element outline (`tqa-pin-target`) on the ad, because `drawPins()` placed it without checking `pinState.visible`. It now follows the toggle like the pins. Component picking boxes (`tqa-inspect-box`) and the always-on text-QA outlines (D042) are not issue markers and stay. Selecting an issue while markers are hidden still scrolls to its element, without an outline.
+
+**Versioning:** patch build 7.20.1 (user choice). The preview HTML carries 7.20.0 forward with only `PREVIEW_BUILD` updated.
+
+**Validation:** `tests/structure/issue-model.test.mjs` adds a test for `saveReviewMarks` (writes marks, removes the entry when empty, reports a full or blocked storage instead of throwing). Browser-checked with Natera Signatera and IONIS Tryngolza: the dialog lists the mark count ("Reset 1 review mark?" singular), review keys are ignored while it is open, Cancel keeps the marks, Reset removes the stored entry and shows 0 reviewed, the button is then disabled, and the other package's marks are kept. Full suite 380 tests, 377 pass; failing: the two open render-tree items (D156) and `punctuation-grammar` (environment, D158).
+
+## D160 — [Rendering] Jump buttons render and open their target tab (2026-12-06)
+
+**Evidence (confirmed):** The down arrow on tab 1 of mobile expandable (`428x622`) creatives did not show in any package. It is the layer `button-jump1 [tabComponent-2]` (layerKind 5). The preview skipped it because D026 listed `button-jump*` as never rasterized. All 8 sample packages checked ship its PNG: Cosentyx DTC (only the `-2x` file), Cosentyx HCP, Ipsen, ipsen_new, Sanofi Alprolix, TRYPTYR (also `[tabComponent-3]`), 51294 Tryngolza and IONIS Tryngolza. The preview also had no click behavior for it; in production a click opens the referenced tab.
+
+**Decision (user-approved, 2026-12-06):**
+- `button-jump*` is removed from `NEVER_RASTERIZED_NAME_PATTERNS` (D026 revised). The layer paints like any image layer, including the existing `-2x` retry (D024) and mobile-expandable positioning.
+- `jumpTabFromLayerName()` reads `[tabComponent-N]` from the layer name. `markJumpButton()` runs in the image and shape paint paths (not inside `createStructuralMount`, which stays self-contained) and gives the element `data-jump-tab="tabN"`, `role="button"` and keyboard focus. The stage's existing click/Enter delegate selects that tab if the tab exists in the current controls. Other bracket targets render without a click.
+- Generic: keyed only to the `button-jump` naming convention, never to a package; applies to every size and to gallery slides that use the same pattern.
+
+**Versioning:** minor build 7.21.0 (user choice), from 7.20.1.
+
+**Validation:** `tests/structure/jump-button.test.mjs` covers the target parser, the removed exclusion and the click delegate. Browser-checked at 428x622 in Single view (2026-12-06): Cosentyx HCP, IONIS Tryngolza and Cosentyx DTC (`-2x` file only) show the tab-1 arrow and open tab 2 on click; TRYPTYR's tab-1 arrow opens tab 2 and its `rmGallery` slide arrow `[tabComponent-3]` opens tab 3. Full suite 381 pass; the 3 failing tests also fail on 7.20.1.
+
+## D161 — [UI] Production device skin for mobile expandable Single view (2026-12-06)
+
+**Evidence (confirmed):** The production Showcase (`showcase.vdx.tv/cc/q/0/#old9pA/16`) shows the mobile expandable inside a device skin: `div.w-[433px].h-[850px]` with background `iphone_x_bezel-KEzGMXTU.png` (866×1706 PNG, 54,966 bytes, SHA-256 `bc15a482…c07316`) and the 375×622 creative iframe at left 29, top 115. The PNG already contains the status bar, URL bar and Safari toolbar. Production has no 428 skin. The same visit recorded the production scroll behavior (doc 15 §7).
+
+**Decision (user-approved, 2026-12-06):**
+- The production PNG is downloaded (user-approved) and embedded in the preview as a data URI, keeping the HTML self-contained.
+- Focused Single view frames `428x622` in the skin: Fit (375) uses the production PNG unmodified; 1× (428) uses a 486×850 variant built from the same PNG by repeating uniform columns (doc 15 "Device skin"). The user asked for a frame on both views.
+- `buildArtboardEl` takes `deviceSkin`, passed only from Single view's `paintCards`; `wrapInDeviceSkin()` places the existing screen element in the skin's screen window. Compare, layout audit and screenshot capture do not pass it, so their geometry is unchanged.
+- Production scroll (continuous stack under a fixed header) is **not** implemented here; an opt-in Scroll mode is approved for a later build. Doc 15 §7 policy stands until then. **Superseded in 7.23.0 (D162):** the stack ships as the Single view default, with no opt-in mode.
+
+**Versioning:** minor build 7.22.0 (user choice), from 7.21.0.
+
+**Validation:** `tests/structure/device-skin.test.mjs` (5 tests: the 375 skin's hash and size, the 428 skin's size, screen window offset and scaling, unsupported sizes, Single-view-only use). Browser-checked with Cosentyx HCP (375 and 428, arrow still opens tab 2 inside the frame, Compare unframed), IONIS Tryngolza and Cosentyx DTC (375). Full suite 386 pass; the 3 failing tests also fail on 7.20.1.
+
+## D162 — [Interaction] Mobile expandable tabs scroll as a stack in Single view (2026-12-06)
+
+**Evidence (confirmed):** Showcase `#old9pA/16` scrolls all tabs as one vertical stack under a fixed header, and the tab-1 down arrow smooth-scrolls to tab 2 (doc 15 §7). The production stack component (`vdx-components2.js`) makes each tab an item the height of the tab component's frame, scrolls `to(i)` over `|Δ| / viewport height × 500ms`, and in portrait, 250ms after scrolling stops, moves to the most visible item only when it differs from the current one. Inactive items take no pointer events.
+
+**Decision (user-approved, 2026-12-06):**
+- Scroll is the **default** for focused Single view `428x622`, at Fit (375) and 1× (428); there is no opt-in toggle. This replaces doc 15 §7's "tab selection only" policy for Single view and the later Scroll mode planned in D161. Compare keeps tab selection.
+- The window is `tabComponent`'s direct `frame` child (`model.tabStackFrame`). No frame, or one tab: no stack.
+- The active tab stays the real render; the other tabs are painted from entry copies in their opening state (`tabStackOpeningState`: first slide, or a category gallery's home), `inert`, media paused.
+- Wheel, snap and animation follow the production rules above (`TAB_STACK_SNAP_DELAY_MS = 250`, `TAB_STACK_DURATION_MS = 500`). Tab buttons, the next-tab arrow and jump buttons (D160) animate to the target, which then becomes the active tab. The wheel returns to the page at either end and to nested scrollers that can still move.
+- **375 card height (user asked to measure first; measured 2026-12-06):** at 375, a tab whose direct child is a full-width video gets a card shorter by the video's rounded height delta (−30 for 241px), so the next tab's title bar shows at the bottom of the first screen, as in production. Showcase Vivarin measured tab 2 at y≈588–591 at 375 (doc 15 §7). This adds an explicit responsive height rule under doc 15 §4.1 for stack cards only; tab content geometry is unchanged. The resting position is stored relative to the active card so Fit/1× switches stay docked.
+- **Issue markers (QA Studio bridge):** markers and the selected outline drew over the header while the stack scrolled, because `renderedBox()` in `features/preview-bridge/issue-pin-bridge.ts` clipped only to the stage. It now also clips to every ancestor whose overflow is not visible (user-applied, 2026-12-06). A marker at a clipping edge still overlaps it by half its height; keeping it fully below was judged not worth an extra placement rule (user decision).
+- Generic: keyed to the `tabComponent` / `frame` structure, never to a package.
+
+**Versioning:** minor build 7.23.0 (user choice), from 7.22.0.
+
+**Validation:** `tests/structure/tab-stack.test.mjs` (8 tests: visibility and most-visible math, opening state, frame parsing, Single-view-only gating, navigation hooks, render lifecycle, inactive items). Browser-checked in the standalone 7.23.0 preview: Cosentyx HCP (wheel rests between tabs then snaps to tab 2; next-tab arrow, tab button and down arrow animate; tab-1 video paused off-screen; 1× works inside the 428 skin; Compare has no stack), IONIS Tryngolza (356px frame) and Cosentyx DTC (436px frame), no console errors. The 375 card rule was reported on Natera (blank strip below tab 1) and checked against the Showcase; after the change Cosentyx HCP and DTC show tab 2's title bar at the bottom at 375 (cards 406/436/436), IONIS shows it with a 356px frame (326/356/356), the down arrow docks tab 2 at 0 in both views, and 1× keeps every card at the frame height. During validation, gallery tabs first painted blank because `paintArtboard` paints nothing for a gallery tab without a slide; fixed with `tabStackOpeningState`.
+
+## D163 — [UI] Studio shell redesign, proposed and under UX test (2026-12-06)
+
+**Status: proposed.** The layout below was approved as a mockup and is being tested with the QA team on a separate prototype page. The live app (`index.html`, `app/page.tsx`) is unchanged until the test results are reviewed; the changes then ship in phases, one review each (user decision).
+
+**Evidence (confirmed):** UX audit of 7.23.0 with three samples (`dotter-Vivarin`, `academySports-retail`, `Cosentyx_DTC`); the user's five structural points (intuitive first screen, informative header, creatives first in the toolbar, a less busy Main Unit top, one consistent style); mockup comments on the design canvas.
+
+**Proposed decisions (user-approved mockup):**
+- **Header:** app name, build chip next to it, and one app menu holding every package-wide action: Download report, Screenshots and review PDF, Run layout audit (Beta), Replace ZIP…, Report feedback, Theme. The creative name moves into the page body.
+- **Navigation:** Overview · Main Unit · Teasers · CTV/OTT (with a generating status). The Findings and Assets tabs are removed: issues live in the Main Unit panel; the Findings summary and size matrix open from the panel ("Size matrix · FYI notes") or the Overview, and Assets open in place from the Overview's first-view card, each with a Back link.
+- **First screen:** a benefit-led heading, one drop zone with **Choose ZIP**, three numbered steps and a privacy line with an info icon.
+- **Main Unit toolbar:** Single view / Compare as a segmented control; sizes as chips on the same bar, radio buttons in Single view and checkboxes in Compare (with an **All** chip). Chips that do not fit go into "+N more"; the size shown in Single view always stays visible. The tab and slide are named next to each ad's size label above the ad ("970x546 · Showing tab2 · slide 1 of 2"), not on the toolbar.
+- **Tab and slide buttons removed** from the toolbar: reviewers use the ad's own tabs, arrows and dots. A picker for tab and slide stays in the toolbar, hidden until it receives keyboard focus, so keyboard users still reach every state (user-confirmed condition for this change).
+- **Right panel:** three tabs, **Issues / Element / Component**, and a collapse button that folds the panel to a rail (open button plus the three tabs) so the ad gets the full width. Issues shows the scope ("970x546 only · N open"), **Reset marks** and **Pins: On/Off** as labelled buttons, and the package progress ("N of M reviewed in package"). The shortcut legend is fixed at the bottom of the panel and shows **only on the Issues tab**: the shortcuts act on issues, so help appears where it applies (user asked for a UX call, 2026-12-07).
+- **Component tab:** when nothing is picked, it **selects the Turbo component on the current size and tab automatically** (dynamic components first; a "Components on this tab" list when there are several), so it does not depend on clicking the ad. **Select element: On/Off** picks another one. It shows type, path, size, sizes and tab it is used on, states, controls and the issues inside it. Dynamic components (`dotterGallery`, `locationMap`, `plugShareMap`, `dynamicCopy`, and an `rmGallery` holding a Dotter template — `productTemplate`, `retailerTemplate` or `retailers`, the preview's own Dotter rule) get a Dynamic data section; **Upload data token (JSON)** moves here from the toolbar for Dotter. Other dynamic types say upload is not available in the preview yet. `tabComponent` is a container and is not selected.
+- **Overview counts:** Package at a glance counts each component **once per distinct layer name across sizes** (`summary.components[].unique`), not the sum over sizes (user decision, 2026-12-07). The engine keeps `count` (instances) for other uses; the live Overview still shows `count` until this phase ships.
+- **Copy:** start screen, Overview, menu and panel text follow the approved canvas word for word.
+- **Overview thumbnails (option A, user pick 2026-12-07; canvas board 2b):** each creative card shows its own output. Main Unit: a still of the reference size (otherwise the first size on screen) on its current tab, labelled with size and tab. Teasers: the poster or generated first frame. CTV/OTT: the dimmed Main Unit still with progress and Cancel while rendering, Render again after a cancel or failure, then the video's first frame with format and length once ready. Option B (one package key visual on every card) was rejected.
+  - **Revised (user request, 2026-12-07; trial, may be reverted):** the stills are ready on Overview without opening Main Unit. The browser only draws a frame that is on screen, so the Main Unit card shows a second copy of the same preview document, scaled into the card: Desktop Expandable 970x546 (else the reference size), first tab and slide, playback off. Its still replaces the frame, which is then removed. The Teaser card draws the 970×250 Desktop expandable teaser (else the first teaser size) with the Teasers page's own card, held on its first frame; teaser assets now load when the package opens. Where a still does not fill the card, the same still is drawn behind it with the teaser bokeh blur (24px, scale 1.14). The capture-on-first-Main-Unit-visit hook is removed.
+- **Style:** one token set (light and dark), 8 px button radius, 40 px buttons, Avenir Next, primary #087e63 (dark #3ccf9f), pills for Must fix / Check / FYI.
+
+**Prototype implementation (no renderer change):** `prototype.html` → `features/ux-prototype/`. It composes the same session hook as the app (`features/studio-session/use-studio-session.ts`, extracted from `app/page.tsx` with no behaviour change) and injects `preview-controls-bridge.ts`, which hides `#controlPanel` and `#layoutAuditPrompt` and drives the preview by operating those hidden controls. `#structureQA` (Review text, PRD §9) stays visible.
+
+**Known limits found while building:** the preview's Dotter target list is internal, so the host repeats its detection rule (above) to decide when to offer upload; the two must stay in step. The Findings and Assets pages keep the current app styling. The browser does not draw the preview frame while it is hidden behind another section, so the Main Unit still is taken the first time Main Unit is on screen (the card says so until then), and the Teaser card shows text until the teaser frame exists. Media that draws nothing (an unloaded or zero-size video, an image with no source) is left out of the still, because html-to-image fails the whole capture on it.
+
+**Validation:** `tests/structure/ux-prototype.test.mjs` (11 tests). Browser-checked at 1440×900 with the three samples above: start screen, Overview, Single/Compare and size chips, keyboard state picker, issue review with J and I, Component tab with location map and Dotter upload (gallery filled with retailer data), layout audit from the menu, Findings page and Back, Teasers, light and dark theme. Rechecked 2026-12-07 after canvas-alignment fixes: Component auto-select on Vivarin tab2 (`dotterGallery1`, upload offered) and tab3 (`locationMap`, not available), Cosentyx tab3 (`rmGallery`, no data section), panel collapse and reopen, Pins, Reset marks, unique component counts on all three.
+
+## D164 — [Parity] Five production files are the fixed reference for preview parity (2026-12-07)
+
+**Decision (user request):** the preview must render ad units visually and structurally like production. Every parity decision is checked against these five files, recorded in [25-Production-Parity-Reference.md](25-Production-Parity-Reference.md) with version, size and SHA-256:
+1. The TRYNGOLZA 970x250 ad response: `https://ads.tribalfusion.com/j.ad?flashVer=0&ver=1.28&th=10947288758&tagKey=4034360765&site=adapp&adSpace=ads&center=1&noAd=1&clickTrackURL=https%3A%2F%2F&playTrackURL=https%3A%2F%2F&adApp=1&mediaType=8&mediaDataID=14185590&clientID=293233&env=display&flushMedia=1&productId=2&tagparams=%7B%22renderingenv%22%3A%22showcase%22%2C%22productControlConfig%22%3A%7B%22isBokehModeEnabled%22%3Atrue%2C%22productName%22%3A%22VdxDesktopInframe%22%7D%7D&ccRevision=aa&ccRevisionVariation=0&vdxFrameworkTemplateVersion=3.15.0&size=970x250&busted=1&url=https%3A%2F%2Fshowcase.vdx.tv%2FTRYNGOLZA%2F%23FgjxqARTdKZA%2F9&f=1&p=568762&tKey=a2mneMpd6sUtY90rQbYUBkVWeGSuYVZcF&a=1&adContainerId=richmedia_2&rnd=572564`
+2. `vdx-container-turbo.js` 3.13.12-0
+3. `vdx-components-turbo.js` 3.13.13-2
+4. `creative.css` 3.15.39-1
+5. `creative.js` 3.15.39-1
+
+Per-creative component settings in the ad response (for example TRYNGOLZA's 5000 ms timer) are evidence of what production can do. They are not in the export ZIP, so the preview uses the component defaults from file 3.
+
+**Audit:** doc 25 §3 lists the differences found in 7.23.0 (PAR-01 to PAR-17). Each fix is recorded as its own decision.
+
+## D165 — [Preview] Main Unit keeps the open package after a window switch (2026-12-07)
+
+**Evidence (confirmed):** after switching to another window and back, Main Unit showed an empty preview. The package delivery (`createPreviewPackageDelivery`), which remembers the open package and sends it to every new preview document, was held in `useMemo`. React may recompute a memo (hot updates do), so a new delivery with no package replaced it, and the next preview reload received nothing.
+
+**Decision (user-approved, 2026-12-07):** the session keeps one delivery for its whole life, created once with `useState(() => createPreviewPackageDelivery(...))` in `features/studio-session/use-studio-session.ts`, shared by the live app and the UX prototype. `tests/structure/preview-package-delivery.test.mjs` rejects a `useMemo` delivery. Package handling, the preview engine and rendering are unchanged.
+
+**Versioning:** patch build 7.23.1 (user choice). The preview HTML carries 7.23.0 forward with only `PREVIEW_BUILD` updated. The slide-change flicker fix moves to the next patch (7.23.2).
+
+**Validation:** full suite 409 of 412 pass. The 3 failures predate this build: `render-tree` and `render-tree-fix` (7.22.0 and 7.23.0 also do not embed the current `scripts/structure/render-tree.js`), and `punctuation-grammar` (the `harper.js` wasm file is not found because the project path contains spaces). Type check and production build pass.
+
+## D166 — [Galleries] A slide change moves only that gallery, with production timing (7.23.2, 2026-12-07)
+
+**Evidence (confirmed, doc 25 PAR-01 to PAR-06):** each slide change, including every autoplay step, called `renderStage`, which emptied `#stageWrap` and rebuilt every card and the mobile tab stack (about 743 nodes at 428x622). Videos reloaded, images redrew late, scroll was restored twice and outlines and pins redrew: the reported flicker. Production `vdx-components-turbo.js` 3.13.13-2 builds every slide once and moves the items with a JavaScript tween. Its collection defaults are `chain`, 1000 ms, quadratic `easeOut`, with the duration scaled by distance. The gallery timer pauses while the collection is locked in a move and restarts from 0 when the move ends. The tween ignores reduced motion (`creative.css`'s reduced-motion rule uses the invalid `NaNs`). `gap` applies only to `carousel`.
+
+**Decision (user-approved, 2026-12-07):**
+- Arrows, dots, the slide buttons and autoplay all go through one function, `changeGallerySlide`. For a plain gallery it repaints only that gallery's own subtree in the live stage (`paintArtboard(..., { galleryScope })`; `createStructuralMount` reuses the gallery's existing wrappers). Cards, the tab stack, other content, the scroll position and other sizes are untouched. Applies to Single, Compare and the tab stack.
+- Slides persist. The real outgoing slide moves out; each slide shown before is kept detached and reattached when it returns, so its artwork and text are not rebuilt. A slide that contains a video is repainted, but its video element is reused from the media cache. The cache is cleared on every full render (tab, size, view or Fit/1× change).
+- Motion matches production: 1000 ms, `cubic-bezier(0.3333, 0.6667, 0.6667, 1)` (the exact form of `-c·t·(t−2)`), translating each item by 100%. It runs with reduced motion on too. New artwork waits up to 250 ms to decode before the move starts. A new slide change finishes the move in progress first.
+- The progress clock has an `isHeld` option (`lib/preview-progress.js`). During a move the clock keeps its play/pause state but does not advance or complete, then counts from 0.
+- Category and hotspot galleries keep the full render; their clone animation uses the same production timing. A size whose gallery lacks the target slide, or whose current slide is not on its stage, repaints only its own stage (`repaintGalleryStage`); the other sizes still move in place.
+- QA Studio bridges that wrap `CSM_PREVIEW.paintArtboard` must forward every argument. The map bridge (`features/preview-bridge/map-preview-bridge.ts`) dropped the fifth one, so in the app every change fell back to a full render with no motion while the standalone build moved correctly (user report, 2026-12-07; confirmed in the app document).
+- The 3000 ms timer default (D090) is unchanged; TRYNGOLZA's 5000 ms is creative-specific. D138's Compare ownership is unchanged.
+
+**Supersedes:** D075's 500 ms `ease-out` and its "respect reduced-motion preferences" rule (user decision: match production).
+
+**Versioning:** patch build 7.23.2 (user-approved) from 7.23.1.
+
+**Validation:** `tests/structure/gallery-in-place.test.mjs` (5 tests: in-place repaint and real-slide move, slide reuse, an interrupted move, category and hotspot fallback, renderer contract), a held-clock test in `preview-progress.test.mjs`, and updated `gallery-interaction`, `current-preview`, `preview-playback`, `mobile-expandable-logo-flow` and `dotter-preview` expectations. Full suite 415 of 418 pass; the 3 failures are the pre-existing ones recorded in D165. Type check passes. Browser-checked on the standalone 7.23.2 build with IONIS Tryngolza (Compare with all 8 sizes; Single 970x546 tab2: exact timing, timer held at 0 during the move, slide nodes reused, autoplay advancing in place through three cycles), Cosentyx HCP (Single 970x546 tab2 and tab3; 428x622 tab stack: 9 moves including 7 rapid interrupting clicks, the stack never rebuilt, scroll unchanged) and Cosentyx DTC (Compare with 8 sizes, tab2 and tab3: every size moved in place, every stage kept). No console errors. The browser pane was in the background, so frame rate was throttled. Timing was checked from the animation settings, not measured visually.
+
+**App follow-up (same build, 2026-12-07):** regression tests added for argument forwarding (`tests/teaser/map-preview.test.mjs`) and the per-size repaint (`gallery-in-place.test.mjs`, now 6 tests). Re-checked inside the QA Studio app document in Compare with IONIS Tryngolza (8 sizes, tab2 and tab3), Cosentyx HCP (6 sizes, tab2 and tab3) and Cosentyx DTC (8 sizes, tab2 and tab3): every stage kept on every change, sizes that have the slide animate, sizes that lack it repaint alone, no console errors; a paused mid-move frame shows both slides moving. The reported repro (Compare, autoplay started on 970x546, page scrolled to the last size, wait for an off-screen autoplay change) was run in the live app at `/` with Cosentyx DTC: the scroll position held, the visible sizes changed slide, and the preview frame did not reload. Before this fix that path ran `renderStage`, which rebuilt every card and restored scroll twice. Full suite 418 of 421; the same 3 pre-existing failures. Type check passes.
+
+## D167 — [UI] Studio type is Inter only; Overview cards stack below 800px (2026-12-07)
+
+**Evidence:** the Studio stacks named "Avenir Next", then "Segoe UI", then Arial, without shipping any of them, so reviewers on macOS, Windows and other systems saw different type and line breaks. Avenir Next is a commercial typeface that macOS includes; it cannot be bundled without a licence. In a half-width window the Overview creative cards squeezed their copy beside the picture.
+
+**Decision (user-approved mocks, 2026-12-07):**
+- Inter for the whole Studio app and the UX prototype shell, bundled through `@fontsource-variable/inter` (SIL OFL 1.1, licence file shipped in the package). Monospace is not used; changing digits use tabular figures. Space Grotesk was compared for headings and not chosen. Creative fonts are unaffected: each ad keeps its package's fonts, drawn as production draws them.
+- Overview: the package name, summary line and counts use the larger type of the approved mock (headings 18px, counts 30px, body 14–16px). Replace ZIP sits beside Review in Main Unit. Creative cards show the picture on the left and copy on the right when the window is wider than 800px, and copy under the picture otherwise. All Overview cards sit in one grid in reading order (Main Unit, Teasers, CTV/OTT, Review summary, Package at a glance, First-view assets): two equal columns above 800px, one column otherwise (second approved mock, 2026-12-07). The app's `--font-mono` now resolves to Inter too, and the issue pins drawn on the ad use Inter. Package at a glance lists labelled rows: CTAs, Videos (name and size), Tabs, Components, Fonts and Colors (swatches).

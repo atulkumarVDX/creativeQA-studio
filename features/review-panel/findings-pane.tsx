@@ -3,6 +3,7 @@ import type { Finding } from "@/lib/qa-engine";
 import { IssueDetail } from "@/features/findings/issue-detail";
 import { isCurrentState, issueTarget, stateLabel, type NumberedIssue } from "@/features/findings/issue-pins";
 import { IssueRow } from "@/features/findings/issue-row";
+import { ResetMarksButton } from "@/features/review-panel/reset-marks-button";
 import type { ReviewPanelState } from "@/features/review-panel/use-review-panel";
 
 type FindingsPaneProps = {
@@ -28,7 +29,7 @@ function rowMeta(issue: NumberedIssue, state: ReviewPanelState) {
   return `${issue.sizes.length} size${issue.sizes.length === 1 ? "" : "s"}`;
 }
 
-function Location({ issue, state, onOpenSize }: { issue: NumberedIssue; state: ReviewPanelState; onOpenSize: (size: string) => void }) {
+export function Location({ issue, state, onOpenSize }: { issue: NumberedIssue; state: ReviewPanelState; onOpenSize: (size: string) => void }) {
   if (state.onScreen) return <p className="review-location on-screen"><span>Marked on the ad</span><button type="button" onClick={() => state.reveal(issue)}>Scroll to it</button></p>;
   if (!issue.sizes.length) return <p className="review-location">Package-level issue · no marker on the ad</p>;
   if (!issue.findings.some(finding => finding.layerId != null && finding.artboard)) {
@@ -44,7 +45,7 @@ function Location({ issue, state, onOpenSize }: { issue: NumberedIssue; state: R
   return <p className="review-location"><span>Not on screen</span><button type="button" onClick={() => state.reveal(issue)}>{label}<ChevronRight aria-hidden="true" /></button></p>;
 }
 
-function IssueList({ state }: { state: ReviewPanelState }) {
+export function IssueList({ state }: { state: ReviewPanelState }) {
   const groups = [{ id: "fix", label: "Must fix" }, { id: "check", label: "Check" }] as const;
   if (!state.listed.length) {
     return <div className="review-empty"><CircleCheck aria-hidden="true" /><strong>{state.inView.length || state.numbered.length ? "Nothing to review here" : "No issues found"}</strong><span>{state.view?.mode === "single" ? "This size has no Must fix or Check issues." : "Must fix and Check issues appear here."}</span></div>;
@@ -69,6 +70,7 @@ export function FindingsPane({ state, sizeCount, onOpenFinding, onOpenSize }: Fi
   return <>
     <div className="review-scope">
       <div><span>{scopeLabel(state)}</span><strong>{open} open · {state.inView.length - open} reviewed</strong></div>
+      <ResetMarksButton count={Object.keys(state.marks).length} onReset={state.clearMarks} />
       <button type="button" className="review-icon-button" aria-pressed={state.showPins} onClick={() => state.setShowPins(!state.showPins)}
         title={state.showPins ? "Hide issue markers on the ad" : "Show issue markers on the ad"}>{state.showPins ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}<span className="sr-only">Show issue markers</span></button>
     </div>

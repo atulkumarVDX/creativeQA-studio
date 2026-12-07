@@ -63,3 +63,12 @@ test('embedded preview never shows its own package upload screen', () => {
   assert.match(bridgeModule, /#dropzone\{display:none!important\}/);
   assert.match(bridgeModule, /type: "tqa:preview-ready", token: "__TQA_BRIDGE_TOKEN__", documentId/);
 });
+test('the session keeps one package delivery for its lifetime, so a reloaded preview gets the package again', () => {
+  // useMemo may be recomputed (React Fast Refresh does on every hot update), which
+  // created a delivery that had never seen the package: the next preview reload
+  // then left Main Unit empty. The delivery must be session state.
+  const session = readFileSync(new URL('../../features/studio-session/use-studio-session.ts', import.meta.url), 'utf8');
+  assert.match(session, /const \[previewDelivery\] = useState\(\(\) => createPreviewPackageDelivery\(/);
+  assert.doesNotMatch(session, /useMemo\(\(\) => createPreviewPackageDelivery/);
+  assert.match(session, /onPreviewReady: previewDelivery\.previewReady/);
+});

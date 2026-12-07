@@ -28,7 +28,7 @@ function setup(layers = [], componentName = 'rmGallery') {
     resetGalleryProgress: () => {},
     slideKey: name => /^slide\d+$/i.test(name || '') ? name.toLowerCase() : null,
     isGallery: name => /^(rmGallery|colorPickerGallery|hotspotGallery|staticProductGallery)\d*$/i.test(name || ''),
-  }, controlEntries: () => [entry], syncSlideButtonState: () => {}, renderStage: () => {} });
+  }, controlEntries: () => [entry], allEntries: [], includedNames: new Set(), syncSlideButtonState: () => {}, renderStage: () => {} });
   // The slice also wires the QA click-out test (D077) to the stage, so it needs a stand-in stage.
   vm.runInContext('const NO_EXPORT_PREFIX = "."; const stageWrap = { addEventListener() {}, contains() { return false; } }; let activeTab = "tab2", activeSlide = "slide1", activeCategory = null, pendingGallerySlideDirection = null;\n' + helpers, context);
   return { context, entry };
@@ -109,13 +109,14 @@ test('transition animates only the slide collection items and removes outgoing c
   assert.deepEqual(animations.map(x => x.target), [incoming, outgoing]);
   assert.equal(animations[0].frames[0].translate, '600px 0');
   assert.equal(animations[1].frames[1].translate, '-600px 0');
-  assert.equal(animations[0].options.duration, 500);
-  assert.equal(animations[0].options.easing, 'ease-out');
+  // Production vdx-components-turbo.js collection default (D166).
+  assert.equal(animations[0].options.duration, 1000);
+  assert.equal(animations[0].options.easing, 'cubic-bezier(0.3333, 0.6667, 0.6667, 1)');
   assert.equal(animations[0].options.fill, 'both');
   assert.equal(outgoing.inert, true);
   assert.equal(outgoing.removed, true);
   assert.equal(viewport.style.overflow, 'hidden');
   context.window.matchMedia = () => ({ matches: true });
   context.animateGallerySlide(entry, 'previous', item());
-  assert.equal(animations.length, 2, 'reduced motion skips the animation');
+  assert.equal(animations.length, 4, 'production animates gallery moves even with reduced motion on');
 });
