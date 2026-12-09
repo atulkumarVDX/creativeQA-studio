@@ -383,6 +383,7 @@ html[data-theme="light"] .toolbar > select:focus-visible { outline-color: #087e6
 .first-view-card { min-width: 0; padding: 14px; border: 1px solid #27303a; background: #11161c; }
 .first-view-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 11px; border-bottom: 1px solid #27303a; }
 .first-view-card-heading h3 { margin: 0; color: #eef3f7; font-size: 15px; }
+.first-view-products { margin: 8px 0 0; color: #98a4af; font-size: 12px; line-height: 1.45; }
 .first-view-metrics { display: grid; gap: 0; margin: 4px 0 0; }
 .first-view-metrics > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #202832; font-size: 12px; }
 .first-view-metrics dt { color: #98a4af; }

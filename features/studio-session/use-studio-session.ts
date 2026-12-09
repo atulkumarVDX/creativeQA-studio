@@ -262,6 +262,11 @@ export function useStudioSession({ extraBridgeSource = "", initialSection = "ove
   const onFrameLoad = () => setPreviewPlaybackActive(iframeRef.current, Boolean(summary) && activeTab === "preview", BRIDGE_TOKEN);
   const capturePreview = () => captureFeedbackPreview(iframeRef.current, BRIDGE_TOKEN);
   const getMapPreviewConfig = useCallback(() => mapPreviewConfigRef.current, []);
+  /** Shows another store list on the open package's maps (an uploaded data token); later previews keep it. */
+  const setMapPreviewConfig = useCallback((config: PackageContents["mapPreviewConfig"]) => {
+    mapPreviewConfigRef.current = config;
+    iframeRef.current?.contentWindow?.postMessage({ type: "tqa:map-config", token: BRIDGE_TOKEN, config }, "*");
+  }, []);
 
   return {
     iframeRef, srcDoc, onFrameLoad, capturePreview,
@@ -272,7 +277,7 @@ export function useStudioSession({ extraBridgeSource = "", initialSection = "ove
     reviewMarks, progress, reviewPanel, reviewIssue,
     assetQuery, setAssetQuery, assetScope, setAssetScope, filteredAssets, totalBytes,
     downloadReport, openScreenshots, openMainUnit, focusFinding, showSeverityFindings, openAssetFindings, openCtvOtt, retryCtvOtt,
-    postToPreview, getMapPreviewConfig,
+    postToPreview, getMapPreviewConfig, setMapPreviewConfig,
   };
 }
 

@@ -1,12 +1,13 @@
 /* Raw export descriptors remain heterogeneous across Photoshop plugin versions. */
 import { MAX_PACKAGE_SIZE_BYTES } from "@/config/package";
-
-/** First-view weight at which a size is reported over the budget. */
-export const FIRST_VIEW_BUDGET_BYTES = 500_000;
 import type { PackageCustomAsset, PackageFont } from "@/types/package";
 import { makeFinding } from "@/lib/qa-engine/findings";
+import { evaluateFirstView, isTeaserLogo } from "@/lib/qa-engine/first-view";
 import { formatBytes } from "@/lib/qa-engine/format";
+import { artboardsWithIsi, DISCLAIMER_MISSING_MESSAGE } from "@/lib/qa-engine/isi-disclaimer";
+import { findMissingManifestFiles, packageFilesMissingFinding } from "@/lib/qa-engine/package-manifest";
 import { normalizeLayerText } from "@/lib/qa-engine/text-analysis";
+import { validateVideoDuration } from "@/lib/qa-engine/video-rules";
 import type { AssetRecord, Finding, Severity } from "@/lib/qa-engine";
 import type { Layer, LayerContext, ZipAsset } from "@/lib/qa-engine/types";
 
@@ -14,22 +15,14 @@ function packagePath(value: unknown) { return String(value ?? ""); }
 function bytes(value: unknown) { return Number.isFinite(Number(value)) ? Number(value) : 0; }
 function extension(name: string) { return (name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || "file").toUpperCase(); }
 function isImagePath(name: string) { return /\.(?:avif|bmp|gif|heic|heif|ico|jpe?g|png|svg|tiff?|webp)$/i.test(name); }
-function isTeaserLogo(name: string) {
-  const base = name.split(/[\\/]/).pop() || name;
-  return /^teaserLogo(?:-\d+)?\.[a-z0-9]+$/i.test(base) && isImagePath(base);
-}
 function isPeelLogo(name: string) { return /^peelLogo(?:-\d+)?\.[a-z0-9]+$/i.test(name.split(/[\\/]/).pop() || name); }
 function isGeneratedPoster(name: string) {
   const base = name.split(/[\\/]/).pop() || name;
   return /^(?:video\d+|teaserVideo)\.(?:avif|bmp|gif|heic|heif|ico|jpe?g|png|svg|tiff?|webp)$/i.test(base);
 }
 
-const DESKTOP_EXPANDABLE_ARTBOARD_SIZES = new Set([
-  "970x546", "970x250", "300x600", "300x250", "160x600", "728x90",
-]);
-
-export function analyzePackageAssets(input: { layers: Layer[]; contexts: LayerContext[]; customAssets: PackageCustomAsset[]; fontsData: PackageFont[]; artboardLayers: Layer[]; zipAssets: ZipAsset[]; packageSizeBytes?: number }) {
-  const { layers, contexts, customAssets, fontsData, artboardLayers, zipAssets, packageSizeBytes } = input;
+export function analyzePackageAssets(input: { layers: Layer[]; contexts: LayerContext[]; customAssets: PackageCustomAsset[]; fontsData: PackageFont[]; artboardLayers: Layer[]; zipAssets: ZipAsset[]; zipFiles?: unknown; packageSizeBytes?: number; isCustomPackage?: boolean }) {
+  const { layers, contexts, customAssets, fontsData, artboardLayers, zipAssets, zipFiles, packageSizeBytes, isCustomPackage = false } = input;
   const findings: Finding[] = [];
   type DeclaredReference = { count: number; allowRetinaFallback: boolean; displayName: string };
   const declaredReferences = new Map<string, DeclaredReference>();
@@ -55,7 +48,8 @@ export function analyzePackageAssets(input: { layers: Layer[]; contexts: LayerCo
       : null;
     if (linked) addReference(String(linked).split(/[\\/]/).pop(), true);
   });
-  const hasIsi = contexts.some(context => Boolean(context.artboard) && normalizeLayerText(context.layer.name).toLowerCase() === "isi")
+  const mainUnitIsi = artboardsWithIsi(contexts);
+  const hasIsi = mainUnitIsi.size > 0
     || layers.some(layer => /^ISI_preQual_\d+x\d+\.png$/i.test(packagePath(layer.name)));
 
   const primaryVideoNames = new Set<string>();
@@ -93,6 +87,8 @@ export function analyzePackageAssets(input: { layers: Layer[]; contexts: LayerCo
   }
   const relativeAssets = [...relativeAssetMap.values()];
   const available = new Set(relativeAssets.map(item => item.path));
+  const manifestMissing = findMissingManifestFiles(zipFiles, available);
+  if (manifestMissing.length) findings.push(packageFilesMissingFinding(manifestMissing));
 
   // disclaimer.html is a runtime dependency only when the package declares an
   // ISI marker. The preview intentionally discovers its name case-insensitively.
@@ -118,7 +114,12 @@ export function analyzePackageAssets(input: { layers: Layer[]; contexts: LayerCo
     const resolvedName = available.has(name) ? name : retryName && available.has(retryName) ? retryName : "";
     if (resolvedName) {
       resolvedReferenceCounts.set(resolvedName, (resolvedReferenceCounts.get(resolvedName) || 0) + reference.count);
-    } else {
+    } else if (mainUnitIsi.size && /^disclaimer\.html$/i.test(name)) {
+      findings.push({ ...makeFinding({ ruleId: "assets.isi-disclaimer-missing", severity: "error", confidence: "high",
+        title: DISCLAIMER_MISSING_MESSAGE, message: `The main unit has an ISI (${[...mainUnitIsi].join(", ")}) but the package has no disclaimer.html. Studio blocks this package.` }),
+      category: "Assets", reason: DISCLAIMER_MISSING_MESSAGE, suggestedFix: "Export the package again with disclaimer.html, or remove the ISI." });
+    } else if (!manifestMissing.includes(name)) {
+      // A file the manifest already reports missing is not reported twice.
       findings.push(makeFinding({
         ruleId: "assets.declared-missing",
         severity: "error",
@@ -151,17 +152,9 @@ export function analyzePackageAssets(input: { layers: Layer[]; contexts: LayerCo
       const resolved = resolve(name);
       if (resolved) paths.add(resolved);
     }
+    // Each artboard is one image set: Studio's Expandable/Instream rows use the
+    // main-unit artboard's set and Inframe rows the banner artboard's own (D169).
     scopePaths.set(scope, paths);
-  }
-  // Production shares the Desktop Expandable reference artboard's first-tab
-  // image set across desktop size variants when that set is available.
-  const desktopReferencePaths = [...scopePaths].find(([scope]) => scope.toLowerCase() === "970x546")?.[1];
-  if (desktopReferencePaths?.size) {
-    for (const [scope] of scopePaths) {
-      if (scope.toLowerCase() !== "970x546" && DESKTOP_EXPANDABLE_ARTBOARD_SIZES.has(scope.toLowerCase())) {
-        scopePaths.set(scope, new Set(desktopReferencePaths));
-      }
-    }
   }
   const primaryPosterPaths = new Set<string>();
   const otherVideoPosterPaths = new Set<string>();
@@ -218,8 +211,9 @@ export function analyzePackageAssets(input: { layers: Layer[]; contexts: LayerCo
       }
     }
   }
+  // Studio counts the teaser logo and the primary video's poster in every first view.
   relativeAssets.forEach(({ path }) => {
-    if (isTeaserLogo(path)) firstViewBudgetPaths.add(path);
+    if (isTeaserLogo(path) || primaryPosterPaths.has(path)) firstViewBudgetPaths.add(path);
   });
   const assets = relativeAssets
     .map(({ asset, path }) => {
@@ -245,10 +239,9 @@ export function analyzePackageAssets(input: { layers: Layer[]; contexts: LayerCo
     .sort((a, b) => b.uncompressedSize - a.uncompressedSize);
   const videos = assets.filter(asset => /^(?:mp4|webm|mov|m4v)$/i.test(asset.extension)).map(asset => ({ name: asset.name.split("/").pop() || asset.name, path: asset.name, size: asset.uncompressedSize }));
 
-  const firstViews = [...scopePaths.keys()].map(artboard => {
-    const totalBytes = assets.filter(a => a.firstViewScopes.includes(artboard) && !a.firstViewBudgetExcluded).reduce((sum, a) => sum + a.uncompressedSize, 0);
-    return { artboard, totalBytes, status: totalBytes >= FIRST_VIEW_BUDGET_BYTES ? "over-limit" as const : "review" as const };
-  });
+  const firstViewEvaluation = evaluateFirstView([...scopePaths.keys()], assets);
+  const { firstViews } = firstViewEvaluation;
+  findings.push(...firstViewEvaluation.findings);
   const budgetFinding = (
     ruleId: string,
     title: string,
@@ -261,14 +254,6 @@ export function analyzePackageAssets(input: { layers: Layer[]; contexts: LayerCo
       category: "Assets", reason: message,
       suggestedFix });
   };
-  for (const view of firstViews) {
-    if (view.status === "over-limit") {
-      assets.filter(a => a.firstViewScopes.includes(view.artboard) && !a.firstViewBudgetExcluded).forEach(a => a.validationWarnings.push(`${view.artboard}: first-view images and teaser logo total at least 500 KB (${formatBytes(view.totalBytes)}); verify production loading.`));
-      budgetFinding("assets.first-view-budget", "First-view candidate estimate reaches 500 KB.",
-      `${view.artboard}: ${view.totalBytes} bytes. The target is strictly below 500000 bytes. Only first-view images and teaser logos are included; video, posters, fonts, CSS/JS candidates and peel logos are separate or excluded.`, view.artboard, "warning",
-      "Review the first-view images and teaser logo for optimization or deferral.");
-    }
-  }
   // Count every packaged video once, including playlists, CTV/OTT and files
   // outside the export.json directory. Archive compression is not video size.
   const packagedVideos = [...new Map(zipAssets.filter(asset => /\.(?:mp4|webm|mov|m4v)$/i.test(asset.name)).map(asset => [asset.name, asset])).values()];
@@ -280,10 +265,6 @@ export function analyzePackageAssets(input: { layers: Layer[]; contexts: LayerCo
   }
   if (packageSizeBytes != null && packageSizeBytes > MAX_PACKAGE_SIZE_BYTES)
     budgetFinding("assets.package-size", "ZIP/package exceeds 600 MiB.", `ZIP/package is ${formatBytes(packageSizeBytes)}; maximum 600 MiB.`);
-  // Container timestamps can place a nominal 30-second clip a few frames
-  // beyond the boundary (for example, 720 frames at 24000/1001 fps is 30.03s).
-  // Keep a small allowance for metadata/frame rounding at the long-form limit.
-  const videoDurationRoundingToleranceSeconds = 0.05;
   for (const asset of assets) {
     const base = asset.name.split("/").pop() || asset.name;
     if (isGeneratedPoster(base) || primaryPosterPaths.has(asset.name)
@@ -299,40 +280,8 @@ export function analyzePackageAssets(input: { layers: Layer[]; contexts: LayerCo
         budgetFinding("assets.poster-size", message, `${asset.name}: ${asset.uncompressedSize} bytes; maximum 30000 bytes.`);
       }
     }
-    if (isTeaserLogo(asset.name) && asset.uncompressedSize > 10 * 1024) {
-      const underFirstViewBudget = asset.firstViewScopes.length > 0
-        && asset.firstViewScopes.every(scope => firstViews.find(view => view.artboard === scope)?.status === "review");
-      const severity: Severity = underFirstViewBudget ? "warning" : "error";
-      (severity === "error" ? asset.validationErrors : asset.validationWarnings).push("Teaser logo exceeds 10 KiB.");
-      budgetFinding("assets.teaser-logo-size", "Teaser logo exceeds 10 KiB.",
-        `${asset.name}: ${asset.uncompressedSize} bytes; maximum 10240 bytes.`, undefined, severity);
-    }
-    const videoValidation = primaryVideoNames.has(asset.name)
-      ? { rulePrefix: "primary-video", label: "Primary video" }
-      : isCtvOttVideo(asset.name)
-        ? { rulePrefix: "ctv-ott-video", label: "CTV/OTT video" }
-        : /\.(?:mp4|webm|mov|m4v)$/i.test(asset.name) ? { rulePrefix: "video", label: "Video" } : null;
-    if (videoValidation) {
-      const duration = asset.durationSeconds;
-      const addVideoFinding = (ruleId: string, message: string, severity: Severity, details = message) => {
-        (severity === "error" ? asset.validationErrors : asset.validationWarnings).push(message);
-        findings.push({ ...makeFinding({ ruleId, title: message, message: `${asset.name}: ${details}`, severity, confidence: "high" }),
-          category: "Assets", reason: message, suggestedFix: severity === "error" ? "Escalate videos longer than 4 minutes 30 seconds to the AdEx team." : "Optimize the video or confirm long-form handling." });
-      };
-      // The CTV/OTT renderer accepts its dedicated package video above the
-      // banner-video limit. Duration validation still applies.
-      const videoSizeLimitBytes = 2.5 * 1024 * 1024;
-      if (!isCtvOttVideo(asset.name) && asset.uncompressedSize > videoSizeLimitBytes)
-        addVideoFinding(`assets.${videoValidation.rulePrefix}-size`,
-          "Video exceeds the 2.5 MB limit. Please choose a smaller file.", "warning",
-          `${asset.uncompressedSize} bytes; maximum ${videoSizeLimitBytes} bytes.`);
-      if (typeof duration === "number" && Number.isFinite(duration) && duration > 0) {
-        if (duration > 270) addVideoFinding(`assets.${videoValidation.rulePrefix}-duration`, `${videoValidation.label} exceeds 4 minutes 30 seconds. Escalate to the AdEx team.`, "error");
-        else if (duration > 30 + videoDurationRoundingToleranceSeconds) addVideoFinding(`assets.${videoValidation.rulePrefix}-duration`, `${videoValidation.label} exceeds 30 seconds; confirm long-form handling.`, "warning");
-      } else {
-        addVideoFinding(`assets.${videoValidation.rulePrefix}-duration-unavailable`, "Video duration could not be verified.", "warning");
-      }
-    }
+    const videoKind = primaryVideoNames.has(asset.name) ? "primary" : isCtvOttVideo(asset.name) ? "ctvOtt" : null;
+    if (videoKind) findings.push(...validateVideoDuration(asset, videoKind, isCustomPackage));
   }
   return { assets, videos, firstViews, findings };
 }

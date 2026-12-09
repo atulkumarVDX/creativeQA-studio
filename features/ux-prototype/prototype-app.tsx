@@ -5,8 +5,10 @@ import { AssetsSection } from "@/features/assets/assets-section";
 import { CtvOttSection } from "@/features/ctv-ott/ctv-ott-section";
 import { FeedbackDialog } from "@/features/feedback/feedback-dialog";
 import { FindingsSection } from "@/features/findings/findings-section";
+import { HeavyAssetsProvider } from "@/features/heavy-assets/heavy-assets-context";
 import { BRIDGE_TOKEN, PREVIEW_VERSION } from "@/features/studio-session/studio-config";
 import { useStudioSession } from "@/features/studio-session/use-studio-session";
+import { useDynamicData } from "@/features/dynamic-data/use-dynamic-data";
 import { MainUnitToolbar } from "@/features/ux-prototype/main-unit-toolbar";
 import { buildPreviewControlsBridge } from "@/features/ux-prototype/preview-controls-bridge";
 import { PrototypeHeader } from "@/features/ux-prototype/prototype-header";
@@ -33,6 +35,7 @@ export default function PrototypeApp() {
   const session = useStudioSession({ extraBridgeSource: CONTROLS_BRIDGE });
   const { iframeRef, srcDoc, onFrameLoad, summary, status, activeTab, setActiveTab, reviewPanel, bucketCounts, teaserWorkflow } = session;
   const { controls, send } = usePreviewControls(iframeRef, BRIDGE_TOKEN);
+  const dynamicData = useDynamicData({ sourcePackage: summary ? session.sourcePackage : null, layerIndex: session.layerIndex, getMapConfig: session.getMapPreviewConfig, setMapConfig: session.setMapPreviewConfig });
 
   // The hint under the ad says what a click does right now.
   const inspecting = reviewPanel.inspecting && reviewPanel.pane === "component";
@@ -65,7 +68,7 @@ export default function PrototypeApp() {
     void teaserLoadRef.current.load();
   }, [teaserSource]);
 
-  return <main className="proto">
+  return <HeavyAssetsProvider summary={summary} sourcePackage={summary ? session.sourcePackage : null}><main className="proto">
     <input ref={fileInputRef} className="sr-only" type="file" accept=".zip,application/zip" disabled={session.captureBusy} onChange={event => { session.openPackage(event.target.files?.[0]); event.target.value = ""; }} />
     <PrototypeHeader hasPackage={Boolean(summary)} captureBusy={session.captureBusy} auditReady={Boolean(controls?.audit.ready)} theme={session.theme}
       onThemeChange={session.setTheme} onDownloadReport={session.downloadReport} onScreenshots={session.openScreenshots}
@@ -93,7 +96,7 @@ export default function PrototypeApp() {
       {inMainUnit && <>
         <MainUnitToolbar controls={controls} send={send} />
         <PrototypeSidePanel state={reviewPanel} layerIndex={session.layerIndex} sizeCount={summary.artboards.length} progress={session.progress} fyiCount={bucketCounts.fyi}
-          controls={controls} send={send} onOpenFinding={session.focusFinding} onOpenSize={session.openMainUnit} onOpenSummary={() => openSection("findings")} />
+          controls={controls} send={send} dynamicData={dynamicData} onOpenFinding={session.focusFinding} onOpenSize={session.openMainUnit} onOpenSummary={() => openSection("findings")} />
       </>}
     </>}
 
@@ -102,5 +105,5 @@ export default function PrototypeApp() {
       activeTab={activeTab} theme={session.theme} build={PREVIEW_VERSION} capturePreview={session.capturePreview} />
     <iframe ref={iframeRef} title="Turbo package preview" allow="autoplay" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
       srcDoc={srcDoc} onLoad={onFrameLoad} className={`p-frame${inMainUnit ? "" : " hidden"}`} tabIndex={inMainUnit ? 0 : -1} aria-hidden={!inMainUnit} />
-  </main>;
+  </main></HeavyAssetsProvider>;
 }

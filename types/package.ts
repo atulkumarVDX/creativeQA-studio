@@ -44,5 +44,7 @@ export type PackageExportData = {
   } | null;
   templateVersion?: unknown;
   pluginVersion?: unknown;
+  /** Export manifest: package-relative names the plugin wrote (absent from plugin 1.0.8 exports). */
+  zipFiles?: unknown;
   [key: string]: unknown;
 };

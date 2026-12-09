@@ -12,6 +12,8 @@ export type PackageContents = {
   packageFiles: PackageFile[];
   mapPreviewConfig: ReturnType<typeof buildMapPreviewConfig>;
   previewBuffer: ArrayBuffer;
+  /** customfiles/customconfig.json marks a custom package; Studio skips its video duration rule. */
+  isCustomPackage: boolean;
 };
 
 const EMPTY_TEASER_BYTES: TeaserBytes = {
@@ -84,6 +86,20 @@ async function addVideoDurations(bytes: Uint8Array, assets: PackageAsset[]) {
   }
 }
 
+/** customfiles/customconfig.json with customMediaCfg.isCustom marks a custom package (Studio skips its video duration rule). */
+async function readIsCustomPackage(bytes: Uint8Array, assets: PackageAsset[]) {
+  const name = assets.find(asset => /(^|\/)customfiles\/customconfig\.json$/i.test(asset.name))?.name;
+  if (!name) return false;
+  try {
+    const [entry] = await extractPackageFilesFromBytes(bytes, [name]);
+    const config = entry ? JSON.parse(strFromU8(entry[1])) as { customMediaCfg?: { isCustom?: unknown } } | null : null;
+    return Boolean(config?.customMediaCfg?.isCustom);
+  } catch (cause) {
+    console.warn("Could not read customfiles/customconfig.json.", cause);
+    return false;
+  }
+}
+
 export async function readPackage(file: File, mapboxAccessToken: string): Promise<PackageContents> {
   if (file.size > MAX_PACKAGE_SIZE_BYTES) throw new Error("ZIP/package exceeds the maximum 600 MiB size.");
   const previewBuffer = await file.arrayBuffer();
@@ -94,9 +110,10 @@ export async function readPackage(file: File, mapboxAccessToken: string): Promis
   const mapAssetNames = getMapPreviewAssetNames(exportData.rawLayers, assets.map(asset => asset.name));
   const mapFiles = await extractPackageFilesFromBytes(bytes, mapAssetNames);
   await addVideoDurations(bytes, assets);
+  const isCustomPackage = await readIsCustomPackage(bytes, assets);
   const packageFiles: PackageFile[] = [exportEntry, ...mapFiles];
   const mapPreviewConfig = buildMapPreviewConfig(exportData.rawLayers, packageFiles, mapboxAccessToken, exportData.customAssets);
-  return { exportData, assets, teaserBytes: EMPTY_TEASER_BYTES, packageFiles, mapPreviewConfig, previewBuffer };
+  return { exportData, assets, teaserBytes: EMPTY_TEASER_BYTES, packageFiles, mapPreviewConfig, previewBuffer, isCustomPackage };
 }
 
 export async function extractPackageFiles(file: File, names: readonly string[]): Promise<PackageFile[]> {

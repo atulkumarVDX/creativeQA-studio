@@ -1,38 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import ts from "typescript";
+import { loadTsModule } from "../helpers/load-ts-module.mjs";
 
-const source = readFileSync("lib/map-preview.ts", "utf8");
-const mapBridgeSource = readFileSync("features/preview-bridge/map-preview-bridge.ts", "utf8");
-const bridgeSource = readFileSync("features/preview-bridge/preview-document.ts", "utf8") + mapBridgeSource;
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-}).outputText;
-const compiledModule = { exports: {} };
-new Function("exports", "module", compiled)(compiledModule.exports, compiledModule);
-const { buildMapPreviewConfig, getMapPreviewAssetNames } = compiledModule.exports;
-const compiledMapBridge = ts.transpileModule(mapBridgeSource, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-}).outputText;
-const mapBridgeModule = { exports: {} };
-new Function("exports", "module", compiledMapBridge)(mapBridgeModule.exports, mapBridgeModule);
-const compiledPreviewBridge = ts.transpileModule(readFileSync("features/preview-bridge/preview-document.ts", "utf8"), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-}).outputText;
-const previewBridgeModule = { exports: {} };
-new Function("exports", "module", "require", compiledPreviewBridge)(previewBridgeModule.exports, previewBridgeModule, specifier => {
-  if (specifier === "@/features/preview-bridge/map-preview-bridge") return mapBridgeModule.exports;
-  if (specifier === "@/features/preview-bridge/issue-pin-bridge") {
-    const pinBridgeModule = { exports: {} };
-    new Function("exports", "module", ts.transpileModule(readFileSync("features/preview-bridge/issue-pin-bridge.ts", "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-    }).outputText)(pinBridgeModule.exports, pinBridgeModule);
-    return pinBridgeModule.exports;
-  }
-  throw new Error(`Unexpected preview bridge import: ${specifier}`);
-});
+const { buildMapPreviewConfig, getMapPreviewAssetNames } = loadTsModule("lib/map-preview.ts");
+const mapBridgeModule = { exports: loadTsModule("features/preview-bridge/map-preview-bridge.ts") };
+const previewBridgeModule = { exports: loadTsModule("features/preview-bridge/preview-document.ts") };
 
 function bytes(text) { return new TextEncoder().encode(text); }
 function png(width, height) {
@@ -83,15 +56,21 @@ test("builds a Mapbox preview config from the locationMap feed and matching asse
   assert.match(config.buttonImages["100"].src, /^data:image\/png;base64,/);
   assert.deepEqual([config.buttonImages["100"].width, config.buttonImages["100"].height], [100, 21]);
   assert.deepEqual([config.logoImages["100"].width, config.logoImages["100"].height], [70, 18]);
-  assert.match(config.defaultImages["100"], /^data:image\/png;base64,/);
-  assert.match(config.loadingImages["100"], /^data:image\/png;base64,/);
-  assert.match(config.noDataImages["100"], /^data:image\/png;base64,/);
+  assert.match(config.defaultImages["100"].src, /^data:image\/png;base64,/);
+  assert.match(config.loadingImages["100"].src, /^data:image\/png;base64,/);
+  assert.match(config.noDataImages["100"].src, /^data:image\/png;base64,/);
   assert.equal(config.styleUrl, "mapbox://styles/mapbox/streets-v11");
-  assert.deepEqual(config.settings, {
-    zoomLevel: 12, minZoom: 2, maxZoom: 19, zoomControl: false,
-    attributionControl: false, twoFingersEnabled: true, popupWidth: 250, popupHeight: 180,
-    tooltip: "visible", showCloseBtn: true, openPopByDefault: true,
-  });
+  // The Turbo template compiled into every map (Vivarin ad response, D168).
+  assert.equal(config.settings.theme, "bubble");
+  assert.equal(config.settings.zoomLevel, 12);
+  assert.equal(config.settings.maxZoom, 17);
+  assert.equal(config.settings.latOffset, 0.0022);
+  assert.equal(config.settings.openPopup, true);
+  assert.deepEqual(config.settings.pin.anchor, [10.5, 31]);
+  assert.deepEqual(config.settings.popup.anchor, [0, -35]);
+  assert.deepEqual(config.settings.autoplay.scenario.map(act => [act.time, act.actor, act.action]), [
+    [0, "pin", "pop"], [500, "popup", "show"], [4000, "popup", "hide"],
+  ]);
   assert.equal(config.accessToken, "pk.test");
 });
 
@@ -107,6 +86,19 @@ test("sizes role artwork from PSD layer bounds when a 2x export has no -2x suffi
   assert.deepEqual([config.pinImages["3"].width, config.pinImages["3"].height], [22, 32]);
   assert.deepEqual([config.buttonImages["1"].width, config.buttonImages["1"].height], [100, 22]);
   assert.deepEqual([config.logoImages["1"].width, config.logoImages["1"].height], [44, 20]);
+});
+
+test("sizes default, loading and no-data artwork from their PSD layers (production imageFit)", () => {
+  const box = (width, height) => ({ bounds: { width: { _value: width }, height: { _value: height } } });
+  const config = buildMapPreviewConfig([
+    { layerID: 1, name: "locationMap" },
+    { layerID: 2, parentLayerID: 1, name: "default", ...box(284, 160) },
+    { layerID: 3, parentLayerID: 1, name: "loading", ...box(140, 75) },
+    { layerID: 4, parentLayerID: 1, name: "noData", ...box(284, 160) },
+  ], [["default-2.png", png(568, 320)], ["loading-3.png", png(280, 150)], ["noData-4.png", png(568, 320)]], "pk.test");
+  assert.deepEqual([config.defaultImages["1"].width, config.defaultImages["1"].height], [284, 160]);
+  assert.deepEqual([config.loadingImages["1"].width, config.loadingImages["1"].height], [140, 75]);
+  assert.deepEqual([config.noDataImages["1"].width, config.noDataImages["1"].height], [284, 160]);
 });
 
 test("prefers full-resolution role artwork when both normal and retina files exist", () => {
@@ -185,76 +177,17 @@ test("does not guess between multiple feeds when a map has no file reference", (
   assert.deepEqual(config.components[0].stores, []);
 });
 
-test("512px tile requests cover the same geography as markers at map zoom 12", () => {
-  const page = bridgeSource;
-  const tileOptions = page.match(/const tileLayer = L\.mapbox\.styleLayer\(mapConfig\.styleUrl, (\{[^;]+\})\);/)[1];
-  const options = new Function("mapConfig", `return (${tileOptions});`)({ settings: { maxZoom: 19 } });
-  const zoom = buildMapPreviewConfig([
-    { layerID: 1, name: "locationMap" },
-    { layerID: 2, parentLayerID: 1, name: "default" },
-  ], [], "pk.test").settings.zoomLevel;
-  for (const [lat, lng, expected] of [
-    [40.7114202, -74.0115337, [11, 602, 770]],
-    [0, 0, [11, 1024, 1024]],
-    [-33.8688, 151.2093, [11, 1884, 1228]],
-  ]) {
-    // Leaflet's EPSG:3857 world is 256 * 2^zoom pixels wide.
-    const world = 256 * 2 ** zoom;
-    const x = Math.floor((lng + 180) / 360 * world / options.tileSize);
-    const y = Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * world / options.tileSize);
-    assert.deepEqual([zoom + options.zoomOffset, x, y], expected);
-  }
-});
-
-test("uses the production Mapbox Streets style layer and layers popups above pins", () => {
-  const page = bridgeSource;
-  assert.match(page, /mapbox\.js\/v3\.3\.1\/mapbox\.js/);
-  assert.match(page, /mapbox\.js\/v3\.3\.1\/mapbox\.css/);
-  assert.match(page, /L\.mapbox\.styleLayer\(mapConfig\.styleUrl, \{ tileSize: 512, zoomOffset: -1/);
-  assert.match(source, /styleUrl: "mapbox:\/\/styles\/mapbox\/streets-v11"/);
-  assert.match(page, /leaflet-pane\.leaflet-popup-pane \{ z-index:800/);
-  assert.match(page, /leaflet-pane\.leaflet-marker-pane \{ z-index:600/);
-  assert.match(page, /border-radius:8px/);
-  const anchorExpression = page.match(/popupAnchor: \[([^\]]+)\]/)?.[1];
-  assert.ok(anchorExpression, "Mapbox marker must define a popup anchor");
-  const popupAnchor = new Function("popupWidth", "iconHeight", `return [${anchorExpression}]`);
-  assert.deepEqual(popupAnchor(250, 35), [134, -35]);
-  assert.deepEqual(popupAnchor(250, 52.5), [134, -52.5]);
-  assert.match(page, /storeMarker\.bindPopup\(addStorePopup\(store, component\), \{ minWidth: popupWidth, maxWidth: popupWidth, maxHeight: popupHeight, offset: \[0, 0\], closeButton: mapConfig\.settings\?\.showCloseBtn !== false, autoClose: true/);
-  assert.match(page, /max-width:calc\(var\(--tqa-popup-width,253px\) - 2px\) !important; max-height:calc\(var\(--tqa-popup-height,115px\) - 2px\)/);
-  assert.doesNotMatch(page, /width:calc\(var\(--tqa-popup-width,253px\) - 2px\) !important; height:calc\(var\(--tqa-popup-height,115px\) - 2px\)/);
-  assert.match(page, /image\.style\.cssText = 'display:block;width:100px;height:21px'/);
-  assert.match(page, /\.theme-bubble \.leaflet-popup-tip-container/);
-  assert.match(page, /\.theme-bubble \.leaflet-popup-tip \{ display:none; \}/);
-  assert.match(page, /L\.icon\(\{ \.\.\.iconOptions, iconUrl: pinImage\.src \}\)/);
-  assert.match(page, /buttonImage\.src/);
-  assert.match(page, /logoImages\?\.\[String\(component\.rootLayerId\)\]/);
-  assert.doesNotMatch(page, /LEARN MORE/);
-  assert.doesNotMatch(page, /tqa-map-fallback-pin/);
-  assert.doesNotMatch(page, /html: marker/);
-  assert.doesNotMatch(page, /mapbox-gl-js|mapboxgl\.Map/);
-});
-
 test("the injected preview bridge remains valid plain JavaScript", () => {
   const document = previewBridgeModule.exports.buildPreviewBridgeScript("test-token");
   const script = document.slice(document.indexOf(">") + 1, document.lastIndexOf("</script>"));
   assert.doesNotThrow(() => new vm.Script(script));
 });
 
-test("shows a failure state when every basemap tile request fails", () => {
-  const page = bridgeSource;
-  const tileBlock = page.slice(page.indexOf("const tileLayer = L.mapbox.styleLayer"), page.indexOf("const logoControl", page.indexOf("const tileLayer = L.mapbox.styleLayer")));
-  assert.match(tileBlock, /let tileErrorCount = 0/);
-  assert.ok(tileBlock.indexOf("tileLayer.on('tileerror'") < tileBlock.indexOf("tileLayer.addTo(map)"));
-  assert.match(tileBlock, /tileErrorCount > 0 && !hasLoadedTiles/);
-  assert.match(tileBlock, /Map tiles failed to load\. Check the configured Mapbox public token and its allowed website address\./);
-});
-
 test("the map bridge forwards every paintArtboard argument (D166 gallery-scoped repaint)", () => {
   const calls = [];
   const stageEl = { isConnected: true, querySelectorAll: () => [] };
   const previewApi = { paintArtboard(...args) { calls.push(args); return args[4]?.galleryScope ? true : undefined; } };
-  const context = vm.createContext({ window: { CSM_PREVIEW: previewApi }, requestAnimationFrame: () => 0, document: {}, Promise });
+  const context = vm.createContext({ window: { CSM_PREVIEW: previewApi, addEventListener() {} }, requestAnimationFrame: () => 0, document: {}, Promise });
   vm.runInContext(mapBridgeModule.exports.buildMapPreviewBridgeSource(), context);
   const options = { galleryScope: { galleryLayerId: 10, keptItems: [], skipSlideLayerIds: [] } };
   const result = previewApi.paintArtboard({ stageEl }, "tab2", "slide2", null, options);

@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
 import { currentPreviewHtml } from "../helpers/current-preview.mjs";
+import { loadTsModule } from '../helpers/load-ts-module.mjs';
 
 const require = createRequire(import.meta.url);
 const { parse } = require('@babel/parser');
@@ -171,11 +172,8 @@ test('PNG memory budget stops the run without dropping completed frames', async 
 
 test('iframe bridge answers late readiness pings and creates package events in its own realm', () => {
   const bridgeModule = readFileSync(new URL('../../features/preview-bridge/preview-document.ts', import.meta.url), 'utf8');
-  const mapBridgeModule = readFileSync(new URL('../../features/preview-bridge/map-preview-bridge.ts', import.meta.url), 'utf8');
   const pageAst = parse(bridgeModule, { sourceType: 'module', plugins: ['typescript'] });
-  const mapBridgeAst = parse(mapBridgeModule, { sourceType: 'module', plugins: ['typescript'] });
   const declaration = pageAst.program.body.find(node => node.type === 'ExportNamedDeclaration' && node.declaration?.id?.name === 'buildPreviewBridgeScript');
-  const mapDeclaration = mapBridgeAst.program.body.find(node => node.type === 'ExportNamedDeclaration' && node.declaration?.id?.name === 'buildMapPreviewBridgeSource');
   const pinBridgeModule = readFileSync(new URL('../../features/preview-bridge/issue-pin-bridge.ts', import.meta.url), 'utf8');
   const pinBridgeAst = parse(pinBridgeModule, { sourceType: 'module', plugins: ['typescript'] });
   const pinDeclaration = pinBridgeAst.program.body.find(node => node.type === 'ExportNamedDeclaration' && node.declaration?.id?.name === 'buildIssuePinBridgeSource');
@@ -205,15 +203,13 @@ test('iframe bridge answers late readiness pings and creates package events in i
     bridgeModule.slice(declaration.start, declaration.end).replace(/^export\s+/, ''),
     { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2020 } },
   ).outputText;
-  const mapBridgeBuilder = ts.transpileModule(
-    mapBridgeModule.slice(mapDeclaration.start, mapDeclaration.end).replace(/^export\s+/, ''),
-    { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2020 } },
-  ).outputText;
   const pinBridgeBuilder = ts.transpileModule(
     pinBridgeModule.slice(pinDeclaration.start, pinDeclaration.end).replace(/^export\s+/, ''),
     { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2020 } },
   ).outputText;
-  vm.runInContext(mapBridgeBuilder + '\n' + pinBridgeBuilder + '\n' + bridgeBuilder + '\nwindow.testBridge = buildPreviewBridgeScript(BRIDGE_TOKEN);', frame);
+  // The map bridge is assembled from several modules (D168), so it is loaded whole.
+  frame.buildMapPreviewBridgeSource = loadTsModule('features/preview-bridge/map-preview-bridge.ts').buildMapPreviewBridgeSource;
+  vm.runInContext(pinBridgeBuilder + '\n' + bridgeBuilder + '\nwindow.testBridge = buildPreviewBridgeScript(BRIDGE_TOKEN);', frame);
   const bridgeJs = frame.window.testBridge.replace(/^\s*<script>/, '').replace(/<\/script>\s*$/, '');
   vm.runInContext(bridgeJs, frame);
   const notify = listeners.get('message');

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, ChevronDown, ChevronUp, PanelRightClose, PanelRightOpen } from "lucide-react";
 import type { Finding } from "@/lib/qa-engine";
 import type { LayerIndex } from "@/features/component-inspector/describe-layer";
+import type { DynamicDataUploads } from "@/features/dynamic-data/use-dynamic-data";
 import { IssueDetail } from "@/features/findings/issue-detail";
 import { ComponentPane } from "@/features/review-panel/component-pane";
 import { IssueList, Location } from "@/features/review-panel/findings-pane";
@@ -19,6 +20,7 @@ type SidePanelProps = {
   fyiCount: number;
   controls: PreviewControls | null;
   send: (command: PreviewCommand) => void;
+  dynamicData: DynamicDataUploads;
   onOpenFinding: (finding: Finding) => void;
   onOpenSize: (size: string) => void;
   onOpenSummary: () => void;
@@ -62,7 +64,7 @@ function IssuesPane({ state, sizeCount, progress, fyiCount, onOpenFinding, onOpe
  * view. It collapses to a rail so the ad gets the full width.
  */
 export function PrototypeSidePanel(props: SidePanelProps) {
-  const { state, layerIndex, controls, send } = props;
+  const { state, layerIndex, controls, send, dynamicData } = props;
   const [inspectTab, setInspectTab] = useState<Exclude<PanelTab, "issues">>("element");
   const tab: PanelTab = state.pane === "findings" ? "issues" : inspectTab;
   const openCount = state.inView.filter(issue => !state.marks[issue.id]).length;
@@ -102,7 +104,7 @@ export function PrototypeSidePanel(props: SidePanelProps) {
     <div className="p-side-body" id="p-side-body" role="tabpanel" aria-labelledby={`p-tab-${tab}`}>
       {tab === "issues" && <IssuesPane {...props} />}
       {tab === "element" && <ComponentPane state={state} layerIndex={layerIndex} />}
-      {tab === "component" && <ComponentInfoPane state={state} layerIndex={layerIndex} controls={controls} send={send} />}
+      {tab === "component" && <ComponentInfoPane state={state} layerIndex={layerIndex} controls={controls} send={send} dynamicData={dynamicData} />}
     </div>
     {/* Shortcuts act on issues, so their legend shows only where they apply. */}
     {tab === "issues" && <p className="p-side-foot">J / K next · I intentional · D flag for designer · Esc back</p>}

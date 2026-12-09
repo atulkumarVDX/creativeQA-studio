@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { buildFirstViewBreakdowns } from "@/features/assets/first-view-summary";
 import type { StudioSession } from "@/features/studio-session/use-studio-session";
-import { FIRST_VIEW_BUDGET_BYTES } from "@/lib/qa-engine/asset-analysis";
+import { FIRST_VIEW_LIMIT_BYTES, studioKilobytes } from "@/lib/qa-engine/first-view";
 import { formatBytes, type PackageSummary, type Severity } from "@/lib/qa-engine";
 import { PackageGlance } from "@/features/ux-prototype/package-glance";
 import { BlurredStill, MainUnitThumb, PlayBadge, TeaserThumb } from "@/features/ux-prototype/overview-thumbnails";
@@ -17,7 +17,6 @@ type PrototypeOverviewProps = {
 };
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-const kb = (bytes: number) => `${(bytes / 1000).toFixed(1).replace(/\.0$/, "")}`;
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
 
 type CardsProps = Pick<PrototypeOverviewProps, "session" | "summary" | "thumbnail" | "onOpenSection">;
@@ -77,7 +76,7 @@ export function PrototypeOverview({ session, summary, thumbnail, onReplace, onOp
   const percent = progress.total ? Math.round(progress.reviewed / progress.total * 100) : 100;
   const firstViews = buildFirstViewBreakdowns(summary.assets, summary.firstViews);
   const over = firstViews.filter(view => view.status === "over-limit");
-  // The reference size, then up to two sizes over budget; the rest are summed up.
+  // The reference image set, then up to two sets over the limit; the rest are summed up.
   const shown = [...firstViews.filter(view => view.artboard === summary.ctaReferenceArtboard), ...over.filter(view => view.artboard !== summary.ctaReferenceArtboard)].slice(0, 3);
   const moreOver = over.filter(view => !shown.includes(view)).length;
   const rest = firstViews.length - shown.length - moreOver;
@@ -116,9 +115,9 @@ export function PrototypeOverview({ session, summary, thumbnail, onReplace, onOp
       <article className="p-card p-box">
         <h2>First-view assets</h2>
         {shown.map(view => <span className="p-row" key={view.artboard}><span>{view.artboard}</span>
-          <strong className={view.status === "over-limit" ? "p-num-check" : ""}>{kb(view.totalBytes)} / {kb(FIRST_VIEW_BUDGET_BYTES)} KB{view.status === "over-limit" && " · over"}</strong></span>)}
-        {moreOver > 0 && <span className="p-row"><span>{plural(moreOver, "other size")}</span><strong className="p-num-check">over {kb(FIRST_VIEW_BUDGET_BYTES)} KB</strong></span>}
-        {rest > 0 && <span className="p-row"><span>{plural(rest, moreOver ? "size" : "other size")}</span><strong>under {kb(FIRST_VIEW_BUDGET_BYTES)} KB</strong></span>}
+          <strong className={view.status === "over-limit" ? "p-num-fix" : ""}>{studioKilobytes(view.totalBytes)} / {studioKilobytes(FIRST_VIEW_LIMIT_BYTES)} KB{view.status === "over-limit" && " · over"}</strong></span>)}
+        {moreOver > 0 && <span className="p-row"><span>{plural(moreOver, "other image set")}</span><strong className="p-num-fix">over 1 MB</strong></span>}
+        {rest > 0 && <span className="p-row"><span>{plural(rest, moreOver ? "image set" : "other image set")}</span><strong>within 1 MB</strong></span>}
         {!firstViews.length && <span className="p-muted">No first-view data for this package.</span>}
         <button type="button" className="p-link p-link-flush" onClick={() => onOpenSection("assets")}>View all {summary.assets.length} assets →</button>
       </article>

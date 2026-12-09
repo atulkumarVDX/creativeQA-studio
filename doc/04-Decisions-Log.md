@@ -589,6 +589,8 @@ Versioning: new patch build 7.12.3 from user-confirmed 7.12.2; earlier builds re
 
 
 ## D074 — [Map preview] Match production Leaflet and popup behavior (7.12.4)
+> **Superseded in part by D168 (7.24.0):** the map now runs inside its own iframe with production's page template, the bubble popup uses production's stylesheet and anchor (D118 note), and the popup opens through production's autoplay rather than on load. The Leaflet/Mapbox.js 3.3.1 choice stands.
+
 
 Evidence: the production showcase uses Leaflet with Mapbox Streets v11 raster tiles at z11, 512px tile images, 22×33 pin assets, and a popup pane above the marker pane. Its popup measures approximately 253×113px with an 8px radius, 12px Helvetica Neue text, and a 100px CTA image. The local adapter used Mapbox GL JS and different popup geometry. The production popup tip is hidden; the local preview keeps a visible tip as specifically requested, with the popup pane above every pin.
 
@@ -901,6 +903,8 @@ Update the current preview pointer and regression tests. Preserve 7.13.5 unchang
 **Versioning:** create patch build 7.15.8 from user-confirmed 7.15.7 and promote `preview/current-preview.ts`. The embedded renderer behavior is unchanged apart from its build identity.
 
 ## D106 — [Map preview] Use the Streets style layer and bind feeds to their maps (7.15.10)
+> **Revised by D168 (7.24.0):** the style layer is created exactly as production does, with no `tileSize`/`zoomOffset` options (Mapbox.js sets them). Feed binding is unchanged.
+
 
 **Evidence:** the user-provided Popeyes archive contains two `locationMap` components, two `data.json` layer markers, and one packaged feed with three Miami locations. The previous host code selected the first file whose basename was `data.json` for every map and constructed the Streets v11 raster URL itself. Production references include the Mapbox.js 3.3.1 assets and Streets v11 Styles API resource.
 
@@ -1003,6 +1007,8 @@ Validation and remaining limitations are recorded with the 7.15.10 build invento
 **Versioning:** Patch build 7.16.2. The embedded renderer is carried forward from 7.16.1 with its build identity updated.
 
 ## D118 — [Map preview] Load map assets and anchor popups (7.16.3)
+> **Revised by D168 (7.24.0):** the bubble anchor is production's `[0, -35]` plus `width / 2 + 9`, not the pin height; 728x90 and 160x600 use production's plain popup.
+
 
 **Evidence:** The package reader extracted `export.json` only and passed that single file into map configuration. A map package therefore produced map components with no store feed or pin artwork, leaving the location maps without the data and image assets needed to render. The Mapbox popup anchor had also drifted from the documented placement and added a fixed horizontal offset. After the bridge extraction, the old source test additionally expected popup CSS no longer used by the bridge.
 
@@ -1051,6 +1057,8 @@ Validation and remaining limitations are recorded with the 7.15.10 build invento
 **Validation:** Focused view-model tests pass 5/5. The project test suite passes 268/268; typecheck and production build pass. Lint reports 0 errors and 15 warnings in other files. The 7.16.6 artifact is 686,958 bytes and matches 7.16.5 after normalizing only `PREVIEW_BUILD`; the runtime pointer matches. Smoke checks combine package analysis with the new selectors for `ipsen_new.psd.zip` (8 sizes), `Cosentyx_DTC.zip` (8), and `IONIS_tryngolza.zip` (8). `git diff --check` passes.
 
 ## D123 — [Preview bridge boundaries] Extract map bridge source (7.16.7)
+> **Extended by D168 (7.24.0):** the map bridge is now split into profile, controller, autoplay, frame bootstrap, frame template and capture modules under `features/preview-bridge/`.
+
 
 **Evidence:** `features/preview-bridge/preview-document.ts` combined general iframe message and capture handling with Leaflet loading, popup styling, and map overlay generation. The map behavior is independently testable and should not be interleaved with unrelated host-to-preview messages.
 
@@ -1664,3 +1672,84 @@ Per-creative component settings in the ad response (for example TRYNGOLZA's 5000
 **Decision (user-approved mocks, 2026-12-07):**
 - Inter for the whole Studio app and the UX prototype shell, bundled through `@fontsource-variable/inter` (SIL OFL 1.1, licence file shipped in the package). Monospace is not used; changing digits use tabular figures. Space Grotesk was compared for headings and not chosen. Creative fonts are unaffected: each ad keeps its package's fonts, drawn as production draws them.
 - Overview: the package name, summary line and counts use the larger type of the approved mock (headings 18px, counts 30px, body 14–16px). Replace ZIP sits beside Review in Main Unit. Creative cards show the picture on the left and copy on the right when the window is wider than 800px, and copy under the picture otherwise. All Overview cards sit in one grid in reading order (Main Unit, Teasers, CTV/OTT, Review summary, Package at a glance, First-view assets): two equal columns above 800px, one column otherwise (second approved mock, 2026-12-07). The app's `--font-mono` now resolves to Inter too, and the issue pins drawn on the ad use Inter. Package at a glance lists labelled rows: CTAs, Videos (name and size), Tabs, Components, Fonts and Colors (swatches).
+
+## D168 — [Map preview] Location maps match production's map component (7.24.0, 2026-12-08)
+
+**Evidence (confirmed):**
+- User report (2026-12-08, dotter-Vivarin, Compare tab3): the 728x90 popup ran over the tabs, the 300x250 popup ran into the tab bar, and mobile-instream drew a smaller pin than the other sizes.
+- Production `vdx-components-turbo.js` 3.13.13-2 (doc 25, R3), `map` class: each map is an `iframe.vdx-size-full.map-iframe` inside the component element, at the element's 1x size, with its page written from the `Lu` template (Mapbox.js 3.3.1 inside the frame). Popups and pins are therefore clipped to the map box.
+- The preview put Leaflet straight in the preview page with `overflow: visible`, so popups and tiles ran outside the map box. It also sized the map box at the preview scale while multiplying only the pin by that scale.
+- Production centres on the first store plus `latOffset` (`_centerMap`). At 728x90 it switches the bubble theme to plain, hides the tip, offsets the popup beside the pin (`-w/2 − pin/1.5, h`) and reverses `latOffset`; at 160x600 it switches to the plain theme. The bubble theme adds `width / 2 + 9` to the popup anchor, and `minWidth` equals the width. Pins drop in 150 ms apart, the tip hides while a pin is hovered, and autoplay walks the pins (pop, then show at 500 ms, hide at 4000 ms, cut at 4050 ms). Hovering a popup pauses autoplay; leaving it resumes after `hover`. Pressing the map pauses autoplay; releasing it resumes after `resume`.
+- Vivarin map ad response (`j.ad` mediaDataID 14203060, fetched for 970x250, 728x90, 300x250, 300x600 and 160x600; doc 25, R6). These values are the same in every size: theme `bubble`, zoom 12, `latOffset` 0.0022, `openPopup` true, autoplay enabled (start 2000, resume 5000, hover 4000, pause on hover), pin anchor `[10.5, 31]`, popup anchor `[0, -35]`, `minWidth` 100, close button, tip and hideable tip. Values that differ by size come from PSD layers in dotter-Vivarin: popup width and height from `popup`, pin size from `pin`, the logo `<img>` size from `logo`, the CTA `<img>` size from `button`, and the `default`/`noData`/`loading` image fit from those layers. Because autoplay starts after 2000 ms and shows the popup itself, production's `_makeConfig` turns `openPopup` off.
+- The app sandboxes the preview frame without `allow-same-origin`. In that frame Chrome gives a child `about:blank` frame its own origin, so production's `document.write` cannot be used (`contentDocument` is `null`; checked in the browser).
+
+**Decision (user-approved build level and evidence, 2026-12-08):**
+- Each `locationMap` mounts a host in its `frame` (or `default`) layer's place, holding `iframe.vdx-size-full.map-iframe`. The frame is laid out at the creative's 1x size and scaled with the stage (`transform: scale(entry.scale)`), so map, pins and popups keep production's proportions at every preview scale, mobile-instream included.
+- The frame's page is production's `Lu` template, unchanged (`features/preview-bridge/map-frame-template.ts`, SHA-256 pinned in tests). It is given as `srcdoc`, with a bootstrap script added to its head that defines production's `$ready` and `$cta` hooks and runs the map (`map-frame-boot-source.ts`). This is the one structural difference from production. It is needed because of the sandbox.
+- The controller and autoplay follow production's code step by step (`map-controller-source.ts`, `map-autoplay-source.ts`). The per-size rules and the popup HTML follow `_makeConfig`, `_cookFeatureCfg` and `Yu` (`map-profile-source.ts`). This includes production's unclosed CTA `<img>` tag, kept as production writes it.
+- The Turbo template values are in `config/map-turbo-template.ts`. The per-size values are read from PSD layers in `lib/map-preview.ts`. A store with no `label` shows no label line; the preview no longer writes "Store".
+- The popup CTA shows when the `button` artwork exists. Clicking it opens the store's https `cta`, or the QA destination otherwise (D077). The export does not carry production's `popupClickUrl` (inferred: the pipeline sets it together with the CTA artwork).
+- A gallery-scoped repaint (D166) leaves mounted maps in place. Any other paint rebuilds them.
+- Capture: html-to-image cannot read the map frame, so `window.TQA_MAP_CAPTURE.freeze(stage)` asks each visible map frame to draw itself (`tqa-map:snapshot`), passing the preview's own html-to-image source, and lays the image over the frame until `restore()`. The feedback screenshot, the mobile-instream teaser frame and the prototype thumbnail use it. During a snapshot the frame sets aside attributes whose names are not valid XML (the unclosed CTA tag creates one named `<`), then restores them.
+- Not modelled: production's sound effects (`sfx.drop`), `data.flag` / `data.input` dynamic data (the preview shows the packaged feed as it is, so `$POI.address$` stays literal), and fit-to-bounds (`center: false`). Production tracking callbacks are not fired (D077).
+
+**Supersedes:** in part D074 (map in the preview page, popup open on load) and the anchor rule in D118. Revises D106's style-layer options. See the notes on each.
+
+**Versioning:** minor build 7.24.0 (user choice) from 7.23.2. The preview HTML carries 7.23.2 forward with only `PREVIEW_BUILD` updated. The map runs in the QA Studio bridge.
+
+**Validation:**
+- `tests/teaser/map-frame.test.mjs` (8 tests: template hash, embedding without `</script`, popup HTML, per-size rules, autoplay timing for several stores, a single store, hover pause and resume, gallery-scoped repaint) and updated `map-preview`, `capture` and `dotter-preview` tests. Full suite: 427 tests, 424 pass. The 3 failures are the pre-existing ones recorded in D165. Type check, lint on the changed files, and the production build pass.
+- In the app (Compare), 2026-12-08: dotter-Vivarin tab3 (8 sizes, one store) shows the bubble popup inside the map box, the plain side popup without a tip at 728x90, the plain popup at 160x600, and a proportional map at mobile-instream. vivarian_map tab3 (5 sizes, three stores) has no popup at load, the first popup at about 2.5 s, then each store about 4 s apart. academySports-retail tab2 (8 sizes) renders in every size.
+- The feedback capture of tab3 includes the map. It was checked with an image placeholder because of the pre-existing failure below.
+
+**Known issue, pre-existing (not changed here):** on a map tab the feedback screenshot fails in 7.23.2 and 7.24.0 alike. The preview draws the map's `data/data.json` marker layer as a missing-asset `<img>` with an empty `src`, and html-to-image rejects it.
+
+
+## D169 — [Assets] Package validation matches VDX Studio Turbo's psd-validate (7.24.2, 2026-12-09)
+
+**Evidence (confirmed, captured read-only from Studio Turbo in the built-in browser, project `test`, one template):**
+- `POST /api/projects/{id}/psd-validate` returns `{buildPass, buildError, adSizes, fonts, ctvottVideos, disclaimerAssets, errors, warnings, customFiles}`. Each `adSizes["<size> - <product>"]` has `firstViewSize`, `firstViewImages`, `videos` (video, poster, primary) and `peelLogo`, which is the `teaserLogo-*.png` file.
+- `firstViewSize` = first-tab images + primary video + poster + teaser logo, in every entry of every upload. When the ZIP has no poster, Studio generates one (4,304 bytes for IONIS, 10,507 for Ipsen).
+- Image sets: Expandable and Instream/Inread rows use the main-unit artboard (`970x546`, `428x622`, `mobile-instream`); Inframe rows use each banner artboard's own art. Studio lists all five Desktop Expandable sizes even when a banner artboard is absent (Rhapsido). QA Studio's per-artboard selection matched Studio exactly for IONIS and Ipsen, apart from the open item below.
+- Blocking: IONIS (largest set without video 257,102 bytes) and Ipsen (524,995 bytes; `firstViewSize` 21,965,235) passed with `errors: []`. Rhapsido returned "First view assets size 2719KB exceeds 1MB limit!" (2,784,708 bytes = images + poster + teaser logo, ÷1,024, truncated); an unnamed package returned "1111KB" (1,138,433 bytes); a variant with 7 font files totalling 1,053,104 bytes returned "Font size (1.00MB) exceeds or equals the 1MB first view limit." `buildPass` stayed `true` in all three; the user confirmed Studio blocked each upload. validation-test-package1 returned `buildPass: false`, "Package files are missing: …" (6 files), with no sizes. Those 6 are exactly the `export.json` `zipFiles` entries absent from its ZIP; the same comparison is empty for IONIS, Ipsen, Natera and SPIRIVA.
+- Studio emits one first-view error per upload. In both observed cases its number was the largest set other than Mobile Expandable, which was larger (inferred: Studio checks desktop products or skips Mobile Expandable; the data cannot tell these apart).
+
+**Decision (user-confirmed rule set and build level, 2026-12-09):**
+1. First-view cards are image sets: each artboard keeps its own first-tab selection and lists the Studio products it serves. The reuse of the `970x546` set for banner artboards (D136) is removed.
+2. Checked total = first-tab images + packaged primary poster + teaser logo; error when it exceeds 1,048,576 bytes, shown as Studio KB (÷1,024, truncated). Every set over the limit is reported. Studio's `firstViewSize` (checked total + primary video) is shown as information. Replaces the 500,000-byte warning (D135–D137).
+3. New error when all packaged font files together are ≥ 1,048,576 bytes.
+4. New error when `zipFiles` entries are missing from the ZIP; folder entries skipped; exports without `zipFiles` not checked; such files are not reported again as declared-missing.
+5. A teaser logo over 10 KiB is a warning when any image set is over 1 MB, and is not reported otherwise (user's revision of D137).
+6. Held: Studio counted a raster named `background` directly inside hidden `tab2` for IONIS Desktop/Mobile Inframe 300x600 and 160x600 (139,603 and 77,522 bytes). Not modelled (one package, Inframe only; doc 12 §6).
+
+**Supersedes:** D136's total definition and `970x546` reuse; D137's severity rule; the 500 KB figure in doc 20 and the rulebook. Video size/duration rules, poster format/size and the 500 MiB / 600 MiB package limits are unchanged; Studio raised nothing for a 21.4 MB, 260-second primary video.
+
+**Not adopted:** Studio's `warnings` (outdated plugin version; per-artboard "required: tab2.categoryGallery / unnecessary: tab2.rmGallery"). Studio reported plugin "1.0.10" for Ipsen, whose export says 1.0.9, and the component list depends on the Studio template, which the package does not carry.
+
+**Versioning:** patch build 7.24.2 (user choice) from 7.24.1; the preview HTML differs only in `PREVIEW_BUILD`. All changes are in the QA analysis layer (`lib/qa-engine/first-view.ts`, `lib/qa-engine/package-manifest.ts`, `asset-analysis.ts`) and the Assets/Overview UI; no renderer or text-rendering change.
+
+**Validation:** see doc 20, 7.24.2 section, and the task report: focused suites 59/59; full suite 427 tests, 423 pass, 4 pre-existing failures (render-tree embedding ×2, Harper WASM path, dynamic-data Component tab test from the paused upload work); typecheck, lint on changed files, `git diff --check` and production build pass. Sample packages: IONIS, Ipsen, validation-test-package1, Natera, Cosentyx_HCP, dotter-Vivarin.
+
+## D170 — [Assets] Production psd.service rules and the heavy-assets panel (7.24.3, 2026-12-09)
+
+**Evidence (confirmed):** production `PsdService` source supplied by the user (`production-file/core-latest/psd.service.txt`), compared with the seven Studio responses behind D169.
+- It confirms D169's manifest, first-view (images + primary video + poster + teaser logo; limit applied to the total minus the video) and font rules.
+- The first-view error is the **first** offending ad size (`.find`), not the largest. D169's "largest except Mobile Expandable" was an inference from the captured key order and is corrected.
+- Primary and CTV/OTT video duration must be 15–270.5 s (error; custom packages exempt). There is no video size rule.
+- A main-unit ISI without disclaimer.html is an error.
+- Disclaimer assets are added to an ISI first view when their uploaded URL appears in the disclaimer. Captured responses: none were added for IONIS (`disclaimerLogo.svg`, 4,070 bytes) or Rhapsido (7 fonts, 218,888 bytes).
+- Template version mismatch is an error. The component-map check is an error, or a warning for the `tester` role. Sprout templates skip the size checks.
+
+**Decision (user-confirmed, 2026-12-09):**
+1. Video duration: adopt 15–270.5 s for the primary and CTV/OTT video as an error; remove QA Studio's 2.5 MiB, 30 s and other-video checks. Keep the unreadable-duration warning. Read `customfiles/customconfig.json` to exempt custom packages.
+2. Keep reporting every image set over 1 MB (not Studio's first only).
+3. Add the missing-disclaimer error (`assets.isi-disclaimer-missing`, production wording). Do not count disclaimer assets, following Studio's observed results; revisit if a response shows a non-empty `disclaimerAssets`.
+4. Findings: all over-limit sets form one issue (`issueKey` `first-view-limit`) that opens in place with the heavy-assets panel. The panel shows thumbnails read locally from the ZIP. Every file starts selected, and "Download" and "Optimise" act on the selection (an "All" toggle; unticked files are skipped). "Optimise" stays visible but disabled, with a clock icon and a "Planned for the next release" tooltip; in-app optimisation is phase 2, to be tested before rollout, and must update the canvas live.
+
+**Supersedes:** D169's "one error = largest set" inference; the video size and duration rules of 7.15.5 and 7.16.18 (doc 20); FV-006/FV-007 in the rulebook.
+
+**Not modelled:** template version and component-map checks (they need the Studio template); Sprout and auto-optimise modes; Studio's container tab numbering (VdxDocument not provided).
+
+**Versioning:** patch build 7.24.3 (user choice) from 7.24.2. The preview HTML differs only in `PREVIEW_BUILD`. The code is in `lib/qa-engine` (`video-rules.ts`, `isi-disclaimer.ts`, `first-view.ts`), package loading (custom flag), and `features/heavy-assets`, wired into `IssueDetail` and `FindingsSection`.
+
+**Validation:** full suite 431 tests, 427 pass; the 4 failures are the pre-existing ones (render-tree embedding ×2, Harper WASM path, dynamic-data Component tab). Typecheck, lint on changed files, `git diff --check` and production build pass. Samples: IONIS, Ipsen, validation-test-package1 and SPIRIVA have unchanged first-view totals and the expected missing-files error. In the app (2026-12-09), the user's over-limit package shows one issue across 5 image sets, Mobile Expandable at 2,728 KB, which is Studio's 2,734 KB less the 6 KB poster Studio generates. Thumbnails render on the Findings page and in the Main Unit panel. The single-file and whole-set downloads produce the right file and ZIP (checked with the save intercepted).

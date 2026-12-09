@@ -1,4 +1,5 @@
 import type { PackageFile } from "@/types/package";
+import { MAP_STYLE_URL, MAP_TURBO_TEMPLATE, type MapTurboTemplate } from "@/config/map-turbo-template";
 
 export type PackageFileBytes = PackageFile;
 export type MapPreviewAssetReference = { layerID: number | string; fileName: string };
@@ -43,15 +44,12 @@ export type MapPreviewConfig = {
   pinImages: Record<string, MapPreviewArtwork>;
   buttonImages: Record<string, MapPreviewArtwork>;
   logoImages: Record<string, MapPreviewArtwork>;
-  defaultImages: Record<string, string>;
-  loadingImages: Record<string, string>;
-  noDataImages: Record<string, string>;
-  settings: {
-    zoomLevel: number; minZoom: number; maxZoom: number;
-    zoomControl: boolean; attributionControl: boolean; twoFingersEnabled: boolean;
-    popupWidth: number; popupHeight: number;
-    tooltip: string; showCloseBtn: boolean; openPopByDefault: boolean;
-  };
+  /** State artwork, keyed by map root layer id, sized by its PSD layer (production `imageFit`). */
+  defaultImages: Record<string, MapPreviewArtwork>;
+  loadingImages: Record<string, MapPreviewArtwork>;
+  noDataImages: Record<string, MapPreviewArtwork>;
+  /** The Turbo template every compiled map carries (D168). */
+  settings: MapTurboTemplate;
 };
 
 function dataUrl(data: Uint8Array) {
@@ -94,6 +92,29 @@ function findRoleImage(files: PackageFileBytes[], role: string, id: number): Pac
 function layerId(layer: Record<string, unknown>): number | null {
   const child = Number(layer.layerID);
   return Number.isFinite(child) && child > 0 ? child : null;
+}
+
+/** The raw `listing.stores` array of a store feed, or null when the feed has none. */
+export function rawStoresOf(feed: unknown): unknown[] | null {
+  const rawStores = (feed as { listing?: { stores?: unknown } } | null)?.listing?.stores;
+  return Array.isArray(rawStores) ? rawStores : null;
+}
+
+/**
+ * Stores with usable coordinates from a store feed (`{ listing: { stores } }`),
+ * the shape of a package `data.json` and of an uploaded data token alike.
+ */
+export function storesFromFeed(feed: unknown): MapPreviewStore[] {
+  return (rawStoresOf(feed) ?? []).filter((store): store is MapPreviewStore => {
+    if (!store || typeof store !== "object") return false;
+    const row = store as Partial<MapPreviewStore>;
+    return Number.isFinite(Number(row.lat)) && Number.isFinite(Number(row.long));
+  }).map(store => ({
+    id: String(store.id || ""), label: String(store.label || ""), address: String(store.address || ""),
+    city: String(store.city || ""), state: String(store.state || ""), zip: String(store.zip || ""),
+    country: String(store.country || ""), phone: String(store.phone || ""), cta: String(store.cta || ""),
+    lat: Number(store.lat), long: Number(store.long),
+  }));
 }
 
 /** Select only archive members needed to render location maps in the preview. */
@@ -163,25 +184,15 @@ export function buildMapPreviewConfig(
   const storesForFeed = (file: PackageFileBytes | undefined): MapPreviewStore[] => {
     let feed: unknown = null;
     try { if (file) feed = JSON.parse(new TextDecoder().decode(file[1])); } catch { /* no usable feed */ }
-    const rawStores = (feed as { listing?: { stores?: unknown } } | null)?.listing?.stores;
-    return (Array.isArray(rawStores) ? rawStores : []).filter((store): store is MapPreviewStore => {
-      if (!store || typeof store !== "object") return false;
-      const row = store as Partial<MapPreviewStore>;
-      return Number.isFinite(Number(row.lat)) && Number.isFinite(Number(row.long));
-    }).map(store => ({
-      id: String(store.id || ""), label: String(store.label || "Store"), address: String(store.address || ""),
-      city: String(store.city || ""), state: String(store.state || ""), zip: String(store.zip || ""),
-      country: String(store.country || ""), phone: String(store.phone || ""), cta: String(store.cta || ""),
-      lat: Number(store.lat), long: Number(store.long),
-    }));
+    return storesFromFeed(feed);
   };
   const components: MapPreviewComponent[] = [];
   const pinImages: Record<string, MapPreviewArtwork> = {};
   const buttonImages: Record<string, MapPreviewArtwork> = {};
   const logoImages: Record<string, MapPreviewArtwork> = {};
-  const defaultImages: Record<string, string> = {};
-  const loadingImages: Record<string, string> = {};
-  const noDataImages: Record<string, string> = {};
+  const defaultImages: Record<string, MapPreviewArtwork> = {};
+  const loadingImages: Record<string, MapPreviewArtwork> = {};
+  const noDataImages: Record<string, MapPreviewArtwork> = {};
   for (const map of mapLayers) {
     const rootLayerId = layerId(map);
     if (!rootLayerId) continue;
@@ -201,10 +212,10 @@ export function buildMapPreviewConfig(
     const dataFolder = child("data");
     const dataMarker = dataFolder && layers.find(layer => Number(layer.parentLayerID) === Number(dataFolder.layerID) && String(layer.name || "").toLowerCase().endsWith(".json"));
     const stores = storesForFeed(feedForMarker(dataMarker || undefined));
-    const addStateImage = (layerName: string, prefix: string, target: Record<string, string>) => {
+    const addStateImage = (layerName: string, prefix: string, target: Record<string, MapPreviewArtwork>) => {
       const id = optionalId(layerName);
       const file = id && findRoleImage(packageFiles, prefix, id);
-      if (id && file) target[String(rootLayerId)] = dataUrl(file[1]);
+      if (id && file) target[String(rootLayerId)] = imageArtwork(file, child(layerName));
     };
     const buttonId = optionalId("button");
     const buttonFile = buttonId && findRoleImage(packageFiles, "button", buttonId);
@@ -227,14 +238,9 @@ export function buildMapPreviewConfig(
   if (!components.length) return null;
   return {
     accessToken,
-    styleUrl: "mapbox://styles/mapbox/streets-v11",
+    styleUrl: MAP_STYLE_URL,
     stores: components.flatMap(component => component.stores),
     components, pinImages, buttonImages, logoImages, defaultImages, loadingImages, noDataImages,
-    settings: {
-      zoomLevel: 12, minZoom: 2, maxZoom: 19,
-      zoomControl: false, attributionControl: false, twoFingersEnabled: true,
-      popupWidth: 250, popupHeight: 180,
-      tooltip: "visible", showCloseBtn: true, openPopByDefault: true,
-    },
+    settings: structuredClone(MAP_TURBO_TEMPLATE),
   };
 }

@@ -5,6 +5,7 @@ import { COMPONENT_NAME_PATTERN } from "@/lib/qa-engine/component-names";
 import { analyzeTextFindings, getText, normalizeLayerText } from "@/lib/qa-engine/text-analysis";
 import { analyzeConsistencyFindings } from "@/lib/qa-engine/consistency-analysis";
 import { analyzePackageAssets } from "@/lib/qa-engine/asset-analysis";
+import type { FirstViewSet } from "@/lib/qa-engine/first-view";
 import { analyzeImageDistortion } from "@/lib/qa-engine/image-distortion-analysis";
 import { analyzeSpelling } from "@/lib/qa-engine/spell-check";
 import { analyzePunctuation, punctuationIssues } from "@/lib/qa-engine/punctuation-check";
@@ -92,7 +93,7 @@ export type PackageSummary = {
   findings: Finding[];
   consistency: ConsistencyTab[];
   assets: AssetRecord[];
-  firstViews: { artboard: string; totalBytes: number; status: "over-limit" | "review" }[];
+  firstViews: FirstViewSet[];
 };
 
 const ARTBOARD_NAME = /^(?:\d+x\d+|mobile-instream)$/i;
@@ -114,6 +115,8 @@ export type AnalyzeOptions = {
    * dictionaries also tell each layer's language); without them neither runs.
    */
   spellers?: SpellerSet;
+  /** customfiles/customconfig.json marks a custom package; Studio skips its video duration rule (D170). */
+  isCustomPackage?: boolean;
   /** English grammar results by layer text, computed before analysis. */
   grammar?: GrammarResults;
 };
@@ -279,7 +282,8 @@ export function analyzePackage(data: PackageExportData, zipAssets: ZipAsset[], s
   const consistency = analyzeConsistencyFindings(contexts, artboardLayers.map(layer => normalizeLayerText(layer.name)));
   findings.push(...consistency.findings, ...analyzeImageDistortion(contexts));
 
-  const assetAnalysis = analyzePackageAssets({ layers, contexts, customAssets, fontsData, artboardLayers, zipAssets, packageSizeBytes });
+  const assetAnalysis = analyzePackageAssets({ layers, contexts, customAssets, fontsData, artboardLayers, zipAssets, zipFiles: data.zipFiles, packageSizeBytes,
+    isCustomPackage: options.isCustomPackage });
   findings.push(...assetAnalysis.findings);
   const { assets, videos, firstViews } = assetAnalysis;
   const documentName = normalizeLayerText(data.document?.title || data.document?.name).replace(/\.psd$/i, "");

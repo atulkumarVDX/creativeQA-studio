@@ -89,9 +89,12 @@ export function buildPreviewBridgeScript(bridgeToken: string): string {
           height: videoRect.height,
         } : null;
         let source;
+        // Map iframes are drawn to images first; html-to-image skips iframes (D168).
+        const restoreMaps = window.TQA_MAP_CAPTURE ? await window.TQA_MAP_CAPTURE.freeze(stage) : null;
         try {
           source = await window.htmlToImage.toCanvas(stage, { pixelRatio: 1, skipAutoScale: true, width: stage.offsetWidth, height: stage.offsetHeight });
         } finally {
+          restoreMaps?.();
           stage.style.transform = previousTransform;
         }
         const output = document.createElement("canvas");
@@ -125,12 +128,18 @@ export function buildPreviewBridgeScript(bridgeToken: string): string {
         const stage = card?.querySelector('.cp-stage');
         if (!stage || !window.htmlToImage) throw new Error("No rendered artboard is available to capture.");
         await nextFrame(); await nextFrame();
-        const source = await window.htmlToImage.toCanvas(stage, {
-          pixelRatio: 1,
-          skipAutoScale: true,
-          width: stage.offsetWidth,
-          height: stage.offsetHeight,
-        });
+        const restoreMaps = window.TQA_MAP_CAPTURE ? await window.TQA_MAP_CAPTURE.freeze(stage) : null;
+        let source;
+        try {
+          source = await window.htmlToImage.toCanvas(stage, {
+            pixelRatio: 1,
+            skipAutoScale: true,
+            width: stage.offsetWidth,
+            height: stage.offsetHeight,
+          });
+        } finally {
+          restoreMaps?.();
+        }
         const activeText = selector => document.querySelector(selector)?.textContent?.trim() || null;
         const label = card.querySelector('.cp-artboard-label');
         const scale = label?.querySelector('.seg-btn.active')?.textContent?.trim() || null;

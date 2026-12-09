@@ -8,6 +8,7 @@ import { numberIssues } from "@/features/findings/issue-pins";
 import { IssueRow } from "@/features/findings/issue-row";
 import type { ReviewMarks } from "@/features/findings/review-marks";
 import { SizeMatrix } from "@/features/findings/size-matrix";
+import { FIRST_VIEW_RULE_ID } from "@/lib/qa-engine/first-view";
 
 export type FindingsSectionProps = {
   issues: FindingIssue[];
@@ -34,8 +35,14 @@ const BUCKETS: { id: IssueBucket; label: string; hint: string }[] = [
   { id: "fyi", label: "FYI", hint: "For information" },
 ];
 
+/** FYI notes and the first-view file list open in place; other issues open on the ad in Main Unit. */
+function opensInPlace(issue: FindingIssue) {
+  return issue.bucket === "fyi" || issue.ruleId === FIRST_VIEW_RULE_ID;
+}
+
 function rowMeta(issue: FindingIssue) {
-  const sizes = issue.sizes.length ? `${issue.sizes.length} size${issue.sizes.length === 1 ? "" : "s"}` : "Package";
+  const unit = issue.ruleId === FIRST_VIEW_RULE_ID ? "image set" : "size";
+  const sizes = issue.sizes.length ? `${issue.sizes.length} ${unit}${issue.sizes.length === 1 ? "" : "s"}` : "Package";
   return [issue.tab ? formatFindingContextLabel(issue.tab) : "", sizes].filter(Boolean).join(" · ");
 }
 
@@ -44,16 +51,17 @@ export function FindingsSection(props: FindingsSectionProps) {
   const { issues, filteredIssues, bucketCounts, progress, filters, facets, sizeCount, consistency, findings, marks, onFiltersChange, onReviewIssue, onDownloadReport, onFocusFinding, onOpenSize } = props;
   const [view, setView] = useState<"issues" | "matrix">("issues");
   const [fyiOpen, setFyiOpen] = useState(false);
-  const [openFyi, setOpenFyi] = useState<string | null>(null);
+  const [openInPlace, setOpenInPlace] = useState<string | null>(null);
   const numbers = useMemo(() => new Map(numberIssues(issues).map(issue => [issue.id, issue.number])), [issues]);
   const main = filters.bucket === "all" ? filteredIssues.filter(issue => issue.bucket !== "fyi") : filteredIssues;
   const fyi = filters.bucket === "all" ? filteredIssues.filter(issue => issue.bucket === "fyi") : [];
   const percent = progress.total ? Math.round(progress.reviewed / progress.total * 100) : 100;
   const matrixDiffs = consistency.reduce((sum, tab) => sum + tab.rows.length, 0);
-  const row = (issue: FindingIssue) => issue.bucket === "fyi"
+  const row = (issue: FindingIssue) => opensInPlace(issue)
     ? <div key={issue.id} className="issue-fyi-item">
-      <IssueRow issue={issue} meta={rowMeta(issue)} selected={openFyi === issue.id} onSelect={() => setOpenFyi(current => current === issue.id ? null : issue.id)} />
-      {openFyi === issue.id && <IssueDetail issue={issue} sizeCount={sizeCount} onOpenFinding={onFocusFinding} onOpenSize={onOpenSize} />}
+      <IssueRow issue={issue} number={numbers.get(issue.id)} mark={marks[issue.id]} meta={rowMeta(issue)} selected={openInPlace === issue.id}
+        onSelect={() => setOpenInPlace(current => current === issue.id ? null : issue.id)} />
+      {openInPlace === issue.id && <IssueDetail issue={issue} sizeCount={sizeCount} onOpenFinding={onFocusFinding} onOpenSize={onOpenSize} />}
     </div>
     : <IssueRow key={issue.id} issue={issue} number={numbers.get(issue.id)} mark={marks[issue.id]} meta={rowMeta(issue)} onSelect={() => onReviewIssue(issue.id)} />;
 

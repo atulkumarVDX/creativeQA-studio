@@ -55,7 +55,7 @@ test("package review preparation coordinates analysis, format detection, and tea
     spellers,
   });
   assert.deepEqual(calls.map(([name]) => name), ["analyze", "detect", "media", "layouts"]);
-  assert.deepEqual(calls[0].slice(1), [packageData.exportData, packageData.assets, "campaign.zip", 1200, { spellers }]);
+  assert.deepEqual(calls[0].slice(1), [packageData.exportData, packageData.assets, "campaign.zip", 1200, { spellers, isCustomPackage: undefined }]);
 });
 
 test("package review loads the dictionaries for the detected languages and continues when one fails", async t => {
@@ -79,7 +79,7 @@ test("package review loads the dictionaries for the detected languages and conti
   const result = await workflow({ exportData, assets: [], teaserBytes: { instreamVideo: null }, packageFiles: [] }, "campaign.zip", 0);
   assert.deepEqual(result.summary, { artboards: [] });
   assert.deepEqual(requested, [["fr", "en-US"]]);
-  assert.deepEqual(calls[0][4], { spellers: {} });
+  assert.deepEqual(calls[0][4], { spellers: {}, isCustomPackage: undefined });
   assert.match(warn.mock.calls[0].arguments[0], /unavailable: fr/);
 });
 

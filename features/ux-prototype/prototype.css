@@ -143,6 +143,7 @@ html[data-proto-panel="rail"] .proto { --p-panel: 48px; }
 .p-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
 .p-field select { height: 36px; padding: 0 10px; border: 1px solid var(--p-line-strong); border-radius: 8px; background: var(--p-surface); color: var(--p-ink); font: 400 14px inherit; font-family: inherit; }
 .p-data-box p { margin: 0; line-height: 1.45; }
+.p-data-box .p-data-error { padding: 8px 10px; border-radius: 8px; background: var(--p-fix-bg); color: var(--p-fix); }
 .p-side-foot { font-size: 12px; }
 .p-btn.large { height: 44px; padding: 0 20px; font-size: 15px; }
 .p-drop-title { font-size: 18px; }

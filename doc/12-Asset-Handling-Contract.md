@@ -114,6 +114,11 @@ resolver. The current promotion is confirmed for the named logo structure. It
 must not be generalized to every layer named `background` without matched
 production conversion evidence.
 
+Studio Turbo's first-view measurement (D169) also counted a raster named
+`background` placed directly inside a hidden later tab, for two Inframe sizes of
+one package. That is first-view accounting evidence only; it does not yet
+establish a rendering rule and is not modelled.
+
 An explicit `customAssets` filename is used for ordinary image rendering. Use
 of that mapping for every future CSS-background component adapter is not yet
 established and must be verified when such an adapter is added.
@@ -145,6 +150,13 @@ Asset handling and Structure QA have different responsibilities:
 - Absence of a raster PNG is not an issue for native text, supported live vector
   shapes or configuration-marker layers that are not supposed to rasterize.
 - Successful `-2x.png` fallback is a resolved asset, not a structural finding.
+- The export manifest (`export.json` `zipFiles`, plugin 1.0.9 and later in the
+  samples) is authoritative for what the package should contain. A listed file
+  missing from the ZIP is one error, "Package files are missing: …", in manifest
+  order, matching Studio Turbo's validation (D169). Names are relative to the
+  export.json folder and matched exactly (no `-2x.png` fallback); folder entries
+  ending in `/` are skipped; an export without `zipFiles` is not checked. A file
+  reported this way is not reported again as a missing declared asset.
 
 ## 9. Confirmed behavior and open evidence
 

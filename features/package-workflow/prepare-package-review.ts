@@ -38,7 +38,7 @@ async function loadPackageSpellers(exportData: PackageExportData): Promise<Spell
 
 export async function preparePackageReview(packageData: PackageContents, fileName: string, fileSize: number): Promise<PreparedPackageReview> {
   const spellers = await loadPackageSpellers(packageData.exportData);
-  const summary = analyzePackage(packageData.exportData, packageData.assets, fileName, fileSize, { spellers });
+  const summary = analyzePackage(packageData.exportData, packageData.assets, fileName, fileSize, { spellers, isCustomPackage: packageData.isCustomPackage });
   const ctvOttFormats = detectCtvOttFormats(packageData.exportData);
   const teaserMedia = createTeaserMedia(packageData.teaserBytes);
   const { layouts: teaserLayouts, urls: teaserLayoutUrls } = createTeaserPackageLayouts(packageData.exportData, packageData.packageFiles);

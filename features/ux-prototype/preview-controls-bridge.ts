@@ -113,12 +113,19 @@ export function buildPreviewControlsBridge(bridgeToken: string): string {
       if (!stage || !window.htmlToImage) throw new Error("No size is on screen to capture.");
       // The renderer's scale is lifted on html-to-image's copy only (style
       // applies to the cloned root), so the ad on screen never moves.
-      const source = await window.htmlToImage.toCanvas(stage, {
-        style: { transform: "none" },
-        pixelRatio: 1, skipAutoScale: true, width: stage.offsetWidth, height: stage.offsetHeight,
-        filter: node => !drawsNothing(node),
-        imagePlaceholder: "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==",
-      });
+      // Map iframes are drawn to images first; html-to-image skips iframes (D168).
+      const restoreMaps = window.TQA_MAP_CAPTURE ? await window.TQA_MAP_CAPTURE.freeze(stage) : null;
+      let source;
+      try {
+        source = await window.htmlToImage.toCanvas(stage, {
+          style: { transform: "none" },
+          pixelRatio: 1, skipAutoScale: true, width: stage.offsetWidth, height: stage.offsetHeight,
+          filter: node => !drawsNothing(node),
+          imagePlaceholder: "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==",
+        });
+      } finally {
+        restoreMaps?.();
+      }
       const scale = Math.min(1, 480 / source.width);
       const output = document.createElement("canvas");
       output.width = Math.round(source.width * scale);

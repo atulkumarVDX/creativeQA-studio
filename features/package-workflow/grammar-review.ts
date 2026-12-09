@@ -19,7 +19,7 @@ export async function addGrammarReview(packageData: PackageContents, fileName: s
   if (!english.length) return null;
   try {
     const grammar = await lintEnglish(english);
-    return analyzePackage(packageData.exportData, packageData.assets, fileName, fileSize, { spellers, grammar });
+    return analyzePackage(packageData.exportData, packageData.assets, fileName, fileSize, { spellers, grammar, isCustomPackage: packageData.isCustomPackage });
   } catch (cause) {
     console.warn("Grammar check unavailable:", cause);
     return null;

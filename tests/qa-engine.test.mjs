@@ -367,8 +367,10 @@ test("requires disclaimer.html only when an ISI marker is declared", () => {
   ] }, [
     { name: "export.json" },
   ], "fixture.psd.zip");
-  const finding = summary.findings.find(item => item.ruleId === "assets.declared-missing");
-  assert.match(finding?.message || "", /disclaimer\.html/);
+  const finding = summary.findings.find(item => item.ruleId === "assets.isi-disclaimer-missing");
+  assert.equal(finding?.severity, "error");
+  assert.equal(finding.title, "Pharma package has main unit ISI, but no disclaimer.html found!");
+  assert.equal(summary.findings.some(item => item.ruleId === "assets.declared-missing"), false);
 });
 
 test("preserves internal filename whitespace when matching generated assets", () => {
@@ -482,7 +484,7 @@ test("trims playlist marker syntax without normalizing asset filenames", () => {
   assert.equal(summary.assets.find(item => item.name === "video1.mp4")?.status, "referenced");
 });
 
-test("first-view budgets deduplicate artwork, include rollover states and teaser logo, and separate video and posters", () => {
+test("first views deduplicate artwork, include rollover states, poster and teaser logo, and leave video out of the limit", () => {
   const data = { rawLayers: [group(1, "master", -1, true), group(2, "300x250", -1, true), group(3, "tab1", 2), group(4, "tab2", 2),
     { layerID: 5, parentLayerID: 3, name: "normal" }, { layerID: 6, parentLayerID: 3, name: "hover", visible: false },
     { layerID: 7, parentLayerID: 4, name: "later" }], customAssets: [{ layerID: 5, fileName: "shared.png" }, { layerID: 6, fileName: "shared.png" }] };
@@ -490,46 +492,73 @@ test("first-view budgets deduplicate artwork, include rollover states and teaser
     { name: "video1.mp4", uncompressedSize: 3000000 }, { name: "video1.jpg", uncompressedSize: 90000 },
     { name: "teaserLogo.png", uncompressedSize: 7000 }];
   const summary = analyzePackage(data, assets, "test.zip");
-  assert.equal(summary.firstViews[0].totalBytes, 519000);
-  assert.equal(summary.firstViews[0].status, "over-limit");
+  assert.equal(summary.firstViews[0].totalBytes, 609000);
+  assert.equal(summary.firstViews[0].studioTotalBytes, 3609000);
+  assert.equal(summary.firstViews[0].status, "within-limit");
   assert.equal(summary.assets.find(a => a.name === "later-7.png").firstViewScopes.length, 0);
   assert.deepEqual(summary.assets.find(a => a.name === "video1.jpg").firstViewScopes, ["300x250"]);
   assert.equal(summary.assets.find(a => a.name === "video1.jpg").firstViewReason, "Primary video poster");
-  assert.equal(summary.assets.find(a => a.name === "video1.jpg").firstViewBudgetExcluded, true);
+  assert.equal(summary.assets.find(a => a.name === "video1.jpg").firstViewBudgetExcluded, false);
   assert.deepEqual(summary.assets.find(a => a.name === "video1.mp4").firstViewScopes, ["300x250"]);
   assert.equal(summary.assets.find(a => a.name === "video1.mp4").firstViewBudgetExcluded, true);
   assert.equal(summary.assets.find(a => a.name === "teaserLogo.png").firstViewBudgetExcluded, false);
-  assert.ok(summary.assets.find(a => a.name === "video1.mp4").validationWarnings.length);
-  assert.ok(summary.assets.find(a => a.name === "shared.png").validationWarnings.length);
-  assert.ok(summary.findings.filter(f => f.ruleId === "assets.first-view-budget").every(f => f.severity === "warning"));
-  assert.ok(summary.findings.some(f => f.ruleId === "assets.primary-video-size"));
-  assert.ok(summary.findings.some(f => f.ruleId === "assets.first-view-budget"));
+  assert.equal(summary.findings.some(f => f.ruleId === "assets.first-view-budget"), false);
+  assert.equal(summary.findings.some(f => f.ruleId === "assets.primary-video-size"), false);
   assert.ok(summary.findings.some(f => f.ruleId === "assets.poster-size"));
 });
 
-test("first-view budget uses a strict decimal 500 KB boundary", () => {
+test("first-view limit is Studio's 1 MB (1,048,576 bytes), reported in truncated KB as an error", () => {
   const data = { rawLayers: [group(1, "master", -1, true), group(2, "300x250", -1, true), { layerID: 3, parentLayerID: 2, name: "hero" }] };
-  const below = analyzePackage(data, [{ name: "hero-3.png", uncompressedSize: 499999 }], "test.zip");
-  const atLimit = analyzePackage(data, [{ name: "hero-3.png", uncompressedSize: 500000 }], "test.zip");
-  assert.equal(below.firstViews[0].status, "review");
-  assert.equal(atLimit.firstViews[0].status, "over-limit");
-  assert.ok(atLimit.findings.some(f => f.ruleId === "assets.first-view-budget" && f.message.includes("500000 bytes")));
+  const atLimit = analyzePackage(data, [{ name: "hero-3.png", uncompressedSize: 1_048_576 }], "test.zip");
+  const over = analyzePackage(data, [{ name: "hero-3.png", uncompressedSize: 1_048_577 }], "test.zip");
+  assert.equal(atLimit.firstViews[0].status, "within-limit");
+  assert.equal(atLimit.findings.some(f => f.ruleId === "assets.first-view-budget"), false);
+  assert.equal(over.firstViews[0].status, "over-limit");
+  const finding = over.findings.find(f => f.ruleId === "assets.first-view-budget");
+  assert.equal(finding?.severity, "error");
+  assert.match(finding.message, /first view assets size 1024KB exceeds 1MB limit/);
+  assert.ok(over.assets.find(asset => asset.name === "hero-3.png").validationErrors.length);
 });
 
-test("posters are separate from first-view totals and enforce JPG/JPEG format and a 30 KB maximum", () => {
+test("reports every image set over the limit, with Studio's 1111KB arithmetic", () => {
+  // Studio: images 1,107,467 + poster 7,015 + teaser logo 23,951 = 1,138,433 bytes → "1111KB".
+  const summary = analyzePackage({ rawLayers: [
+    group(1, "master", -1, true),
+    group(2, "300x600", -1, true), group(3, "tab1", 2), { layerID: 4, parentLayerID: 3, name: "tall" },
+    group(5, "428x622", -1, true), group(6, "tab1", 5), { layerID: 7, parentLayerID: 6, name: "mobile" },
+    group(8, "300x250", -1, true), group(9, "tab1", 8), { layerID: 10, parentLayerID: 9, name: "small" },
+  ] }, [
+    { name: "tall-4.png", uncompressedSize: 1_107_467 },
+    { name: "mobile-7.png", uncompressedSize: 2_024_607 },
+    { name: "small-10.png", uncompressedSize: 25_707 },
+    { name: "video1.mp4", uncompressedSize: 6_234_402, durationSeconds: 15 },
+    { name: "video1.jpg", uncompressedSize: 7_015 },
+    { name: "teaserLogo-196463.png", uncompressedSize: 23_951 },
+  ], "test.zip");
+  assert.deepEqual(summary.firstViews.map(view => [view.artboard, view.totalBytes, view.status]), [
+    ["300x600", 1_138_433, "over-limit"], ["428x622", 2_055_573, "over-limit"], ["300x250", 56_673, "within-limit"],
+  ]);
+  assert.equal(summary.firstViews[0].studioTotalBytes, 7_372_835);
+  const messages = summary.findings.filter(f => f.ruleId === "assets.first-view-budget").map(f => f.message);
+  assert.equal(messages.length, 2);
+  assert.match(messages[0], /300x600: first view assets size 1111KB exceeds 1MB limit/);
+  assert.match(messages[1], /428x622: first view assets size 2007KB/);
+});
+
+test("posters count in first-view totals and enforce JPG/JPEG format and a 30 KB maximum", () => {
   const data = { rawLayers: [group(1, "master", -1, true), group(2, "300x250", -1, true)] };
   const valid = analyzePackage(data, [{ name: "video1.jpg", uncompressedSize: 30000 }], "test.zip");
   const oversized = analyzePackage(data, [{ name: "video1.jpeg", uncompressedSize: 30001 }], "test.zip");
   const wrongFormat = analyzePackage(data, [{ name: "video1.png", uncompressedSize: 100 }], "test.zip");
-  assert.equal(valid.firstViews[0].totalBytes, 0);
+  assert.equal(valid.firstViews[0].totalBytes, 30000);
   assert.deepEqual(valid.assets.find(asset => asset.name === "video1.jpg").firstViewScopes, ["300x250"]);
-  assert.equal(valid.assets.find(asset => asset.name === "video1.jpg").firstViewBudgetExcluded, true);
+  assert.equal(valid.assets.find(asset => asset.name === "video1.jpg").firstViewBudgetExcluded, false);
   assert.equal(valid.findings.some(f => f.ruleId === "assets.poster-size" || f.ruleId === "assets.poster-format"), false);
   assert.ok(oversized.findings.some(f => f.ruleId === "assets.poster-size"));
   assert.ok(wrongFormat.findings.some(f => f.ruleId === "assets.poster-format"));
 });
 
-test("teaser logos count per size while shared dependencies and fonts stay separate", () => {
+test("teaser logos count per image set while shared dependencies, fonts and peel logos stay out", () => {
   const data = { rawLayers: [group(1, "master", -1, true), group(2, "300x250", -1, true), group(3, "970x250", -1, true)] };
   const summary = analyzePackage(data, [
     { name: "teaserLogo.png", uncompressedSize: 10240 },
@@ -538,63 +567,43 @@ test("teaser logos count per size while shared dependencies and fonts stay separ
     { name: "peelLogo.png", uncompressedSize: 300 },
   ], "test.zip");
   assert.deepEqual(summary.firstViews.map(v => v.totalBytes), [10240, 10240]);
-  assert.ok(summary.firstViews.every(v => v.status === "review"));
+  assert.ok(summary.firstViews.every(v => v.status === "within-limit"));
   assert.equal(summary.assets.find(asset => asset.name === "assets/style.css").firstViewBudgetExcluded, true);
   assert.equal(summary.assets.find(asset => asset.name === "fonts/brand.woff2").firstViewBudgetExcluded, true);
   assert.equal(summary.assets.find(asset => asset.name === "peelLogo.png").firstViewScopes.length, 0);
-  assert.equal(summary.findings.some(f => f.ruleId === "assets.teaser-logo-size"), false);
-  const oversize = analyzePackage(data, [{ name: "teaserLogo.png", uncompressedSize: 10241 }], "test.zip");
-  assert.ok(oversize.findings.some(f => f.ruleId === "assets.teaser-logo-size"));
-  const oversizePeel = analyzePackage(data, [{ name: "peelLogo.png", uncompressedSize: 15151 }], "test.zip");
+});
+
+test("an oversized teaser logo is a warning only when some image set is over 1 MB", () => {
+  const data = { rawLayers: [
+    group(1, "master", -1, true),
+    group(2, "300x250", -1, true), { layerID: 3, parentLayerID: 2, name: "small" },
+    group(4, "970x250", -1, true), { layerID: 5, parentLayerID: 4, name: "large" },
+  ] };
+  const within = analyzePackage(data, [
+    { name: "small-3.png", uncompressedSize: 1000 },
+    { name: "large-5.png", uncompressedSize: 1_000_000 },
+    { name: "teaserLogo.png", uncompressedSize: 15151 },
+  ], "test.zip");
+  assert.equal(within.findings.some(f => f.ruleId === "assets.teaser-logo-size"), false);
+  assert.equal(within.assets.find(asset => asset.name === "teaserLogo.png").validationWarnings.length, 0);
+
+  const oneSetOver = analyzePackage(data, [
+    { name: "small-3.png", uncompressedSize: 1000 },
+    { name: "large-5.png", uncompressedSize: 1_040_000 },
+    { name: "teaserLogo.png", uncompressedSize: 15151 },
+  ], "test.zip");
+  assert.deepEqual(oneSetOver.firstViews.map(view => view.status), ["within-limit", "over-limit"]);
+  assert.equal(oneSetOver.findings.find(f => f.ruleId === "assets.teaser-logo-size")?.severity, "warning");
+  assert.ok(oneSetOver.assets.find(asset => asset.name === "teaserLogo.png").validationWarnings.includes("Teaser logo exceeds 10 KiB."));
+  assert.equal(oneSetOver.assets.find(asset => asset.name === "teaserLogo.png").validationErrors.length, 1, "only the first-view error");
+
+  const noScope = analyzePackage({ rawLayers: [] }, [{ name: "teaserLogo.png", uncompressedSize: 15151 }], "test.zip");
+  assert.equal(noScope.findings.some(f => f.ruleId === "assets.teaser-logo-size"), false);
+  const oversizePeel = analyzePackage(data, [{ name: "large-5.png", uncompressedSize: 1_100_000 }, { name: "peelLogo.png", uncompressedSize: 15151 }], "test.zip");
   assert.equal(oversizePeel.findings.some(f => f.ruleId === "assets.teaser-logo-size"), false);
 });
 
-test("oversized teaser logos are warnings only when every first-view total is below 500 KB", () => {
-  const data = { rawLayers: [
-    group(1, "master", -1, true),
-    group(2, "300x250", -1, true),
-    { layerID: 3, parentLayerID: 2, name: "hero" },
-  ] };
-  const belowLimit = analyzePackage(data, [
-    { name: "hero-3.png", uncompressedSize: 1000 },
-    { name: "teaserLogo.png", uncompressedSize: 15151 },
-  ], "test.zip");
-  const warning = belowLimit.findings.find(f => f.ruleId === "assets.teaser-logo-size");
-  assert.equal(belowLimit.firstViews[0].totalBytes, 16151);
-  assert.equal(warning?.severity, "warning");
-  assert.ok(belowLimit.assets.find(asset => asset.name === "teaserLogo.png").validationWarnings.includes("Teaser logo exceeds 10 KiB."));
-  assert.equal(belowLimit.assets.find(asset => asset.name === "teaserLogo.png").validationErrors.length, 0);
-
-  const atLimit = analyzePackage(data, [
-    { name: "hero-3.png", uncompressedSize: 489759 },
-    { name: "teaserLogo.png", uncompressedSize: 10241 },
-  ], "test.zip");
-  const error = atLimit.findings.find(f => f.ruleId === "assets.teaser-logo-size");
-  assert.equal(atLimit.firstViews[0].totalBytes, 500000);
-  assert.equal(error?.severity, "error");
-  assert.ok(atLimit.assets.find(asset => asset.name === "teaserLogo.png").validationErrors.includes("Teaser logo exceeds 10 KiB."));
-
-  const oneSizeOver = analyzePackage({ rawLayers: [
-    group(1, "master", -1, true),
-    group(2, "300x250", -1, true),
-    { layerID: 3, parentLayerID: 2, name: "small" },
-    group(4, "970x250", -1, true),
-    { layerID: 5, parentLayerID: 4, name: "large" },
-  ] }, [
-    { name: "small-3.png", uncompressedSize: 1000 },
-    { name: "large-5.png", uncompressedSize: 489760 },
-    { name: "teaserLogo.png", uncompressedSize: 10241 },
-  ], "test.zip");
-  assert.deepEqual(oneSizeOver.firstViews.map(view => view.status), ["review", "over-limit"]);
-  assert.equal(oneSizeOver.findings.find(f => f.ruleId === "assets.teaser-logo-size")?.severity, "error");
-
-  const noScope = analyzePackage({ rawLayers: [] }, [
-    { name: "teaserLogo.png", uncompressedSize: 15151 },
-  ], "test.zip");
-  assert.equal(noScope.findings.find(f => f.ruleId === "assets.teaser-logo-size")?.severity, "error");
-});
-
-test("Desktop Expandable sizes reuse the 970x546 first-view image set without changing mobile or unknown sizes", () => {
+test("each artboard keeps its own first-tab image set and names the Studio products that use it", () => {
   const data = { rawLayers: [
     group(1, "master", -1, true),
     group(2, "970x546", -1, true), group(3, "tab1", 2), { layerID: 4, parentLayerID: 3, name: "canonical" },
@@ -602,6 +611,7 @@ test("Desktop Expandable sizes reuse the 970x546 first-view image set without ch
     group(8, "300x250", -1, true), group(9, "tab1", 8), { layerID: 10, parentLayerID: 9, name: "anotherDesktopOnly" },
     group(11, "428x622", -1, true), group(12, "tab1", 11), { layerID: 13, parentLayerID: 12, name: "mobile" },
     group(14, "999x999", -1, true), group(15, "tab1", 14), { layerID: 16, parentLayerID: 15, name: "unknown" },
+    group(17, "mobile-instream", -1, true), group(18, "tab1", 17), { layerID: 19, parentLayerID: 18, name: "stream" },
   ] };
   const summary = analyzePackage(data, [
     { name: "canonical-4.png", uncompressedSize: 1000 },
@@ -609,15 +619,71 @@ test("Desktop Expandable sizes reuse the 970x546 first-view image set without ch
     { name: "anotherDesktopOnly-10.png", uncompressedSize: 3000 },
     { name: "mobile-13.png", uncompressedSize: 4000 },
     { name: "unknown-16.png", uncompressedSize: 5000 },
+    { name: "stream-19.png", uncompressedSize: 6000 },
     { name: "teaserLogo.png", uncompressedSize: 100 },
   ], "test.zip");
-  assert.deepEqual(summary.firstViews.map(view => view.totalBytes), [1100, 1100, 1100, 4100, 5100]);
-  assert.deepEqual(summary.assets.find(asset => asset.name === "canonical-4.png").firstViewScopes,
-    ["970x546", "970x250", "300x250"]);
-  assert.equal(summary.assets.find(asset => asset.name === "desktopOnly-7.png").firstViewScopes.length, 0);
-  assert.equal(summary.assets.find(asset => asset.name === "anotherDesktopOnly-10.png").firstViewScopes.length, 0);
-  assert.deepEqual(summary.assets.find(asset => asset.name === "mobile-13.png").firstViewScopes, ["428x622"]);
-  assert.deepEqual(summary.assets.find(asset => asset.name === "unknown-16.png").firstViewScopes, ["999x999"]);
+  assert.deepEqual(summary.firstViews.map(view => view.totalBytes), [1100, 2100, 3100, 4100, 5100, 6100]);
+  assert.deepEqual(summary.firstViews.map(view => view.products), [
+    // Studio lists every Expandable size even without that banner artboard (Rhapsido: no 160x600/728x90 artboards).
+    ["Desktop Expandable 970x250, 300x600, 300x250, 160x600, 728x90", "Desktop Instream", "Desktop Inread"],
+    ["Desktop Inframe 970x250"],
+    ["Desktop Inframe 300x250", "Mobile Inframe 300x250"],
+    ["Mobile Expandable 300x250, 300x600, 320x50"],
+    [],
+    ["Mobile Instream", "Mobile Inread"],
+  ]);
+  assert.deepEqual(summary.assets.find(asset => asset.name === "canonical-4.png").firstViewScopes, ["970x546"]);
+  assert.deepEqual(summary.assets.find(asset => asset.name === "desktopOnly-7.png").firstViewScopes, ["970x250"]);
+  assert.deepEqual(summary.assets.find(asset => asset.name === "anotherDesktopOnly-10.png").firstViewScopes, ["300x250"]);
+});
+
+test("fonts together must stay below Studio's 1 MB font limit", () => {
+  const data = { rawLayers: [group(1, "master", -1, true), group(2, "300x250", -1, true)] };
+  const below = analyzePackage(data, [
+    { name: "Brand-Regular.woff", uncompressedSize: 1_000_000 },
+    { name: "Brand-Bold.ttf", uncompressedSize: 48_575 },
+  ], "test.zip");
+  assert.equal(below.findings.some(f => f.ruleId === "assets.font-total-size"), false);
+  // Studio: 7 Montserrat files, 1,053,104 bytes → "Font size (1.00MB) exceeds or equals the 1MB first view limit."
+  const atLimit = analyzePackage(data, [
+    { name: "Brand-Regular.woff", uncompressedSize: 1_000_000 },
+    { name: "fonts/Brand-Bold.otf", uncompressedSize: 48_576 },
+  ], "test.zip");
+  const finding = atLimit.findings.find(f => f.ruleId === "assets.font-total-size");
+  assert.equal(finding?.severity, "error");
+  assert.match(finding.message, /Font size \(1\.00MB\) exceeds or equals the 1MB first view limit/);
+  assert.ok(atLimit.assets.find(asset => asset.name === "fonts/Brand-Bold.otf").validationErrors.length);
+  assert.equal(atLimit.firstViews[0].totalBytes, 0, "fonts stay out of the first view");
+});
+
+test("files listed in the export manifest but absent from the ZIP are one blocking error", () => {
+  const rawLayers = [group(1, "master", -1, true), group(2, "300x250", -1, true), group(3, "tab1", 2),
+    { layerID: 4, parentLayerID: 3, name: "girl_v2", smartObject: { linked: false } }];
+  const summary = analyzePackage({ rawLayers, zipFiles: ["export.log", "export.json", "girl_v2-4.png", "customfiles/", "background-31337.png", "hero.png"] }, [
+    { name: "export.json" }, { name: "export.log", uncompressedSize: 10 }, { name: "hero.png", uncompressedSize: 100 },
+  ], "test.zip");
+  const missing = summary.findings.filter(f => f.ruleId === "assets.package-files-missing");
+  assert.equal(missing.length, 1);
+  assert.equal(missing[0].severity, "error");
+  assert.equal(missing[0].message, "Package files are missing: girl_v2-4.png, background-31337.png");
+
+  const inSubfolder = analyzePackage({ rawLayers, zipFiles: ["images/a.png"] }, [
+    { name: "pkg/export.json" }, { name: "pkg/images/a.png", uncompressedSize: 1 },
+  ], "test.zip");
+  assert.equal(inSubfolder.findings.some(f => f.ruleId === "assets.package-files-missing"), false);
+  const noManifest = analyzePackage({ rawLayers }, [{ name: "export.json" }], "test.zip");
+  assert.equal(noManifest.findings.some(f => f.ruleId === "assets.package-files-missing"), false);
+});
+
+test("a manifest-missing file is not also reported as a missing declared asset", () => {
+  const summary = analyzePackage({
+    rawLayers: [group(1, "master", -1, true), group(2, "300x250", -1, true)],
+    customAssets: [{ layerID: 9, fileName: "hero.png" }, { layerID: 10, fileName: "other.png" }],
+    zipFiles: ["hero.png"],
+  }, [{ name: "export.json" }], "test.zip");
+  assert.equal(summary.findings.filter(f => f.ruleId === "assets.package-files-missing").length, 1);
+  assert.deepEqual(summary.findings.filter(f => f.ruleId === "assets.declared-missing").map(f => f.message),
+    ["other.png is used in the creative but is not included in this package."]);
 });
 
 test("keeps per-artboard image selection when the Desktop Expandable reference artboard is unavailable", () => {
@@ -649,7 +715,8 @@ test("only the primary video's poster is associated with first view", () => {
   ], "test.zip");
   assert.deepEqual(summary.assets.find(asset => asset.name === "video1.jpg").firstViewScopes, ["300x250"]);
   assert.deepEqual(summary.assets.find(asset => asset.name === "video2.jpg").firstViewScopes, []);
-  assert.equal(summary.firstViews[0].totalBytes, 0);
+  assert.equal(summary.firstViews[0].totalBytes, 100, "only the primary poster counts");
+  assert.equal(summary.firstViews[0].studioTotalBytes, 1100);
 });
 
 test("resolves custom primary-video posters and excludes posters for other videos", () => {
@@ -701,30 +768,12 @@ test("duplicate ZIP paths are counted once and surfaced as a warning", () => {
   assert.ok(summary.findings.some(finding => finding.ruleId === "assets.duplicate-path"));
 });
 
-test("primary video size follows the v1 marker without a 30-second duration failure", () => {
+test("primary video follows the v1 marker; no file-size rule and unreadable duration is a warning", () => {
   const summary = analyzePackage({rawLayers: [group(1, "master", -1, true), group(2, "300x250", -1, true),
     { layerID: 3, parentLayerID: 1, name: "v1 : media/long-form.mp4 [0]", duration: 60 }]},
-    [{ name: "media/long-form.mp4", uncompressedSize: 2621441 }], "test.zip");
-  assert.ok(summary.findings.some(f => f.ruleId === "assets.primary-video-size"));
-  assert.ok(summary.findings.some(f => f.ruleId === "assets.primary-video-duration-unavailable"));
-});
-
-test("video size findings state exact ZIP-uncompressed bytes at the 2.5 MiB boundary", () => {
-  const atLimit = analyzePackage({ rawLayers: [] },
-    [{ name: "video1.mp4", uncompressedSize: 2_621_440, durationSeconds: 15 }], "test.zip");
-  assert.equal(atLimit.findings.some(item => item.ruleId === "assets.primary-video-size"), false);
-  assert.equal(atLimit.findings.some(item => item.ruleId === "assets.primary-video-duration-unavailable"), false);
-
-  const overLimit = analyzePackage({ rawLayers: [] },
-    [{ name: "video1.mp4", uncompressedSize: 2_621_441, durationSeconds: 15 }], "test.zip");
-  const finding = overLimit.findings.find(item => item.ruleId === "assets.primary-video-size");
-  assert.equal(finding.title, "Video exceeds the 2.5 MB limit. Please choose a smaller file.");
-  assert.equal(finding.message, "video1.mp4: 2621441 bytes; maximum 2621440 bytes.");
-
-  const reportedVideo = analyzePackage({ rawLayers: [] },
-    [{ name: "video1.mp4", uncompressedSize: 3_102_742, durationSeconds: 38.471771 }], "test.zip");
-  assert.equal(reportedVideo.findings.find(item => item.ruleId === "assets.primary-video-size").message,
-    "video1.mp4: 3102742 bytes; maximum 2621440 bytes.");
+    [{ name: "media/long-form.mp4", uncompressedSize: 30_000_000 }], "test.zip");
+  assert.equal(summary.findings.some(f => /video-size$/.test(f.ruleId)), false);
+  assert.equal(summary.findings.find(f => f.ruleId === "assets.primary-video-duration-unavailable")?.severity, "warning");
 });
 
 test("decimal file sizes match Finder rounding and findings can show extra precision", () => {
@@ -737,24 +786,24 @@ test("decimal file sizes match Finder rounding and findings can show extra preci
   assert.equal(formatBytes(999_999), "1 MB");
 });
 
-test("video duration boundaries tolerate 30-second timestamp rounding and keep 270-second escalation strict", () => {
-  for (const [durationSeconds, expected] of [[30, null], [30.03, null], [30.05, null], [30.051, "warning"], [270, "warning"], [270.01, "error"]]) {
-    const summary = analyzePackage({rawLayers: []}, [{name: "video1.mp4", uncompressedSize: 2621441, durationSeconds}], "test.zip");
-    assert.equal(summary.findings.find(f => f.ruleId === "assets.primary-video-duration")?.severity || null, expected);
-    assert.equal(summary.findings.find(f => f.ruleId === "assets.primary-video-size").severity, "warning");
-    const asset = summary.assets[0];
-    assert.equal(asset.validationErrors.length, expected === "error" ? 1 : 0);
-    assert.ok(asset.validationWarnings.length);
+test("primary and CTV/OTT video duration follow Studio's 15–270.5 second rule as an error", () => {
+  for (const name of ["video1.mp4", "media/video_ctvott.mp4"]) {
+    for (const [durationSeconds, expected] of [[14.99, "error"], [15, null], [30.06, null], [270.5, null], [270.51, "error"]]) {
+      const summary = analyzePackage({ rawLayers: [] }, [{ name, uncompressedSize: 50_000_000, durationSeconds }], "test.zip");
+      const finding = summary.findings.find(f => /(?:primary|ctv-ott)-video-duration$/.test(f.ruleId));
+      assert.equal(finding?.severity || null, expected, `${name} ${durationSeconds}`);
+      assert.equal(summary.findings.some(f => /video-size$/.test(f.ruleId)), false);
+      if (expected) assert.match(finding.title, /video duration does not match with specs!$/);
+      assert.equal(summary.assets[0].validationWarnings.length, 0);
+    }
   }
 });
 
-test("the dedicated CTV/OTT video is excluded from the 2.5 MiB limit but keeps duration validation", () => {
-  const summary = analyzePackage({ rawLayers: [] }, [{ name: "media/video_ctvott.mp4", uncompressedSize: 2621441, durationSeconds: 30.06 }], "test.zip");
-  const asset = summary.assets[0];
-  assert.equal(asset.validationWarnings.includes("Video exceeds the 2.5 MB limit. Please choose a smaller file."), false);
-  assert.ok(asset.validationWarnings.includes("CTV/OTT video exceeds 30 seconds; confirm long-form handling."));
-  assert.equal(summary.findings.some(finding => finding.ruleId === "assets.ctv-ott-video-size"), false);
-  assert.equal(summary.findings.find(finding => finding.ruleId === "assets.ctv-ott-video-duration")?.severity, "warning");
+test("custom packages and other videos skip the Studio duration rule", () => {
+  const custom = analyzePackage({ rawLayers: [] }, [{ name: "video1.mp4", uncompressedSize: 100, durationSeconds: 5 }], "test.zip", undefined, { isCustomPackage: true });
+  assert.equal(custom.findings.some(f => f.ruleId.includes("video-duration")), false);
+  const other = analyzePackage({ rawLayers: [] }, [{ name: "nested/playlist.mov", uncompressedSize: 100, durationSeconds: 400 }], "test.zip");
+  assert.equal(other.findings.some(f => f.ruleId.includes("video")), false);
 });
 
 test("video summaries retain their full asset path for finding links", () => {
@@ -776,12 +825,4 @@ test("combined video budget counts all videos, including outside export folder, 
   assert.equal(over.findings.find(f => f.ruleId === "assets.total-video-size").severity, "error");
   assert.equal(over.findings.find(f => f.ruleId === "assets.package-size").severity, "error");
   assert.equal(over.assets.filter(a => a.validationErrors.some(e => e.includes("All videos combined"))).length, 3);
-});
-
-test("secondary video duration over 4:30 requires AdEx escalation in Findings and Assets", () => {
-  const summary = analyzePackage({rawLayers: []}, [{name: "nested/playlist.mov", uncompressedSize: 100, durationSeconds: 270.001}], "test.zip");
-  const finding = summary.findings.find(f => f.ruleId === "assets.video-duration");
-  assert.equal(finding.severity, "error");
-  assert.match(finding.suggestedFix, /AdEx/);
-  assert.ok(summary.assets[0].validationErrors.some(e => /AdEx/.test(e)));
 });

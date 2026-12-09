@@ -4,10 +4,7 @@ const IMAGE_EXTENSIONS = new Set(["AVIF", "BMP", "GIF", "HEIC", "HEIF", "ICO", "
 const FONT_EXTENSIONS = new Set(["EOT", "OTF", "TTF", "WOFF", "WOFF2"]);
 const VIDEO_EXTENSIONS = new Set(["M4V", "MOV", "MP4", "WEBM"]);
 
-export type FirstViewBreakdown = {
-  artboard: string;
-  totalBytes: number;
-  status: "over-limit" | "review";
+export type FirstViewBreakdown = PackageSummary["firstViews"][number] & {
   imageCount: number;
   imageBytes: number;
   teaserLogoCount: number;
@@ -38,7 +35,7 @@ export function buildFirstViewBreakdowns(
     });
     const scopedAssets = [...scopedAssetMap.values()];
     const countedAssets = scopedAssets.filter(asset => !asset.firstViewBudgetExcluded);
-    const posters = scopedAssets.filter(isPrimaryPoster);
+    const posters = countedAssets.filter(isPrimaryPoster);
     const teaserLogos = countedAssets.filter(isTeaserLogo);
     const images = countedAssets.filter(asset =>
       IMAGE_EXTENSIONS.has(asset.extension) && !isPrimaryPoster(asset) && !isTeaserLogo(asset));
@@ -51,9 +48,7 @@ export function buildFirstViewBreakdowns(
         : primaryVideos.length ? "not-in-package" : "not-applicable";
 
     return {
-      artboard: view.artboard,
-      totalBytes: view.totalBytes,
-      status: view.status,
+      ...view,
       imageCount: images.length,
       imageBytes: images.reduce((total, asset) => total + asset.uncompressedSize, 0),
       teaserLogoCount: teaserLogos.length,

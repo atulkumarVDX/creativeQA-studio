@@ -285,7 +285,7 @@ Spell check runs in the browser with Hunspell compiled to WebAssembly (`hunspell
 
 1. The current host page remains responsible for package/workspace state and remaining CTV/OTT and Preview composition. Overview, Findings, Assets, teaser lifecycle, and CTV/OTT lifecycle concerns now have feature boundaries (D127–D129); later extraction should target a cohesive responsibility and preserve shared navigation contracts.
 2. `lib/qa-engine.ts` still coordinates package-summary construction with version-variable Photoshop descriptors; future type narrowing must preserve its stable public API and existing findings.
-3. The preview bridge now has separate map-specific and general document modules; future changes must preserve cross-frame ordering and map lifecycle.
+3. The preview bridge now has separate map-specific and general document modules; future changes must preserve cross-frame ordering and map lifecycle. Since 7.24.0 (D168) each location map runs production's map page in its own `iframe.map-iframe`, given as `srcdoc` because the preview is sandboxed: `map-preview-bridge.ts` mounts the frames, `map-profile-source.ts` applies production's size rules, `map-controller-source.ts` and `map-autoplay-source.ts` run inside the frame, `map-frame-boot-source.ts` connects it through `tqa-map:*` messages, and `map-capture-source.ts` lets captures draw the frame. Map settings come from `config/map-turbo-template.ts`.
 4. The product's historical standalone/archive sources and their feature matrix remain reference material only; do not restore them as current application paths without confirming a supported standalone product requirement.
 
 
